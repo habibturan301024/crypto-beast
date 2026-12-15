@@ -151,7 +151,7 @@ test("futures liquidation is checked on every mark-price update", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /p\.unrealized=\(mark-p\.entry\)\*p\.qty\*direction/);
   assert.match(handler, /liquidationTriggered\(p,mark\)/);
@@ -163,7 +163,7 @@ test("futures stop and take-profit are checked on live mark prices", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /const hit=p\.side==="LONG"\?/);
   assert.match(handler, /closePosition\(p,mark,reason\)/);
@@ -215,7 +215,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /const lateBy=now-p\.nextFundingTime/);
   assert.match(handler, /lateBy<=60000/);
@@ -416,7 +416,7 @@ test("live entry signals use completed 15-minute candles while live ticks manage
   assert.match(app, /@kline_15m/);
   assert.doesNotMatch(app, /@kline_1m/);
   const start = app.indexOf("function onTick(");
-  const end = app.indexOf("\\nfunction evaluateEntry(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /kind==="spot"\)managePositions/);
   assert.doesNotMatch(handler, /evaluateEntry/);
