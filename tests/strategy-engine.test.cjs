@@ -38,3 +38,15 @@ test("analysis reports a separate out-of-sample validation window", () => {
   assert.equal(result.validationStart, 108);
   assert.equal(result.sampleSize, 180);
 });
+
+test("paper risk protections and equity accounting remain explicit", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function riskAllowsEntry\(\)/);
+  assert.match(app, /today>=8/);
+  assert.match(app, /lossStreak\(\)>=3/);
+  assert.match(app, /DAILY_STOP/);
+  assert.match(app, /p\.margin\+p\.unrealized,0/);
+  assert.match(app, /dailyReport/);
+  assert.match(app, /weeklyReport/);
+});
