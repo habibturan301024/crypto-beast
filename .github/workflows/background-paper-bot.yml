@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/background-paper-bot.yml"
+      - "server/paper-runner.cjs"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
