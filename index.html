@@ -48,6 +48,7 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
  <div class="card metric"><small>FUTURES BAKİYE</small><strong id="futBal">$50.00</strong><div class="sub">Long / Short · 2x üst sınır</div></div>
 </div>
 <div class="card"><div class="row"><h2>Akıllı strateji motoru</h2><span class="tag">AYRI DOĞRULAMA</span></div><div class="grid two"><div><b>Spot stratejisi</b><p id="spotStrategyStatus" class="note">Veri bekleniyor</p><p id="spotStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div><div><b>Futures stratejisi</b><p id="futuresStrategyStatus" class="note">Veri bekleniyor</p><p id="futuresStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div></div><p class="note">Parametreler ilk %60 geçmiş bölümde hazırlanır; son %40 ayrı doğrulama bölümünde puanlanır. Komisyon ve kayma varsayımları dahildir. Geçmiş sonuçlar gelecek kârını garanti etmez.</p></div>
+<div class="card"><div class="row"><h2>Çok ajanlı karar merkezi</h2><span class="tag">1 SANİYE TARAMA</span></div><p id="agentSummary" class="note">Ajanlar piyasa verisini bekliyor…</p><div id="agentDetails" class="list"><div class="muted">Piyasa verisi geldiğinde ajan kararları burada görünecek.</div></div><p class="note">Piyasa rejimi, sinyal analizi, risk koruması ve işlem eleştirmeni birlikte karar verir. Her saniye değerlendirme yapılır; her saniye işlem açılmaz.</p></div>
 <div class="card">
  <div class="row"><h2>Canlı piyasa tarayıcı</h2><span class="tag">1 dakikalık mum</span></div>
  <div id="markets" class="list"><div class="muted">Piyasa verisi bekleniyor…</div></div>
@@ -71,6 +72,7 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
 <div class="card"><h2>Sistem günlüğü</h2><div id="logs" class="log"></div></div>
 <footer>Crypto Beast Paper · Yalnızca sanal işlemler. Sunucu botu ücretsiz zamanlanmış çalışır; çalışma aralıkları gecikebilir veya kesilebilir. Kâr garantisi yoktur.</footer>
 <script src="strategy-engine.js"></script>
+<script src="agent-system.js"></script>
 <script src="app.js"></script>
 <script src="server-status.js"></script>
 </body></html>
