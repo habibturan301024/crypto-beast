@@ -22,12 +22,18 @@ function validPosition(p){
   finitePositive(p.stop)&&finitePositive(p.take)&&Number.isFinite(p.unrealized)&&
   typeof p.opened==="string"&&Number.isFinite(Date.parse(p.opened));
 }
+function restorePosition(p){
+ if(!p||typeof p!=="object")return null;
+ if(!Number.isFinite(p.initialMargin)&&Number.isFinite(p.margin))p.initialMargin=p.margin;
+ if(!Number.isFinite(p.fundingPaid))p.fundingPaid=0;
+ return validPosition(p)?p:null;
+}
 function load(){
  try{
   const x=JSON.parse(localStorage.getItem(KEY));
   if(!x||typeof x!=="object"||!Number.isFinite(x.spot)||x.spot<0||!Number.isFinite(x.futures)||x.futures<0)return fresh();
   const base=fresh();
-  const positions=Array.isArray(x.positions)?x.positions.filter(validPosition):[];
+  const positions=Array.isArray(x.positions)?x.positions.map(restorePosition).filter(Boolean):[];
   const history=Array.isArray(x.history)?x.history.filter(t=>t&&typeof t==="object"&&typeof t.symbol==="string"&&(t.kind==="spot"||t.kind==="futures")&&(t.side==="LONG"||t.side==="SHORT")&&Number.isFinite(t.net)&&typeof t.closed==="string"&&Number.isFinite(Date.parse(t.closed))).slice(0,100):[];
   return {...base,...x,schemaVersion:2,positions,history,
    initial:finitePositive(x.initial)?x.initial:100,
