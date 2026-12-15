@@ -46,3 +46,11 @@ Strateji varyantları, son 300 mumun ilk %60'ı dışında kalan son %40'lık b�
 - Open-position equity includes margin and marked unrealized P/L; entry fees are not added back to equity.
 
 All limits are simulation safeguards, not a promise that losses cannot exceed the configured thresholds. Gaps, stale feeds, browser suspension, and simplified fill assumptions can affect paper results.
+
+
+## Volatility-aware paper risk
+- The last 20 one-minute close-to-close log returns estimate short-term volatility.
+- New entries are skipped when estimated standard deviation exceeds 1.2% per minute.
+- Stop distance adapts between 0.8% and 2.0%; take-profit is set to 1.8 times the stop distance.
+- Position size is calculated from the selected stop distance and a 1% equity risk target, then capped by the simulated wallet/notional limits.
+- This is a simplified close-price volatility proxy, not ATR or a guarantee against gaps and slippage.
