@@ -254,7 +254,7 @@ test("overdue funding is skipped on resume instead of charged after a browser ga
 test("websocket reconnect timers are deduplicated and closed sockets are removed", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
-  assert.match(app, /reconnectTimers=\{\}/);
+  assert.match(app, /reconnectTimers = \{\}/);
   assert.match(app, /sockets=sockets\.filter\(s=>s!==ws\)/);
   assert.match(app, /if\(reconnectTimers\[kind\]\)clearTimeout/);
   assert.match(app, /reconnectTimers\[kind\]=setTimeout/);
