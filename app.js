@@ -92,7 +92,8 @@ function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
   if(p.kind!==kind||p.symbol.toLowerCase()!==sym)continue;
   let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
-  p.unrealized=raw-p.fee-(p.notional*FEE);
+  p.unrealized=raw-(p.notional*FEE);
+  if(p.kind==="futures"&&window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,price)){closePosition(p,price,"LIQUIDATION");continue}
   let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
   if(hit)closePosition(p,price,price<=p.stop&&p.side==="LONG"||price>=p.stop&&p.side==="SHORT"?"STOP":"TAKE");
  }
@@ -101,9 +102,10 @@ function closePosition(p,price,reason){
  let i=state.positions.findIndex(x=>x.id===p.id);if(i<0)return;
  let exit=price*(p.side==="LONG"?1-SLIP:1+SLIP);
  let gross=(exit-p.entry)*p.qty*(p.side==="LONG"?1:-1),exitFee=p.qty*exit*FEE;
- let net=gross-p.fee-exitFee;
+ let liquidationFee=reason==="LIQUIDATION"?Math.min(p.margin,p.notional*0.005):0;
+ let net=Math.max(-p.margin-p.fee,gross-p.fee-exitFee-liquidationFee);
  let wallet=p.kind==="spot"?"spot":"futures";
- state[wallet]+=p.margin+gross-exitFee;
+ state[wallet]+=Math.max(0,p.margin+gross-exitFee-liquidationFee);
  state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
 }
