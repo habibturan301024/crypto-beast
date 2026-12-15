@@ -117,7 +117,7 @@
     return { id: cfg.id, trades: trades.length, wins, winRate: trades.length ? wins / trades.length : 0,
       netReturn, profitFactor, maxDrawdown: maxDD, score };
   }
-  function analyze(closes, kind) {
+  function analyze(closes, kind, tradeHistory = []) {
     const sample = closes.slice(-300);
     if (sample.length < 80) return { ready: false, id: "Veri toplanıyor", side: null, trades: 0, winRate: 0, netReturn: 0, maxDrawdown: 0 };
     const split = Math.floor(sample.length * 0.6);
@@ -126,23 +126,41 @@
       const validationStart = Math.max(0, split - warmup);
       const validation = sample.slice(validationStart);
       const tradeStartIndex = split - validationStart;
-      return { cfg, stats: backtest(validation, cfg, kind, tradeStartIndex) };
+      const stats = backtest(validation, cfg, kind, tradeStartIndex);
+      const outcomes = Array.isArray(tradeHistory) ? tradeHistory
+        .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
+        .slice(0, 20) : [];
+      const learningAvgReturn = outcomes.length
+        ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
+      // Realized paper outcomes influence ranking only after five attributed trades.
+      const learningAdjustment = outcomes.length >= 5
+        ? Math.max(-5, Math.min(5, learningAvgReturn * 100)) : 0;
+      return { cfg, stats: { ...stats, backtestScore: stats.score,
+        learningTrades: outcomes.length, learningAvgReturn, learningAdjustment,
+        score: stats.score + learningAdjustment } };
     }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
     const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 3;
-    const cfg = hasEvidence ? best.cfg : CONFIGS.find(x => x.fast === 9);
-    const stats = hasEvidence ? best.stats : best.stats;
+    const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
+    const chosen = hasEvidence ? best : fallback;
+    const cfg = chosen.cfg;
+    const stats = chosen.stats;
     // Refuse fresh entries when the out-of-sample sample does not support the
     // candidate. Existing positions are still managed by the risk engine.
-    const qualityPass = hasEvidence && stats.netReturn > 0 &&
-      stats.profitFactor >= 1.05 && stats.maxDrawdown <= 0.06;
+    const learningPass = stats.learningTrades < 5 || stats.learningAvgReturn > 0;
+    const qualityPass = hasEvidence && stats.backtestScore > -Infinity &&
+      stats.netReturn > 0 && stats.profitFactor >= 1.05 &&
+      stats.maxDrawdown <= 0.06 && learningPass;
     return { ready: true, id: cfg.id, side: qualityPass ? signalAt(sample, sample.length - 1, cfg, kind) : null,
       trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
       maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
       sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
       tested: ranked.length, adaptive: true, qualityPass,
+      learningTrades: stats.learningTrades, learningAvgReturn: stats.learningAvgReturn,
+      learningAdjustment: stats.learningAdjustment,
       fallback: !hasEvidence, reason: !hasEvidence ? "Yeterli doğrulama işlemi yok" :
-        !qualityPass ? "Doğrulama kalitesi risk eşiğini geçmedi" : "Doğrulama başarılı" };
+        !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
+        !qualityPass ? "Doğrulama kalitesi risk eşiğini geçmedi" : "Piyasa testi ve işlem geçmişi uygun" };
   }
   root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;

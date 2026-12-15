@@ -80,7 +80,8 @@ function recordClose(s, p, price, reason, forcedFee = 0) {
   const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
   const wallet = p.kind === "spot" ? "spot" : "futures";
   s[wallet] += Math.max(0, p.margin + gross - exitFee);
-  s.history.unshift({ kind:p.kind, symbol:p.symbol, side:p.side, entry:p.entry, exit, gross,
+  s.history.unshift({ kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
+    notional:p.notional, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
     fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
     closed:new Date().toISOString() });
   s.history = s.history.slice(0, 100);
@@ -102,7 +103,7 @@ function updatePosition(s, p, candle) {
   else if (takeHit) recordClose(s, p, p.take, "Take-profit");
   else p.unrealized = (candle.close - p.entry) * p.qty * direction;
 }
-function openPosition(s, kind, symbol, side, price, profile) {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null) {
   if (s.paused || riskReason(s) || s.positions.length >= MAX_POSITIONS) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
@@ -118,7 +119,7 @@ function openPosition(s, kind, symbol, side, price, profile) {
   const qty = notional / price, fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
-  s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, entry, qty,
+  s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
     notional, margin, leverage, fee, initialMargin: margin, fundingPaid: 0, unrealized: 0,
     stopPct, takePct: stopPct * 1.8,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
@@ -145,8 +146,8 @@ async function processMarket(s, kind, symbol) {
     if (closes.length >= 80 && !riskReason(s) && !s.paused) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
-        const decision = Strategy.analyze(closes, kind);
-        if (decision.side) openPosition(s, kind, symbol, decision.side, candle.close, profile);
+        const decision = Strategy.analyze(closes, kind, s.history);
+        if (decision.side) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id);
       }
     }
     s.lastProcessed[key] = candle.time;
