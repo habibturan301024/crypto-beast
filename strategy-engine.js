@@ -65,6 +65,8 @@
       cash *= 1 + pnl; trades.push(pnl);
       if (pnl > 0) grossWin += pnl; else grossLoss += Math.abs(pnl);
     }
+    peak = Math.max(peak, cash);
+    maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
     const wins = trades.filter(x => x > 0).length;
     const netReturn = cash - 1;
     const profitFactor = grossLoss ? grossWin / grossLoss : (grossWin ? 3 : 0);
