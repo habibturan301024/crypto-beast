@@ -12,7 +12,9 @@
 ## Özellikler
 - Binance'in herkese açık Spot ve USD-M Futures WebSocket piyasa verileri.
 - BTC, ETH, BNB, SOL ve XRP için 1 dakikalık mum takibi.
-- EMA 9/21 kesişimi ve RSI filtreli örnek strateji.
+- EMA/RSI parametre varyantlarını geçmiş mumlarda karşılaştıran strateji araştırma motoru.
+- En az 3 geçmiş test işlemi oluşmadan performans sıralamasına göre strateji seçmez; yetersiz örnekte varsayılan stratejiye döner.
+- Backtest komisyon ve kayma varsayımlarını içerir; sonuçlar geleceğe yönelik getiri garantisi değildir.
 - Sanal Spot long ve Futures long/short işlemleri.
 - Varsayımsal komisyon/kayma, stop-loss, take-profit ve günlük zarar durdurma.
 - Yerel cihaz depolaması ve PWA ana ekrana ekleme desteği.
@@ -25,3 +27,60 @@ Bu sürüm tarayıcı açıkken çalışır. Uygulama/tarayıcı kapatılırsa p
 
 ## Geliştirme dalı
 İlk düzeltmeler `fix/pwa-paper-engine` dalında hazırlanır. Ana dala alınmadan önce değişiklikleri gözden geçirin.
+
+
+## Strateji araştırma motoru
+Motor son 300 kapanmış mumu kullanarak üç EMA/RSI varyantını karşılaştırır. Sinyaller, testte sonraki mum fiyatından değerlendirilir; komisyon, kayma, stop-loss ve take-profit varsayımları dahildir. En az üç tamamlanmış test işlemi yoksa sistem varsayılan EMA 9/21 varyantına döner. Bu basit araştırma/backtest modülüdür; makine öğrenmesi veya kâr garantisi değildir.
+
+
+### Ayrı doğrulama penceresi
+Strateji varyantları, son 300 mumun ilk %60'ı dışında kalan son %40'lık bölümde (indikatör ısınma geçmişi korunarak) puanlanır. Spot ve Futures için ayrı mum serileri ve ayrı strateji panelleri kullanılır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş fill varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
+
+
+## Risk and performance controls
+- Daily loss stop: 3% of start-of-day paper equity.
+- Daily trade cap: 8 entries, counting both open positions and closed trades.
+- Consecutive-loss stop: pause entries after 3 losses; the streak counter resets on the next local calendar day.
+- Per-trade sizing targets 1% of current simulated equity, subject to wallet/notional caps.
+- Daily and rolling 7-day reports summarize closed paper trades, with Spot and Futures daily results separated.
+- Open-position equity includes margin and marked unrealized P/L; entry fees are not added back to equity.
+
+All limits are simulation safeguards, not a promise that losses cannot exceed the configured thresholds. Gaps, stale feeds, browser suspension, and simplified fill assumptions can affect paper results.
+
+
+## Volatility-aware paper risk
+- The last 20 one-minute close-to-close log returns estimate short-term volatility.
+- New entries are skipped when estimated standard deviation exceeds 1.2% per minute.
+- Stop distance adapts between 0.8% and 2.0%; take-profit is set to 1.8 times the stop distance.
+- Position size is calculated from the selected stop distance and a 1% equity risk target, then capped by the simulated wallet/notional limits.
+- This is a simplified close-price volatility proxy, not ATR or a guarantee against gaps and slippage.
+
+
+
+## Futures isolated-margin simulation
+- Futures positions are treated as isolated-margin paper positions, with maintenance margin estimated at 0.5% of notional.
+- The app checks marked position equity against maintenance margin and records a simulated liquidation if the threshold is crossed.
+- A simulated liquidation fee of 0.5% of notional is applied, capped by remaining position margin; the wallet cannot be credited with a negative margin release.
+- Entry fees are deducted when a position opens. Open-position equity subtracts estimated exit fees only, avoiding a duplicate deduction of the entry fee.
+- This is an educational approximation, not an exchange's exact liquidation-price calculation. Funding, tiered maintenance brackets, mark/index-price differences, insurance funds, and intrabar order-book execution are not modeled.
+
+
+
+## Futures funding-rate simulation
+- The Futures WebSocket subscribes to Binance's public mark-price stream and reads its published funding rate and next funding timestamp; no API key is used.
+- At a reported settlement time, paper funding is calculated from current mark-price notional. Positive rates debit Long positions and credit Short positions; negative rates reverse the direction.
+- Funding cashflows are applied to the simulated isolated margin and included in the closed-trade net result.
+- If the browser is closed or suspended across multiple settlement times, missed funding events cannot be reconstructed reliably from the latest stream update. The app may therefore undercount funding while offline.
+- Funding timestamps/rates are public market data, but this remains a simplified paper model and not an exact exchange ledger or liquidation simulator.
+
+
+## Uygulama duraklatma ve kayıt
+- Kullanıcı tarafından duraklatma tercihi cihazda saklanır ve uygulama yeniden açıldığında korunur.
+- Günlük risk limiti nedeniyle verilen otomatik duraklama, yeni yerel gün başladığında yeniden değerlendirilir; kullanıcı duraklatması korunur.
+- Sanal bakiye, açık pozisyonlar ve son 100 kapanmış işlem cihazın yerel depolamasında tutulur. Tarayıcı/site verileri silinirse bu kayıtlar kaybolabilir.
+- PWA önbelleği yeni sürümlerde yenilenir; ilk açılış ve güncellemeler için internet bağlantısı gerekir.
+
+## Piyasa akışı ve fonlama sınırlamaları
+- Uygulama yeniden görünür olduğunda kopmuş WebSocket bağlantıları kontrollü biçimde yeniden kurulur; aynı piyasa akışı için yinelenen yeniden bağlanma zamanlayıcıları temizlenir.
+- Uygulama kapalıyken veya askıya alınmışken gerçekleşen ve gözlemlenemeyen Futures fonlama tahsilatları sonradan uydurulmaz; bu dönemlerin fonlama kaydı eksik kalabilir.
+- Piyasa verisi sağlayıcısı, ağ, cihaz veya tarayıcı kısıtları nedeniyle fiyat akışında kesinti olabilir. Uygulama arka planda veya kapalıyken 7/24 çalışma garantisi yoktur.

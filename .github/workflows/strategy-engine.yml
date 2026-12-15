@@ -1,0 +1,29 @@
+name: Strategy engine tests
+on:
+  push:
+    paths:
+      - "strategy-engine.js"
+      - "app.js"
+      - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "tests/**"
+      - ".github/workflows/strategy-engine.yml"
+  pull_request:
+    paths:
+      - "strategy-engine.js"
+      - "app.js"
+      - "index.html"
+      - "tests/**"
+      - ".github/workflows/strategy-engine.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check app.js && node --check strategy-engine.js
+      - run: node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest', 'utf8'))"
+      - run: node --test tests/*.test.cjs

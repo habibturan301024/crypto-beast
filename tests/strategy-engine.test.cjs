@@ -1,0 +1,271 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const engine = require("../strategy-engine.js");
+
+test("engine exposes multiple parameter variants", () => {
+  assert.equal(engine.configs.length, 3);
+  assert.ok(engine.configs.every(x => x.fast < x.slow));
+});
+
+test("analysis waits for sufficient history", () => {
+  const result = engine.analyze(Array.from({length: 79}, (_, i) => 100 + i), "spot");
+  assert.equal(result.ready, false);
+  assert.equal(result.side, null);
+});
+
+test("flat market produces finite, non-trading backtest metrics", () => {
+  const closes = Array.from({length: 180}, () => 100);
+  const stats = engine.backtest(closes, engine.configs[1], "futures");
+  assert.equal(stats.trades, 0);
+  assert.equal(stats.netReturn, 0);
+  assert.equal(stats.maxDrawdown, 0);
+  assert.ok(Number.isFinite(stats.score) || stats.score === -Infinity);
+});
+
+test("flat-market selection safely falls back without inventing a signal", () => {
+  const result = engine.analyze(Array.from({length: 180}, () => 100), "futures");
+  assert.equal(result.ready, true);
+  assert.equal(result.side, null);
+  assert.equal(result.fallback, true);
+  assert.equal(result.id, engine.configs[1].id);
+});
+
+test("analysis reports a separate out-of-sample validation window", () => {
+  const closes = Array.from({length: 180}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const result = engine.analyze(closes, "futures");
+  assert.equal(result.ready, true);
+  assert.equal(result.validationSize, 72);
+  assert.equal(result.validationStart, 108);
+  assert.equal(result.sampleSize, 180);
+});
+
+test("paper risk protections and equity accounting remain explicit", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function riskAllowsEntry\(\)/);
+  assert.match(app, /today>=8/);
+  assert.match(app, /function dailyTradeCount\(\)/);
+  assert.match(app, /localDayOf\(t\.closed\)!==state\.day/);
+  assert.match(app, /lossStreak\(\)>=3/);
+  assert.match(app, /DAILY_STOP/);
+  assert.match(app, /p\.margin\+p\.unrealized,0/);
+  assert.match(app, /dailyReport/);
+  assert.match(app, /weeklyReport/);
+});
+
+test("risk profile widens stops with volatility and blocks extreme moves", () => {
+  const calm = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
+  const volatile = Array.from({length: 30}, (_, i) => 100 * Math.exp((i % 2 ? 1 : -1) * 0.02));
+  const calmRisk = engine.riskProfile(calm);
+  const volatileRisk = engine.riskProfile(volatile);
+  assert.equal(calmRisk.ready, true);
+  assert.equal(volatileRisk.tooVolatile, true);
+  assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
+  assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
+});
+test("paper app applies dynamic stop sizing and volatility entry guard", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /profile\.tooVolatile/);
+  assert.match(app, /stopDist=price\*stopPct/);
+  assert.match(app, /takePct:stopPct\*1\.8/);
+});
+
+test("futures liquidation uses isolated margin and maintenance requirement", () => {
+  const position = {kind:"futures", side:"LONG", entry:100, qty:1, notional:100, margin:50};
+  assert.equal(engine.liquidationTriggered(position, 100), false);
+  assert.equal(engine.liquidationTriggered(position, 60), false);
+  assert.equal(engine.liquidationTriggered(position, 50), true);
+  const short = {...position, side:"SHORT"};
+  assert.equal(engine.liquidationTriggered(short, 100), false);
+  assert.equal(engine.liquidationTriggered(short, 150), true);
+  assert.equal(engine.liquidationTriggered({...position, kind:"spot"}, 1), false);
+});
+test("open-position equity does not double-charge entry fee", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.ok(app.includes("p.unrealized=raw-(p.qty*price*FEE)"));
+  assert.ok(!app.includes("p.unrealized=raw-p.fee-"));
+  assert.ok(app.includes("Math.max(0,p.margin+gross-exitFee-liquidationFee)"));
+  assert.ok(app.includes("gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0)"));
+});
+
+test("funding payments debit longs and credit shorts at mark notional", () => {
+  const long = {kind:"futures", side:"LONG", qty:2};
+  const short = {...long, side:"SHORT"};
+  assert.equal(engine.fundingPayment(long, 100, 0.001), 0.2);
+  assert.equal(engine.fundingPayment(short, 100, 0.001), -0.2);
+  assert.equal(engine.fundingPayment({...long, kind:"spot"}, 100, 0.001), 0);
+  assert.equal(engine.fundingPayment(long, 100, -0.001), -0.2);
+});
+test("paper app subscribes to public funding stream and tracks settlements", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /@markPrice@1s/);
+  assert.match(app, /function processFundingUpdate\(/);
+  assert.match(app, /p\.fundingRate/);
+  assert.match(app, /p\.nextFundingTime<=now/);
+  assert.match(app, /fundingPaid/);
+  assert.match(app, /initialMargin:margin/);
+});
+
+test("closed paper PnL includes funding and caps isolated-margin loss", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /gross-p\.fee-exitFee-liquidationFee-\(p\.fundingPaid\|\|0\)/);
+  assert.match(app, /Math\.max\(-\(p\.initialMargin\?\?p\.margin\)-p\.fee/);
+  assert.match(app, /Math\.min\(Math\.max\(0,p\.margin\),p\.notional\*0\.005\)/);
+});
+
+
+test("strategy engine uses at most the latest 300 candles", () => {
+  const closes = Array.from({length: 350}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const result = engine.analyze(closes, "spot");
+  assert.equal(result.sampleSize, 300);
+});
+
+test("live app retains 300 closed candles for strategy research", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /if\(arr\.length>300\)arr\.shift\(\)/);
+});
+
+
+test("estimated futures liquidation price is directional and excludes Spot", () => {
+  const base = {kind:"futures", entry:100, qty:1, notional:100, margin:50};
+  const longPrice = engine.estimatedLiquidationPrice({...base, side:"LONG"});
+  const shortPrice = engine.estimatedLiquidationPrice({...base, side:"SHORT"});
+  assert.ok(longPrice > 50 && longPrice < 51);
+  assert.ok(shortPrice > 149 && shortPrice < 150);
+  assert.equal(engine.estimatedLiquidationPrice({...base, kind:"spot", side:"LONG"}), null);
+});
+
+test("futures liquidation is checked on every mark-price update", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const start = app.indexOf("function processFundingUpdate(");
+  const end = app.indexOf("\nfunction managePositions(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /p\.unrealized=\(mark-p\.entry\)\*p\.qty\*direction/);
+  assert.match(handler, /liquidationTriggered\(p,mark\)/);
+  assert.match(handler, /closePosition\(p,mark,"LIQUIDATION"\)/);
+});
+
+
+test("futures stop and take-profit are checked on live mark prices", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const start = app.indexOf("function processFundingUpdate(");
+  const end = app.indexOf("\nfunction managePositions(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /const hit=p\.side==="LONG"\?/);
+  assert.match(handler, /closePosition\(p,mark,reason\)/);
+  assert.match(handler, /render\(\);/);
+});
+
+
+test("paper bot blocks entries when candle or Futures mark feeds are stale", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function feedIsFresh\(kind,sym,now=Date\.now\(\)\)/);
+  assert.match(app, /now-seen>90000/);
+  assert.match(app, /now-mark>5000/);
+  assert.match(app, /if\(!feedIsFresh\(kind,sym\)\)/);
+  assert.match(app, /markUpdated\[sym\]=Date\.now\(\)/);
+});
+
+test("paper bot reconnects missing market sockets when app becomes visible", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /document\.addEventListener\("visibilitychange"/);
+  assert.match(app, /if\(!document\.hidden\)/);
+  assert.match(app, /if\(!live\)\{if\(reconnectTimers\[kind\]\)/);
+});
+
+
+test("paper state persistence is versioned, validates restored positions, and flushes on page hide", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /schemaVersion:2/);
+  assert.match(app, /function validPosition\(p\)/);
+  assert.match(app, /const positions=Array\.isArray\(x\.positions\)\?x\.positions\.map\(restorePosition\)\.filter\(Boolean\):\[\]/);
+  assert.match(app, /state\.updatedAt=new Date\(\)\.toISOString\(\)/);
+  assert.match(app, /window\.addEventListener\("pagehide",save\)/);
+  assert.match(app, /if\(document\.hidden\)\{save\(\)\}/);
+});
+
+test("restored paper state keeps bounded history and validates wallet and timestamps", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /x\.spot<0/);
+  assert.match(app, /x\.futures<0/);
+  assert.match(app, /\.slice\(0,100\):\[\]/);
+  assert.match(app, /Date\.parse\(p\.opened\)/);
+  assert.match(app, /Date\.parse\(t\.closed\)/);
+});
+
+test("paper bot skips unobserved funding settlements missed while app was closed", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const start = app.indexOf("function processFundingUpdate(");
+  const end = app.indexOf("\\nfunction managePositions(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /const lateBy=now-p\.nextFundingTime/);
+  assert.match(handler, /lateBy<=60000/);
+  assert.match(handler, /kaçırılan ödeme tahmin edilmedi/);
+  assert.match(handler, /p\.lastFundingTime=p\.nextFundingTime/);
+});
+
+
+test("service worker cache version is bumped for the persistence update", () => {
+  const fs = require("node:fs");
+  const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
+  assert.match(sw, /crypto-beast-v12/);
+});
+
+
+test("validation warmup candles are excluded from strategy scoring", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /function backtest\(closes, cfg, kind, tradeStartIndex = cfg\.slow \+ 16\)/);
+  assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
+  assert.match(source, /const tradeStartIndex = split - validationStart/);
+  assert.match(source, /backtest\(validation, cfg, kind, tradeStartIndex\)/);
+});
+
+test("manual pause survives reload and a new local day resets only automatic risk pause", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /running = !state\.paused/);
+  assert.match(app, /state\.paused=!running/);
+  assert.match(app, /running=!state\.paused/);
+  assert.match(app, /save\(\);log\(running\?/);
+});
+
+test("overdue funding is skipped on resume instead of charged after a browser gap", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /p\.nextFundingTime<=Date\.now\(\)&&p\.lastFundingTime!==p\.nextFundingTime\)p\.skipFundingSettlement=true/);
+  assert.match(app, /!p\.skipFundingSettlement&&lateBy<=60000/);
+  assert.match(app, /p\.lastFundingTime=p\.nextFundingTime;p\.skipFundingSettlement=false/);
+  assert.match(app, /p\.margin=Math\.max\(0,p\.margin-payment\)/);
+});
+
+test("websocket reconnect timers are deduplicated and closed sockets are removed", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /reconnectTimers = \{\}/);
+  assert.match(app, /sockets=sockets\.filter\(s=>s!==ws\)/);
+  assert.match(app, /if\(reconnectTimers\[kind\]\)clearTimeout/);
+  assert.match(app, /reconnectTimers\[kind\]=setTimeout/);
+});
+
+
+test("older saved open positions are migrated instead of discarded", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function restorePosition\(p\)/);
+  assert.match(app, /p\.initialMargin=p\.margin/);
+  assert.match(app, /p\.fundingPaid=0/);
+  assert.match(app, /\.map\(restorePosition\)\.filter\(Boolean\)/);
+});

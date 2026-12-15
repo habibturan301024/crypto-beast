@@ -35,6 +35,7 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
  <div class="card metric"><small>SPOT BAKİYE</small><strong id="spotBal">$50.00</strong><div class="sub">Long-only simülasyon</div></div>
  <div class="card metric"><small>FUTURES BAKİYE</small><strong id="futBal">$50.00</strong><div class="sub">Long / Short · 2x üst sınır</div></div>
 </div>
+<div class="card"><div class="row"><h2>Akıllı strateji motoru</h2><span class="tag">AYRI DOĞRULAMA</span></div><div class="grid two"><div><b>Spot stratejisi</b><p id="spotStrategyStatus" class="note">Veri bekleniyor</p><p id="spotStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div><div><b>Futures stratejisi</b><p id="futuresStrategyStatus" class="note">Veri bekleniyor</p><p id="futuresStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div></div><p class="note">Parametreler ilk %60 geçmiş bölümde hazırlanır; son %40 ayrı doğrulama bölümünde puanlanır. Komisyon ve kayma varsayımları dahildir. Geçmiş sonuçlar gelecek kârını garanti etmez.</p></div>
 <div class="card">
  <div class="row"><h2>Canlı piyasa tarayıcı</h2><span class="tag">1 dakikalık mum</span></div>
  <div id="markets" class="list"><div class="muted">Piyasa verisi bekleniyor…</div></div>
@@ -42,15 +43,21 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
 <div class="grid two">
  <div class="card"><div class="row"><h2>Açık pozisyonlar</h2><span id="openCount" class="tag">0</span></div><div id="positions" class="list"><div class="muted">Açık pozisyon yok.</div></div></div>
  <div class="card"><h2>Risk motoru</h2>
+  <div class="row"><span class="muted">Durum</span><b id="riskStatus">Kontroller aktif</b></div>
+  <p id="riskMetrics" class="note">Bugünkü zarar: 0.00% · İşlem: 0/8 · Kayıp serisi: 0/3</p>
   <div class="row"><span class="muted">İşlem başına risk</span><b>%1</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:1%"></span></div>
   <div class="row"><span class="muted">Günlük zarar limiti</span><b>%3</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:3%"></span></div>
-  <div class="row"><span class="muted">Stop-loss / Take-profit</span><b>%1 / %1.8</b></div>
+  <div class="row"><span class="muted">Günlük işlem sınırı</span><b>8 işlem</b></div>
+  <div class="row"><span class="muted">Kayıp serisi sınırı</span><b>3 kayıp</b></div>
+  <div class="row"><span class="muted">Stop-loss / Take-profit</span><b>Dinamik · 1.8x</b></div>
   <div class="row" style="margin-top:10px"><span class="muted">Tahmini işlem maliyeti</span><b>%0.13 / taraf</b></div>
-  <p class="note">Maliyet; varsayımsal %0,10 komisyon + %0,03 kayma içerir. Gerçek borsa ücretini temsil etmez.</p>
+  <p class="note">Limitler sanal işlem motoruna uygulanır. Maliyet; varsayımsal %0,10 komisyon + %0,03 kaymadır.</p>
  </div>
 </div>
+<div class="card"><h2>Performans raporu</h2><p id="dailyReport" class="note">Bugün —</p><p id="weeklyReport" class="note">Son 7 gün —</p><p class="note">Raporlar kapanmış sanal işlemlerden hesaplanır; açık pozisyonların değişken kâr/zararı toplam sermayede gösterilir.</p></div>
 <div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">Cihazda saklanır</span></div><div id="history" class="list"><div class="muted">Henüz işlem yok.</div></div></div>
 <div class="card"><h2>Sistem günlüğü</h2><div id="logs" class="log"></div></div>
 <footer>Crypto Beast Paper · Yalnızca eğitim/simülasyon amaçlıdır. Kâr garantisi yoktur. Uygulama açık değilken tarama durabilir.</footer>
+<script src="strategy-engine.js"></script>
 <script src="app.js"></script>
 </body></html>
