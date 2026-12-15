@@ -156,7 +156,7 @@ test("futures stop and take-profit are checked on live mark prices", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction managePositions(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /const hit=p\.side==="LONG"\?/);
   assert.match(handler, /closePosition\(p,mark,reason\)/);
