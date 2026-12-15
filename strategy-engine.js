@@ -35,7 +35,7 @@
     const estimatedExitFee = position.qty * markPrice * feeRate;
     const isolatedEquity = position.margin + gross - estimatedExitFee;
     const maintenanceMargin = position.notional * maintenanceRate;
-    return isolatedEquity <= maintenanceMargin;
+    return isolatedEquity <= maintenanceMargin + 1e-9;
   }
   function ema(a, n) {
     if (a.length < n) return null;
