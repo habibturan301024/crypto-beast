@@ -113,8 +113,15 @@ function processFundingUpdate(sym,mark,rate,nextTime){
   if(window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,mark)){
    closePosition(p,mark,"LIQUIDATION");changed=true;continue;
   }
+  const hit=p.side==="LONG"?(mark<=p.stop||mark>=p.take):(mark>=p.stop||mark<=p.take);
+  if(hit){
+   const reason=(mark<=p.stop&&p.side==="LONG")||(mark>=p.stop&&p.side==="SHORT")?"STOP":"TAKE";
+   closePosition(p,mark,reason);changed=true;continue;
+  }
  }
- if(changed){save();render();}
+ if(changed)save();
+ // Refresh floating P/L and account equity from each live mark-price update.
+ render();
 }
 function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
