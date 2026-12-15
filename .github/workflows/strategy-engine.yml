@@ -2,7 +2,9 @@ name: Strategy engine tests
 on:
   push:
     paths:
-      - "strategy-engine.js"\n      - "app.js"\n      - "index.html"
+      - "strategy-engine.js"
+      - "app.js"
+      - "index.html"
       - "tests/**"
       - ".github/workflows/strategy-engine.yml"
   pull_request:
