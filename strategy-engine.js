@@ -77,15 +77,20 @@
   function analyze(closes, kind) {
     const sample = closes.slice(-300);
     if (sample.length < 80) return { ready: false, id: "Veri toplanıyor", side: null, trades: 0, winRate: 0, netReturn: 0, maxDrawdown: 0 };
-    const ranked = CONFIGS.map(cfg => ({ cfg, stats: backtest(sample, cfg, kind) }))
-      .sort((a, b) => b.stats.score - a.stats.score);
+    const split = Math.floor(sample.length * 0.6);
+    const ranked = CONFIGS.map(cfg => {
+      const warmup = cfg.slow + 16;
+      const validation = sample.slice(Math.max(0, split - warmup));
+      return { cfg, stats: backtest(validation, cfg, kind) };
+    }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
     const chosen = Number.isFinite(best.stats.score) ? best : ranked.find(x => x.cfg.fast === 9);
     const cfg = chosen.cfg, stats = chosen.stats;
     return { ready: true, id: cfg.id, side: signalAt(sample, sample.length - 1, cfg, kind),
       trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
       maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
-      sampleSize: sample.length, tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
+      sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
+      tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
   }
   root.CryptoBeastStrategy = { analyze, backtest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
