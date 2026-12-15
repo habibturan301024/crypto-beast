@@ -144,7 +144,7 @@ test("futures liquidation is checked on every mark-price update", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction managePositions(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /p\.unrealized=\(mark-p\.entry\)\*p\.qty\*direction/);
   assert.match(handler, /liquidationTriggered\(p,mark\)/);
