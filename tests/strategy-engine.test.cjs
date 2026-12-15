@@ -116,3 +116,16 @@ test("closed paper PnL includes funding and caps isolated-margin loss", () => {
   assert.match(app, /Math\.max\(-\(p\.initialMargin\?\?p\.margin\)-p\.fee/);
   assert.match(app, /Math\.min\(Math\.max\(0,p\.margin\),p\.notional\*0\.005\)/);
 });
+
+
+test("strategy engine uses at most the latest 300 candles", () => {
+  const closes = Array.from({length: 350}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const result = engine.analyze(closes, "spot");
+  assert.equal(result.sampleSize, 300);
+});
+
+test("live app retains 300 closed candles for strategy research", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /if\(arr\.length>300\)arr\.shift\(\)/);
+});
