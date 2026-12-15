@@ -111,6 +111,14 @@ function render(){
  if($("spotStrategyMetrics"))$("spotStrategyMetrics").textContent=describe(spotResult);
  if($("futuresStrategyStatus"))$("futuresStrategyStatus").textContent=futResult&&futResult.ready?futResult.id:"Veri bekleniyor";
  if($("futuresStrategyMetrics"))$("futuresStrategyMetrics").textContent=describe(futResult);
+ const todayTrades=state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day);
+ const weekStart=Date.now()-7*24*60*60*1000;
+ const weekTrades=state.history.filter(x=>x.closed&&new Date(x.closed).getTime()>=weekStart);
+ const sumNet=items=>items.reduce((n,x)=>n+x.net,0);
+ const spotToday=sumNet(todayTrades.filter(x=>x.kind==="spot")), futToday=sumNet(todayTrades.filter(x=>x.kind==="futures"));
+ const dayNet=sumNet(todayTrades), weekNet=sumNet(weekTrades);
+ if($("dailyReport"))$("dailyReport").textContent="Bugün "+money(dayNet)+" · "+todayTrades.length+" kapanan işlem · Spot "+money(spotToday)+" · Futures "+money(futToday);
+ if($("weeklyReport"))$("weeklyReport").textContent="Son 7 gün "+money(weekNet)+" · "+weekTrades.length+" kapanan işlem · Kazanan "+weekTrades.filter(x=>x.net>0).length;
  $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
  $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
  $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
