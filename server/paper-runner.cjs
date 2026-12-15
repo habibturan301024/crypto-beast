@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+"use strict";
+
+// Scheduled, server-side paper trader. No exchange order endpoints or credentials.
+const fs = require("node:fs");
+const path = require("node:path");
+const Strategy = require("../strategy-engine.js");
+
+const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
+const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
+const MAX_TRADES_PER_DAY = 8, MAX_POSITIONS = 2;
+const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
+
+function dayKey(ms = Date.now()) {
+  const d = new Date(ms);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function fresh() {
+  return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {},
+    day: dayKey(), dailyStart: 100, paused: false, errors: [] };
+}
+function loadState() {
+  try {
+    const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
+    if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
+    return { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
+      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
+  } catch { return fresh(); }
+}
+async function getJson(url) {
+  const response = await fetch(url, { headers: { "User-Agent": "CryptoBeast-Paper/1.0" }, signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error("Market data HTTP " + response.status);
+  return response.json();
+}
+async function fetchCandles(kind, symbol) {
+  const base = kind === "spot" ? "https://api.binance.com/api/v3/klines" : "https://fapi.binance.com/fapi/v1/klines";
+  const rows = await getJson(base + "?symbol=" + symbol + "&interval=1m&limit=300");
+  const now = Date.now();
+  return rows.filter(r => Number(r[6]) < now).map(r => ({
+    time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
+  })).filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite) && c.close > 0);
+}
+function equity(s) {
+  return s.spot + s.futures + s.positions.reduce((sum, p) => sum + p.margin + (p.unrealized || 0), 0);
+}
+function tradeCount(s) {
+  return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
+    s.positions.filter(p => dayKey(Date.parse(p.opened)) === s.day).length;
+}
+function lossStreak(s) {
+  let n = 0;
+  for (const t of s.history) {
+    if (dayKey(Date.parse(t.closed)) !== s.day) break;
+    if (t.net < 0) n++; else break;
+  }
+  return n;
+}
+function rollDay(s) {
+  const today = dayKey();
+  if (s.day !== today) {
+    s.day = today;
+    s.dailyStart = equity(s);
+  }
+}
+function riskReason(s) {
+  rollDay(s);
+  const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
+  if (loss >= DAILY_STOP) return "Günlük %3 sanal zarar sınırı";
+  if (tradeCount(s) >= MAX_TRADES_PER_DAY) return "Günlük 8 işlem sınırı";
+  if (lossStreak(s) >= 3) return "Arka arkaya 3 kayıp";
+  return null;
+}
+function recordClose(s, p, price, reason, forcedFee = 0) {
+  const direction = p.side === "LONG" ? 1 : -1;
+  const exit = price * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+  const gross = (exit - p.entry) * p.qty * direction;
+  const exitFee = forcedFee || p.qty * exit * FEE;
+  const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
+  const wallet = p.kind === "spot" ? "spot" : "futures";
+  s[wallet] += Math.max(0, p.margin + gross - exitFee);
+  s.history.unshift({ kind:p.kind, symbol:p.symbol, side:p.side, entry:p.entry, exit, gross,
+    fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
+    closed:new Date().toISOString() });
+  s.history = s.history.slice(0, 100);
+  s.positions = s.positions.filter(x => x.id !== p.id);
+}
+function updatePosition(s, p, candle) {
+  const direction = p.side === "LONG" ? 1 : -1;
+  const adverse = p.side === "LONG" ? candle.low : candle.high;
+  const favorable = p.side === "LONG" ? candle.high : candle.low;
+  if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
+    const fee = Math.min(p.notional * 0.005, p.margin);
+    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee);
+    return;
+  }
+  // Conservative candle simulation: if both levels are touched, assume stop first.
+  const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
+  const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
+  if (stopHit) recordClose(s, p, p.stop, "Stop-loss");
+  else if (takeHit) recordClose(s, p, p.take, "Take-profit");
+  else p.unrealized = (candle.close - p.entry) * p.qty * direction;
+}
+function openPosition(s, kind, symbol, side, price, profile) {
+  if (s.paused || riskReason(s) || s.positions.length >= MAX_POSITIONS) return;
+  if (kind === "spot" && side !== "LONG") return;
+  const wallet = kind === "spot" ? "spot" : "futures";
+  const balance = s[wallet], currentEquity = equity(s);
+  const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
+  const riskCash = Math.max(0, currentEquity * RISK);
+  const qtyByRisk = riskCash / (price * stopPct);
+  const maxNotional = balance * (kind === "futures" ? 2 : 0.25);
+  const notional = Math.min(qtyByRisk * price, maxNotional);
+  const leverage = kind === "futures" ? 2 : 1, margin = notional / leverage;
+  if (notional < 5 || balance < margin) return;
+  const entry = price * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+  const qty = notional / price, fee = notional * FEE;
+  if (balance < margin + fee) return;
+  s[wallet] -= margin + fee;
+  s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, entry, qty,
+    notional, margin, leverage, fee, initialMargin: margin, fundingPaid: 0, unrealized: 0,
+    stopPct, takePct: stopPct * 1.8,
+    stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
+    take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
+    opened: new Date().toISOString() });
+}
+async function processMarket(s, kind, symbol) {
+  const rows = await fetchCandles(kind, symbol);
+  const key = kind + ":" + symbol;
+  const stored = Array.isArray(s.candles[key]) ? s.candles[key] : [];
+  if (!s.lastProcessed[key]) {
+    s.candles[key] = rows.slice(-300);
+    s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
+    return;
+  }
+  const freshRows = rows.filter(c => c.time > s.lastProcessed[key]).sort((a,b)=>a.time-b.time);
+  let history = stored.slice(-300);
+  for (const candle of freshRows) {
+    history.push(candle);
+    if (history.length > 300) history.shift();
+    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
+    const closes = history.map(c => c.close);
+    if (closes.length >= 80 && !riskReason(s) && !s.paused) {
+      const profile = Strategy.riskProfile(closes);
+      if (!profile.tooVolatile) {
+        const decision = Strategy.analyze(closes, kind);
+        if (decision.side) openPosition(s, kind, symbol, decision.side, candle.close, profile);
+      }
+    }
+    s.lastProcessed[key] = candle.time;
+  }
+  s.candles[key] = history;
+}
+async function processFunding(s) {
+  const rows = await getJson("https://fapi.binance.com/fapi/v1/premiumIndex");
+  const bySymbol = new Map(rows.map(x => [x.symbol, x]));
+  const now = Date.now();
+  for (const p of [...s.positions]) {
+    if (p.kind !== "futures") continue;
+    const data = bySymbol.get(p.symbol);
+    if (!data) continue;
+    const mark = Number(data.markPrice), rate = Number(data.lastFundingRate), next = Number(data.nextFundingTime);
+    if (!(mark > 0) || !Number.isFinite(rate) || !Number.isFinite(next)) continue;
+    if (Number.isFinite(p.nextFundingTime) && p.nextFundingTime <= now &&
+        p.lastFundingTime !== p.nextFundingTime && now - p.nextFundingTime <= 8 * 60 * 60 * 1000) {
+      const payment = Strategy.fundingPayment(p, mark, p.fundingRate);
+      p.margin = Math.max(0, p.margin - payment);
+      p.fundingPaid = (p.fundingPaid || 0) + payment;
+      p.lastFundingTime = p.nextFundingTime;
+    }
+    p.fundingRate = rate;
+    p.nextFundingTime = next;
+    p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
+    const direction = p.side === "LONG" ? 1 : -1;
+    p.unrealized = (mark - p.entry) * p.qty * direction;
+    if (Strategy.liquidationTriggered(p, mark, FEE, 0.005)) {
+      const fee = Math.min(p.notional * 0.005, p.margin);
+      recordClose(s, p, mark, "Tahmini likidasyon", fee);
+    }
+  }
+}
+async function main() {
+  const s = loadState();
+  rollDay(s);
+  const errors = [];
+  for (const kind of ["spot", "futures"]) {
+    for (const symbol of SYMBOLS) {
+      try { await processMarket(s, kind, symbol); }
+      catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
+    }
+  }
+  try { await processFunding(s); } catch (e) { errors.push("funding: " + e.message); }
+  s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
+  s.errors = errors.slice(0, 10);
+  s.lastRunAt = new Date().toISOString();
+  s.updatedAt = s.lastRunAt;
+  s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, closedTrades: s.history.length,
+    winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
+    openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
+    riskPause: riskReason(s) };
+  fs.mkdirSync(path.dirname(path.resolve(STATE_PATH)), { recursive: true });
+  fs.writeFileSync(STATE_PATH, JSON.stringify(s, null, 2) + "\n");
+  console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
+  if (errors.length === 10) process.exitCode = 1;
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });
