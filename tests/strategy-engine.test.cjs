@@ -108,3 +108,11 @@ test("paper app subscribes to public funding stream and tracks settlements", () 
   assert.match(app, /fundingPaid/);
   assert.match(app, /initialMargin:margin/);
 });
+
+test("closed paper PnL includes funding and caps isolated-margin loss", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /gross-p\.fee-exitFee-liquidationFee-\(p\.fundingPaid\|\|0\)/);
+  assert.match(app, /Math\.max\(-\(p\.initialMargin\?\?p\.margin\)-p\.fee/);
+  assert.match(app, /Math\.min\(Math\.max\(0,p\.margin\),p\.notional\*0\.005\)/);
+});
