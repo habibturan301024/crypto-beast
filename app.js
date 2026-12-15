@@ -217,7 +217,7 @@ function render(){
  const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures",state.history):null;
  const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu · "+(x.learningTrades||0)+" gerçek sanal sonuç · "+(x.reason||"strateji değerlendiriliyor")):"Yeterli geçmiş veri henüz yok";
  const agentRows=Object.entries(agentStatus).filter(([k,v])=>v&&v.agents&&v.agents.length).slice(-10);
- const latestAgents=agentRows.length?agentRows[agentRows.length-1][1]:null;
+ const latestAgents=agentRows.length?agentRows.map(x=>x[1]).sort((x,y)=>(y.at||0)-(x.at||0))[0]:null;
  if($("agentSummary"))$("agentSummary").textContent=agentRows.length?agentRows.length+" piyasa/hesap değerlendirmesi · son karar "+(latestAgents.allowed?"ONAY":"BEKLE")+" · "+latestAgents.approved+"/"+latestAgents.total+" ajan onayı":"Ajanlar veri bekliyor";
  if($("agentDetails"))$("agentDetails").innerHTML=latestAgents?latestAgents.agents.map(x=>'<div class="item"><div><b>'+esc(x.name)+'</b><small>'+esc(x.reason)+'</small></div><b class="'+(x.ok?"green":"red")+'">'+(x.ok?"ONAY":"BEKLE")+'</b></div>').join(""):'<div class="muted">Piyasa verisi geldiğinde ajan kararları burada görünecek.</div>';
  if($("spotStrategyStatus"))$("spotStrategyStatus").textContent=spotResult&&spotResult.ready?spotResult.id:"Veri bekleniyor";
