@@ -9,7 +9,7 @@ const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
-const MAX_TRADES_PER_DAY = 8, MAX_POSITIONS = 2;
+const MAX_TRADES_PER_DAY = 30, MAX_POSITIONS = 2;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -80,7 +80,7 @@ function riskReason(s) {
   rollDay(s);
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
   if (loss >= DAILY_STOP) return "Günlük %3 sanal zarar sınırı";
-  if (tradeCount(s) >= MAX_TRADES_PER_DAY) return "Günlük 8 işlem sınırı";
+  if (tradeCount(s) >= MAX_TRADES_PER_DAY) return "Günlük 30 işlem sınırı";
   if (lossStreak(s) >= 3) return "Arka arkaya 3 kayıp";
   return null;
 }
