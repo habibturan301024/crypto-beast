@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "paper-only",
+  "status": "waiting",
+  "updatedAt": null,
+  "lastRunAt": null,
+  "spot": 50,
+  "futures": 50,
+  "initial": 100,
+  "positions": [],
+  "history": [],
+  "candles": {},
+  "lastProcessed": {},
+  "day": null,
+  "dailyStart": 100,
+  "paused": false,
+  "errors": []
+}
