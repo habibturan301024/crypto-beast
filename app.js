@@ -136,14 +136,14 @@ function processFundingUpdate(sym,mark,rate,nextTime){
    p.fundingRate=rate;p.nextFundingTime=nextTime;
   }else if(p.nextFundingTime<=now&&p.lastFundingTime!==p.nextFundingTime){
    const lateBy=now-p.nextFundingTime;
-   if(lateBy<=60000){
+   if(!p.skipFundingSettlement&&lateBy<=60000){
     const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
     p.margin=Math.max(0,p.margin-payment);p.fundingPaid=(p.fundingPaid||0)+payment;
     log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
    }else{
     log("Futures fonlama geçmişi: "+p.symbol+" · uygulama kapalıyken kaçırılan ödeme tahmin edilmedi.");
    }
-   p.lastFundingTime=p.nextFundingTime;
+   p.lastFundingTime=p.nextFundingTime;p.skipFundingSettlement=false;
    changed=true;
   }
   p.fundingRate=rate;p.nextFundingTime=nextTime;
