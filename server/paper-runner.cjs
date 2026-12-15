@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
+const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
@@ -80,10 +81,12 @@ function recordClose(s, p, price, reason, forcedFee = 0) {
   const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
   const wallet = p.kind === "spot" ? "spot" : "futures";
   s[wallet] += Math.max(0, p.margin + gross - exitFee);
-  s.history.unshift({ kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
+  const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
     notional:p.notional, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
     fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
-    closed:new Date().toISOString() });
+    closed:new Date().toISOString() };
+  closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
+  s.history.unshift(closedTrade);
   s.history = s.history.slice(0, 100);
   s.positions = s.positions.filter(x => x.id !== p.id);
 }
@@ -147,7 +150,11 @@ async function processMarket(s, kind, symbol) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
         const decision = Strategy.analyze(closes, kind, s.history);
-        if (decision.side) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id);
+        const review = Agents.review({ decision, closes, kind, history:s.history, profile,
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), openPositions:s.positions.length } });
+        s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
+          approved:review.approved, total:review.total, reason:review.reason, agents:review.agents };
+        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id);
       }
     }
     s.lastProcessed[key] = candle.time;
