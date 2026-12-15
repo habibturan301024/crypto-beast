@@ -224,6 +224,16 @@ test("service worker cache version is bumped for the persistence update", () => 
 });
 
 
+test("background paper runner uses public OKX candles and funding data", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /www\.okx\.com\/api\/v5\/market\/candles/);
+  assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
+  assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
+  assert.match(runner, /r\[8\] === "1"/);
+  assert.doesNotMatch(runner, /api\.binance\.com|fapi\.binance\.com/);
+});
+
 test("validation warmup candles are excluded from strategy scoring", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
