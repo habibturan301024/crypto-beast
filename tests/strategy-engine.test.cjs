@@ -404,3 +404,24 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(sw, /agent-system\.js/);
   assert.match(sw, /crypto-beast-v20/);
 });
+
+
+test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /@kline_15m/);
+  assert.doesNotMatch(app, /@kline_1m/);
+  const start = app.indexOf("function onTick(");
+  const end = app.indexOf("\\nfunction evaluateEntry(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /kind==="spot"\)managePositions/);
+  assert.doesNotMatch(handler, /evaluateEntry/);
+});
+
+test("background runner fetches 15-minute candles and scheduled workflow runs every 15 minutes", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
+  assert.match(runner, /&bar=15m&limit=300/);
+  assert.match(workflow, /cron: ".*\\/15 \\* \\* \\* \\*"/);
+});
