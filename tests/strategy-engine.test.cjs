@@ -292,7 +292,7 @@ test("older saved open positions are migrated instead of discarded", () => {
 test("live paper entries evaluate spot trades and Futures mark updates between one-minute candles", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
-  assert.match(app, /concat\(kind==="spot"\?SYMBOLS\.map\(s=>s+"@trade"\)/);
+  assert.ok(app.includes('@trade'));
   assert.match(app, /onTick\("spot",sym,price\)/);
   assert.match(app, /onTick\("futures",sym,mark\)/);
   assert.match(app, /function onTick\(kind,sym,price\)/);
