@@ -70,7 +70,7 @@ function updateRiskPanel(loss,trades,streak){
 function feedIsFresh(kind,sym,now=Date.now()){const seen=feedUpdated[kind+":"+sym]||0;if(!seen||now-seen>90000)return false;if(kind==="futures"){const mark=markUpdated[sym]||0;if(!mark||now-mark>5000)return false;}return true}
 function connect(kind){
  const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
- const streams=SYMBOLS.map(s=>s+"@kline_1m").concat(kind==="spot"?SYMBOLS.map(s=>s+"@trade"):SYMBOLS.map(s=>s+"@markPrice@1s")).join("/");
+ const streams=SYMBOLS.map(s=>s+"@kline_15m").concat(kind==="spot"?SYMBOLS.map(s=>s+"@trade"):SYMBOLS.map(s=>s+"@markPrice@1s")).join("/");
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
@@ -100,9 +100,9 @@ function onCandle(kind,sym,a,price){
  evaluateEntry(kind,sym,a,price);
 }
 function onTick(kind,sym,price){
- const base=candles[kind+":"+sym]||[];if(base.length<30||!Number.isFinite(price)||price<=0)return;
- const series=base.slice(-299).concat(price);
- evaluateEntry(kind,sym,series,price);
+ if(!Number.isFinite(price)||price<=0)return;
+ // Live ticks manage open Spot positions; new entries wait for a completed 15m candle.
+ if(kind==="spot")managePositions(kind,sym,price);
 }
 function evaluateEntry(kind,sym,a,price){
  if(!running||state.paused)return;
