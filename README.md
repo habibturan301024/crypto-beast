@@ -12,7 +12,7 @@
 ## Özellikler
 - Binance'in herkese açık Spot ve USD-M Futures WebSocket piyasa verileri.
 - BTC, ETH, BNB, SOL ve XRP için 1 dakikalık mum takibi.
-- EMA 9/21 kesişimi ve RSI filtreli örnek strateji.
+- EMA/RSI parametre varyantlarını geçmiş mumlarda karşılaştıran strateji araştırma motoru.\n- En az 3 geçmiş test işlemi oluşmadan performans sıralamasına göre strateji seçmez; yetersiz örnekte varsayılan stratejiye döner.\n- Backtest komisyon ve kayma varsayımlarını içerir; sonuçlar geleceğe yönelik getiri garantisi değildir.
 - Sanal Spot long ve Futures long/short işlemleri.
 - Varsayımsal komisyon/kayma, stop-loss, take-profit ve günlük zarar durdurma.
 - Yerel cihaz depolaması ve PWA ana ekrana ekleme desteği.
@@ -25,3 +25,4 @@ Bu sürüm tarayıcı açıkken çalışır. Uygulama/tarayıcı kapatılırsa p
 
 ## Geliştirme dalı
 İlk düzeltmeler `fix/pwa-paper-engine` dalında hazırlanır. Ana dala alınmadan önce değişiklikleri gözden geçirin.
+\n\n## Strateji araştırma motoru\nMotor son 300 kapanmış mumu kullanarak üç EMA/RSI varyantını karşılaştırır. Sinyaller, testte sonraki mum fiyatından değerlendirilir; komisyon, kayma, stop-loss ve take-profit varsayımları dahildir. En az üç tamamlanmış test işlemi yoksa sistem varsayılan EMA 9/21 varyantına döner. Bu basit araştırma/backtest modülüdür; makine öğrenmesi veya kâr garantisi değildir.\n
