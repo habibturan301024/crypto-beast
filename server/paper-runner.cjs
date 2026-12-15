@@ -7,7 +7,7 @@ const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
-const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "TONUSDT", "SUIUSDT", "NEARUSDT"];
+const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
 const MAX_TRADES_PER_DAY = 8, MAX_POSITIONS = 2;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
