@@ -163,7 +163,8 @@ async function processFunding(s) {
     if (!(mark > 0) || !Number.isFinite(rate) || !Number.isFinite(next)) continue;
     if (Number.isFinite(p.nextFundingTime) && p.nextFundingTime <= now &&
         p.lastFundingTime !== p.nextFundingTime && now - p.nextFundingTime <= 8 * 60 * 60 * 1000) {
-      const payment = Strategy.fundingPayment(p, mark, p.fundingRate);
+      const rawPayment = Strategy.fundingPayment(p, mark, p.fundingRate);
+      const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
       p.margin = Math.max(0, p.margin - payment);
       p.fundingPaid = (p.fundingPaid || 0) + payment;
       p.lastFundingTime = p.nextFundingTime;
