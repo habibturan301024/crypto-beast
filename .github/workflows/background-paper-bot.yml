@@ -1,0 +1,40 @@
+name: Crypto Beast background paper bot
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: crypto-beast-background-paper
+  cancel-in-progress: false
+jobs:
+  paper-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Checkout application
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: app
+      - name: Checkout persistent paper state
+        uses: actions/checkout@v4
+        with:
+          ref: bot-state
+          path: state
+          persist-credentials: true
+      - name: Run paper trading cycle
+        run: node app/server/paper-runner.cjs state/bot-state.json
+      - name: Save paper state
+        working-directory: state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bot-state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update background paper trading state"
+            git push origin bot-state
+          else
+            echo "No state changes to save."
+          fi

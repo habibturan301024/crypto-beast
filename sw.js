@@ -1,5 +1,5 @@
-const CACHE="crypto-beast-v12";
-const FILES=["./","./index.html","./app.js","./strategy-engine.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="crypto-beast-v13";
+const FILES=["./","./index.html","./app.js","./strategy-engine.js","./server-status.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("crypto-beast-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{

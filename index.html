@@ -25,6 +25,18 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
  <div class="actions" style="margin-top:12px"><button class="btn primary" id="toggle">Botu durdur</button><button class="btn" id="reset">Sanal hesabı sıfırla</button></div>
  <div class="note" style="margin-top:10px">Başlangıç sermayesi: 100 USD · Spot 50 USD + Futures 50 USD · Futures simülasyonu en fazla 2x.</div>
 </div>
+<div class="card">
+ <div class="row"><h2>Arka plan sanal botu</h2><span class="tag">ÜCRETSİZ SUNUCU ÇALIŞMASI</span></div>
+ <p id="remoteBotStatus" class="note">Sunucu botunun ilk çalışması bekleniyor…</p>
+ <div class="grid four">
+  <div class="metric"><small>SON ÇALIŞMA</small><strong id="remoteBotUpdated" style="font-size:13px">—</strong></div>
+  <div class="metric"><small>SUNUCU SERMAYESİ</small><strong id="remoteBotEquity">$100.00</strong></div>
+  <div class="metric"><small>SUNUCU K/Z</small><strong id="remoteBotPnl">$0.00</strong></div>
+  <div class="metric"><small>KAPANAN / AÇIK</small><strong id="remoteBotTrades">0</strong><div class="sub">Açık: <span id="remoteBotOpen">0</span></div></div>
+ </div>
+ <p id="remoteBotErrors" class="note">Durum bilgisi yükleniyor.</p>
+ <p class="note">Bu ayrı sanal hesap, telefon kapalıyken GitHub Actions tarafından yaklaşık 5 dakikada bir güncellenir. Ücretsiz altyapıda gecikme/kesinti olabilir; gerçek zamanlı veya kesintisiz 7/24 garantisi yoktur. Bu panel cihazdaki yerel hesaptan ayrıdır.</p>
+</div>
 <div class="grid four">
  <div class="card metric"><small>TOPLAM SERMAYE</small><strong id="equity">$100.00</strong></div>
  <div class="card metric"><small>TOPLAM K/Z</small><strong id="pnl">$0.00</strong></div>
@@ -57,7 +69,8 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
 <div class="card"><h2>Performans raporu</h2><p id="dailyReport" class="note">Bugün —</p><p id="weeklyReport" class="note">Son 7 gün —</p><p class="note">Raporlar kapanmış sanal işlemlerden hesaplanır; açık pozisyonların değişken kâr/zararı toplam sermayede gösterilir.</p></div>
 <div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">Cihazda saklanır</span></div><div id="history" class="list"><div class="muted">Henüz işlem yok.</div></div></div>
 <div class="card"><h2>Sistem günlüğü</h2><div id="logs" class="log"></div></div>
-<footer>Crypto Beast Paper · Yalnızca eğitim/simülasyon amaçlıdır. Kâr garantisi yoktur. Uygulama açık değilken tarama durabilir.</footer>
+<footer>Crypto Beast Paper · Yalnızca sanal işlemler. Sunucu botu ücretsiz zamanlanmış çalışır; çalışma aralıkları gecikebilir veya kesilebilir. Kâr garantisi yoktur.</footer>
 <script src="strategy-engine.js"></script>
 <script src="app.js"></script>
+<script src="server-status.js"></script>
 </body></html>
