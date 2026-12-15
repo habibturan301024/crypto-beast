@@ -50,6 +50,11 @@ function onCandle(kind,sym,a,price){
  managePositions(kind,sym,price);
  if(!running||state.paused)return;
  const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
+ const profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(a):null;
+ if(profile&&profile.tooVolatile){
+  if(!lastSignal[key]||now-lastSignal[key]>300000){log(sym.toUpperCase()+" aşırı volatil: yeni işlem beklemeye alındı.");lastSignal[key]=now}
+  return;
+ }
  const decision=window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind):null;
  if(decision&&decision.side){
   const rv=rsi(a), e9=ema(a,9), e21=ema(a,21);
