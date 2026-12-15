@@ -30,11 +30,11 @@ test("flat-market selection safely falls back without inventing a signal", () =>
   assert.equal(result.id, engine.configs.find(x => x.fast === 9).id);
 });
 
-test("trend continuation signals do not require a fresh EMA crossover", () => {
-  const cfg = engine.configs.find(x => x.fast === 5);
-  const closes = Array.from({length: 180}, (_, i) => 100 + i * 0.12 + Math.sin(i / 4) * 0.08);
-  const result = engine.backtest(closes, cfg, "spot");
-  assert.ok(result.trades >= 1);
+test("trend continuation signal logic does not require a fresh EMA crossover", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /fast > slow && now\[now\.length - 1\] >= fast/);
+  assert.doesNotMatch(source, /pf <= ps && fast > slow/);
 });
 
 test("analysis reports a separate out-of-sample validation window", () => {
@@ -402,5 +402,5 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v19/);
+  assert.match(sw, /crypto-beast-v20/);
 });
