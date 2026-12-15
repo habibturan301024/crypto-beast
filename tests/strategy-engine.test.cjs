@@ -215,3 +215,10 @@ test("paper bot skips unobserved funding settlements missed while app was closed
   assert.match(handler, /kaçırılan ödeme tahmin edilmedi/);
   assert.match(handler, /p\.lastFundingTime=p\.nextFundingTime/);
 });
+
+
+test("service worker cache version is bumped for the persistence update", () => {
+  const fs = require("node:fs");
+  const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
+  assert.match(sw, /crypto-beast-v10/);
+});
