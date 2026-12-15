@@ -1,0 +1,90 @@
+/* Crypto Beast strategy research engine. Paper-only: no exchange/order APIs. */
+(function (root) {
+  "use strict";
+  const CONFIGS = [
+    { id: "EMA 7/20 · RSI 46–66", fast: 7, slow: 20, longMin: 46, longMax: 66, shortMin: 34, shortMax: 54 },
+    { id: "EMA 9/21 · RSI 48–68", fast: 9, slow: 21, longMin: 48, longMax: 68, shortMin: 32, shortMax: 52 },
+    { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 }
+  ];
+  const FEE = 0.001, SLIP = 0.0003, STOP = 0.01, TAKE = 0.018;
+  function ema(a, n) {
+    if (a.length < n) return null;
+    const k = 2 / (n + 1);
+    let v = a.slice(0, n).reduce((s, x) => s + x, 0) / n;
+    for (let i = n; i < a.length; i++) v = a[i] * k + v * (1 - k);
+    return v;
+  }
+  function rsi(a, n = 14) {
+    if (a.length < n + 1) return null;
+    let gains = 0, losses = 0;
+    for (let i = a.length - n; i < a.length; i++) {
+      const d = a[i] - a[i - 1];
+      if (d > 0) gains += d; else losses -= d;
+    }
+    if (!losses) return 100;
+    return 100 - 100 / (1 + gains / losses);
+  }
+  function signalAt(a, i, cfg, kind) {
+    if (i < cfg.slow + 15) return null;
+    const now = a.slice(0, i + 1), prev = a.slice(0, i);
+    const fast = ema(now, cfg.fast), slow = ema(now, cfg.slow);
+    const pf = ema(prev, cfg.fast), ps = ema(prev, cfg.slow), rv = rsi(now);
+    if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
+    if (pf <= ps && fast > slow && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
+    if (kind === "futures" && pf >= ps && fast < slow && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
+    return null;
+  }
+  function backtest(closes, cfg, kind) {
+    let cash = 1, peak = 1, maxDD = 0, position = null, trades = [], grossWin = 0, grossLoss = 0;
+    for (let i = cfg.slow + 16; i < closes.length - 1; i++) {
+      const px = closes[i];
+      if (position) {
+        const move = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1);
+        if (move <= -STOP || move >= TAKE) {
+          const exit = px * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+          const pnl = (exit - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1) - 2 * FEE;
+          cash *= 1 + pnl;
+          trades.push(pnl);
+          if (pnl > 0) grossWin += pnl; else grossLoss += Math.abs(pnl);
+          position = null;
+        }
+      }
+      if (!position) {
+        const side = signalAt(closes, i, cfg, kind);
+        if (side) {
+          const entry = closes[i + 1] * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+          position = { side, entry };
+        }
+      }
+      peak = Math.max(peak, cash);
+      maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
+    }
+    if (position) {
+      const px = closes[closes.length - 1] * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+      const pnl = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1) - 2 * FEE;
+      cash *= 1 + pnl; trades.push(pnl);
+      if (pnl > 0) grossWin += pnl; else grossLoss += Math.abs(pnl);
+    }
+    const wins = trades.filter(x => x > 0).length;
+    const netReturn = cash - 1;
+    const profitFactor = grossLoss ? grossWin / grossLoss : (grossWin ? 3 : 0);
+    const score = trades.length < 3 ? -Infinity : netReturn * 100 + Math.min(profitFactor, 3) * 1.5 - maxDD * 80;
+    return { id: cfg.id, trades: trades.length, wins, winRate: trades.length ? wins / trades.length : 0,
+      netReturn, profitFactor, maxDrawdown: maxDD, score };
+  }
+  function analyze(closes, kind) {
+    const sample = closes.slice(-300);
+    if (sample.length < 80) return { ready: false, id: "Veri toplanıyor", side: null, trades: 0, winRate: 0, netReturn: 0, maxDrawdown: 0 };
+    const ranked = CONFIGS.map(cfg => ({ cfg, stats: backtest(sample, cfg, kind) }))
+      .sort((a, b) => b.stats.score - a.stats.score);
+    const best = ranked[0];
+    const chosen = Number.isFinite(best.stats.score) ? best : ranked.find(x => x.cfg.fast === 9);
+    const cfg = chosen.cfg, stats = chosen.stats;
+    return { ready: true, id: cfg.id, side: signalAt(sample, sample.length - 1, cfg, kind),
+      trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
+      maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
+      sampleSize: sample.length, tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
+  }
+  root.CryptoBeastStrategy = { analyze, backtest, configs: CONFIGS.map(x => ({...x})) };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
+})(typeof globalThis !== "undefined" ? globalThis : this);
