@@ -200,12 +200,12 @@ async function main() {
   const s = loadState();
   rollDay(s);
   const errors = [];
-  for (const kind of ["spot", "futures"]) {
-    for (const symbol of SYMBOLS) {
-      try { await processMarket(s, kind, symbol); }
-      catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
-    }
-  }
+  const markets = [];
+  for (const kind of ["spot", "futures"]) for (const symbol of SYMBOLS) markets.push({ kind, symbol });
+  await Promise.all(markets.map(async ({ kind, symbol }) => {
+    try { await processMarket(s, kind, symbol); }
+    catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
+  }));
   try { await processFunding(s); } catch (e) { errors.push("funding: " + e.message); }
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
