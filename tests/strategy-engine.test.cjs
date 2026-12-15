@@ -89,3 +89,22 @@ test("open-position equity does not double-charge entry fee", () => {
   assert.match(app, /Math\.max\(0,p\.margin\+gross-exitFee-liquidationFee\)/);
   assert.match(app, /Math\.max\(-p\.margin-p\.fee,gross-p\.fee-exitFee-liquidationFee\)/);
 });
+
+test("funding payments debit longs and credit shorts at mark notional", () => {
+  const long = {kind:"futures", side:"LONG", qty:2};
+  const short = {...long, side:"SHORT"};
+  assert.equal(engine.fundingPayment(long, 100, 0.001), 0.2);
+  assert.equal(engine.fundingPayment(short, 100, 0.001), -0.2);
+  assert.equal(engine.fundingPayment({...long, kind:"spot"}, 100, 0.001), 0);
+  assert.equal(engine.fundingPayment(long, 100, -0.001), -0.2);
+});
+test("paper app subscribes to public funding stream and tracks settlements", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /@markPrice@1s/);
+  assert.match(app, /function processFundingUpdate\(/);
+  assert.match(app, /p\.fundingRate/);
+  assert.match(app, /p\.nextFundingTime<=now/);
+  assert.match(app, /fundingPaid/);
+  assert.match(app, /initialMargin:margin/);
+});
