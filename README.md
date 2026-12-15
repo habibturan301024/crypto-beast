@@ -26,3 +26,6 @@ Bu sürüm tarayıcı açıkken çalışır. Uygulama/tarayıcı kapatılırsa p
 ## Geliştirme dalı
 İlk düzeltmeler `fix/pwa-paper-engine` dalında hazırlanır. Ana dala alınmadan önce değişiklikleri gözden geçirin.
 \n\n## Strateji araştırma motoru\nMotor son 300 kapanmış mumu kullanarak üç EMA/RSI varyantını karşılaştırır. Sinyaller, testte sonraki mum fiyatından değerlendirilir; komisyon, kayma, stop-loss ve take-profit varsayımları dahildir. En az üç tamamlanmış test işlemi yoksa sistem varsayılan EMA 9/21 varyantına döner. Bu basit araştırma/backtest modülüdür; makine öğrenmesi veya kâr garantisi değildir.\n
+
+### Ayrı doğrulama penceresi
+Strateji varyantları, son 300 mumun ilk %60'ı dışında kalan son %40'lık bölümde (indikatör ısınma geçmişi korunarak) puanlanır. Spot ve Futures için ayrı mum serileri ve ayrı strateji panelleri kullanılır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş fill varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
