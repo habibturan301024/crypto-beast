@@ -65,7 +65,8 @@ function riskAllowsEntry(){
 }
 function openPosition(kind,sym,side,price,rv,e9,e21){
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
- if(!riskAllowsEntry())return;\n if(state.positions.length>=2)return;
+ if(!riskAllowsEntry())return;
+ if(state.positions.length>=2)return;
  if(kind==="spot"&&side!=="LONG")return;
  let riskCash=Math.max(0,equity*RISK),stopDist=price*0.01,qty=riskCash/stopDist;
  let maxNotional=bal*(kind==="futures"?2:0.25);
