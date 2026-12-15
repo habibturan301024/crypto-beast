@@ -287,3 +287,24 @@ test("older saved open positions are migrated instead of discarded", () => {
   assert.match(app, /p\.fundingPaid=0/);
   assert.match(app, /\.map\(restorePosition\)\.filter\(Boolean\)/);
 });
+
+
+test("live paper entries evaluate spot trades and Futures mark updates between one-minute candles", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /kind==="spot"\?SYMBOLS\.map\(s=>s+"@trade"\)/);
+  assert.match(app, /onTick\("spot",sym,price\)/);
+  assert.match(app, /onTick\("futures",sym,mark\)/);
+  assert.match(app, /function onTick\(kind,sym,price\)/);
+  assert.match(app, /const series=base\.slice\(-299\)\.concat\(price\)/);
+  assert.match(app, /now-lastSignal\[key\]<15000/);
+});
+
+test("background paper market polling runs concurrently without changing risk limits", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /await Promise\.all\(markets\.map/);
+  assert.match(runner, /MAX_TRADES_PER_DAY = 8/);
+  assert.match(runner, /DAILY_STOP = 0\.03/);
+  assert.match(runner, /MAX_POSITIONS = 2/);
+});
