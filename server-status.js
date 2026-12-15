@@ -13,9 +13,15 @@
       if (!response.ok) throw new Error("Sunucu durumu henüz yayımlanmadı.");
       const data = await response.json();
       const metrics = data.metrics || {};
-      const status = data.status === "active" ? "Arka planda çalışıyor" :
-        data.status === "degraded" ? "Kısmi veri bağlantısı" : "İlk çalışma bekleniyor";
+      const lastRunMs = Date.parse(data.lastRunAt || "");
+      const hasRun = Number.isFinite(lastRunMs);
+      const fresh = hasRun && Date.now() - lastRunMs <= 15 * 60 * 1000;
+      const status = !hasRun ? "İlk çalışma bekleniyor" :
+        !fresh ? "Son sunucu güncellemesi gecikti" :
+        data.status === "active" ? "Arka planda çalışıyor" :
+        data.status === "degraded" ? "Kısmi veri bağlantısı" : "Sunucu beklemede";
       $("remoteBotStatus").textContent = status;
+      $("remoteBotStatus").className = "note " + (!fresh && hasRun || data.status === "degraded" ? "red" : "green");
       $("remoteBotUpdated").textContent = data.lastRunAt
         ? new Date(data.lastRunAt).toLocaleString("tr-TR") : "Henüz çalışmadı";
       $("remoteBotEquity").textContent = money(metrics.equity ?? 100);
