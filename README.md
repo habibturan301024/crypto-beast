@@ -22,8 +22,16 @@
 ## Kurulum
 Projeyi HTTPS üzerinden yayımlayın (ör. GitHub Pages). Android Chrome'da siteyi açıp tarayıcı menüsünden **Uygulamayı yükle** veya **Ana ekrana ekle** seçeneğini kullanın.
 
+## Arka plan sanal botu
+- `.github/workflows/background-paper-bot.yml`, GitHub Actions zamanlayıcısıyla yaklaşık her 5 dakikada bir sunucu tarafı sanal işlem turu çalıştırır.
+- Sunucu botu Binance'in herkese açık REST piyasa verilerini kullanır; API anahtarı, özel anahtar veya gerçek emir uç noktası yoktur.
+- Sunucu hesabının sanal bakiyesi ve işlem geçmişi ayrı `bot-state` dalında tutulur; cihazdaki yerel sanal hesaptan bağımsızdır.
+- Android uygulaması kapalı olsa da zamanlanmış turlar devam edebilir. GitHub zamanlayıcısı gecikebilir/atlayabilir; ücretsiz altyapı kesintisiz veya gerçek zamanlı 7/24 çalışma garantisi vermez.
+- Sunucu tarafı simülasyon bir dakikalık mumları periyodik olarak işler; mum içi fiyat hareketlerini ve çevrimdışı geçen her anı eksiksiz yeniden oluşturamaz.
+- Bot yalnızca sanal Spot/Futures işlemleri yapar. Gerçek emir göndermez ve kullanıcıdan borsa API anahtarı istemez.
+
 ## Sınırlamalar
-Bu sürüm tarayıcı açıkken çalışır. Uygulama/tarayıcı kapatılırsa piyasa taraması durabilir; ücretsiz ve sürekli çalışan 7/24 sunucu garantisi yoktur. WebSocket erişimi ağ veya servis koşullarına bağlıdır.
+Cihazdaki canlı WebSocket taraması uygulama açıkken çalışır. Arka plan botu ayrı bir sanal hesaptır ve yaklaşık 5 dakikada bir zamanlanır. WebSocket/REST erişimi, GitHub Actions zamanlayıcısı, ağ veya servis koşullarına bağlı olarak gecikme ve kesinti olabilir; ücretsiz ve sürekli çalışan 7/24 sunucu garantisi yoktur.
 
 ## Geliştirme dalı
 İlk düzeltmeler `fix/pwa-paper-engine` dalında hazırlanır. Ana dala alınmadan önce değişiklikleri gözden geçirin.
