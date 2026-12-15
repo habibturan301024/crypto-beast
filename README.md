@@ -54,3 +54,12 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - Stop distance adapts between 0.8% and 2.0%; take-profit is set to 1.8 times the stop distance.
 - Position size is calculated from the selected stop distance and a 1% equity risk target, then capped by the simulated wallet/notional limits.
 - This is a simplified close-price volatility proxy, not ATR or a guarantee against gaps and slippage.
+
+
+
+## Futures isolated-margin simulation
+- Futures positions are treated as isolated-margin paper positions, with maintenance margin estimated at 0.5% of notional.
+- The app checks marked position equity against maintenance margin and records a simulated liquidation if the threshold is crossed.
+- A simulated liquidation fee of 0.5% of notional is applied, capped by remaining position margin; the wallet cannot be credited with a negative margin release.
+- Entry fees are deducted when a position opens. Open-position equity subtracts estimated exit fees only, avoiding a duplicate deduction of the entry fee.
+- This is an educational approximation, not an exchange's exact liquidation-price calculation. Funding, tiered maintenance brackets, mark/index-price differences, insurance funds, and intrabar order-book execution are not modeled.
