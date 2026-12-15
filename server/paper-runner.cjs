@@ -47,7 +47,7 @@ async function getJson(url) {
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
-  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=1m&limit=300");
+  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=15m&limit=300");
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code));
   return payload.data.filter(r => r[8] === "1").map(r => ({
     time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])

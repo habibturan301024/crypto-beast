@@ -151,7 +151,7 @@ test("futures liquidation is checked on every mark-price update", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /p\.unrealized=\(mark-p\.entry\)\*p\.qty\*direction/);
   assert.match(handler, /liquidationTriggered\(p,mark\)/);
@@ -163,7 +163,7 @@ test("futures stop and take-profit are checked on live mark prices", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /const hit=p\.side==="LONG"\?/);
   assert.match(handler, /closePosition\(p,mark,reason\)/);
@@ -215,7 +215,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const start = app.indexOf("function processFundingUpdate(");
-  const end = app.indexOf("\\nfunction managePositions(", start);
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
   const handler = app.slice(start, end);
   assert.match(handler, /const lateBy=now-p\.nextFundingTime/);
   assert.match(handler, /lateBy<=60000/);
@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v20/);
+  assert.match(sw, /crypto-beast-v21/);
 });
 
 
@@ -296,14 +296,18 @@ test("older saved open positions are migrated instead of discarded", () => {
 });
 
 
-test("live paper entries evaluate spot trades and Futures mark updates between one-minute candles", () => {
+test("live ticks manage positions while entry signals wait for 15-minute candle closes", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.ok(app.includes('@trade'));
   assert.match(app, /onTick\("spot",sym,price\)/);
   assert.match(app, /onTick\("futures",sym,mark\)/);
-  assert.match(app, /function onTick\(kind,sym,price\)/);
-  assert.match(app, /const series=base\.slice\(-299\)\.concat\(price\)/);
+  assert.match(app, /@kline_15m/);
+  const start = app.indexOf("function onTick(");
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /kind==="spot"\)managePositions/);
+  assert.doesNotMatch(handler, /evaluateEntry/);
   assert.match(app, /now-lastEval\[key\]<1000/);
 });
 
@@ -402,5 +406,26 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v20/);
+  assert.match(sw, /crypto-beast-v21/);
+});
+
+
+test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /@kline_15m/);
+  assert.doesNotMatch(app, /@kline_1m/);
+  const start = app.indexOf("function onTick(");
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /kind==="spot"\)managePositions/);
+  assert.doesNotMatch(handler, /evaluateEntry/);
+});
+
+test("background runner fetches 15-minute candles and scheduled workflow runs every 15 minutes", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
+  assert.match(runner, /&bar=15m&limit=300/);
+  assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
