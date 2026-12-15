@@ -423,5 +423,5 @@ test("background runner fetches 15-minute candles and scheduled workflow runs ev
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
   assert.match(runner, /&bar=15m&limit=300/);
-  assert.match(workflow, /cron: ".*\\/5 \\* \\* \\* \\*"/);
+  assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
