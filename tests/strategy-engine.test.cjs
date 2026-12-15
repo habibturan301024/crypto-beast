@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
 test("engine exposes multiple parameter variants", () => {
-  assert.equal(engine.configs.length, 3);
+  assert.equal(engine.configs.length, 9);
   assert.ok(engine.configs.every(x => x.fast < x.slow));
 });
 
@@ -220,7 +220,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v14/);
+  assert.match(sw, /crypto-beast-v15/);
 });
 
 
