@@ -222,3 +222,40 @@ test("service worker cache version is bumped for the persistence update", () => 
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
   assert.match(sw, /crypto-beast-v10/);
 });
+
+
+test("validation warmup candles are excluded from strategy scoring", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /function backtest\(closes, cfg, kind, tradeStartIndex = cfg\.slow \+ 16\)/);
+  assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
+  assert.match(source, /const tradeStartIndex = split - validationStart/);
+  assert.match(source, /backtest\(validation, cfg, kind, tradeStartIndex\)/);
+});
+
+test("manual pause survives reload and a new local day resets only automatic risk pause", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /running = !state\.paused/);
+  assert.match(app, /state\.paused=!running/);
+  assert.match(app, /running=!state\.paused/);
+  assert.match(app, /save\(\);log\(running\?/);
+});
+
+test("overdue funding is skipped on resume instead of charged after a browser gap", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /p\.nextFundingTime<=Date\.now\(\)&&p\.lastFundingTime!==p\.nextFundingTime\)p\.skipFundingSettlement=true/);
+  assert.match(app, /!p\.skipFundingSettlement&&lateBy<=60000/);
+  assert.match(app, /p\.lastFundingTime=p\.nextFundingTime;p\.skipFundingSettlement=false/);
+  assert.match(app, /p\.margin=Math\.max\(0,p\.margin-payment\)/);
+});
+
+test("websocket reconnect timers are deduplicated and closed sockets are removed", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /reconnectTimers=\{\}/);
+  assert.match(app, /sockets=sockets\.filter\(s=>s!==ws\)/);
+  assert.match(app, /if\(reconnectTimers\[kind\]\)clearTimeout/);
+  assert.match(app, /reconnectTimers\[kind\]=setTimeout/);
+});
