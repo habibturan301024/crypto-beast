@@ -8,6 +8,9 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "tests/**"
+      - "server/**"
+      - "server-status.js"
+      - ".github/workflows/background-paper-bot.yml"
       - ".github/workflows/strategy-engine.yml"
   pull_request:
     paths:
@@ -24,6 +27,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node --check app.js && node --check strategy-engine.js
+      - run: node --check app.js && node --check strategy-engine.js && node --check server/paper-runner.cjs && node --check server-status.js
       - run: node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest', 'utf8'))"
       - run: node --test tests/*.test.cjs
