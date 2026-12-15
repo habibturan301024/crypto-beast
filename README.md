@@ -63,3 +63,12 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - A simulated liquidation fee of 0.5% of notional is applied, capped by remaining position margin; the wallet cannot be credited with a negative margin release.
 - Entry fees are deducted when a position opens. Open-position equity subtracts estimated exit fees only, avoiding a duplicate deduction of the entry fee.
 - This is an educational approximation, not an exchange's exact liquidation-price calculation. Funding, tiered maintenance brackets, mark/index-price differences, insurance funds, and intrabar order-book execution are not modeled.
+
+
+
+## Futures funding-rate simulation
+- The Futures WebSocket subscribes to Binance's public mark-price stream and reads its published funding rate and next funding timestamp; no API key is used.
+- At a reported settlement time, paper funding is calculated from current mark-price notional. Positive rates debit Long positions and credit Short positions; negative rates reverse the direction.
+- Funding cashflows are applied to the simulated isolated margin and included in the closed-trade net result.
+- If the browser is closed or suspended across multiple settlement times, missed funding events cannot be reconstructed reliably from the latest stream update. The app may therefore undercount funding while offline.
+- Funding timestamps/rates are public market data, but this remains a simplified paper model and not an exact exchange ledger or liquidation simulator.
