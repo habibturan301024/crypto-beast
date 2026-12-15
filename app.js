@@ -5,7 +5,7 @@ const SYMBOLS = ["btcusdt","ethusdt","bnbusdt","solusdt","xrpusdt"];
 const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
 const KEY = "cryptoBeastPaperV1";
 let state = load(), running = true, sockets = [], prices = {}, candles = {}, reconnects = {};
-let lastSignal = {}, logs = [], fundingRates = {}, nextFundingTimes = {}, markPrices = {};
+let lastSignal = {}, logs = [], fundingRates = {}, nextFundingTimes = {}, markPrices = {}, feedUpdated = {}, markUpdated = {}, staleNotice = {};
 function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function fresh(){return {spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:localDay(),paused:false};}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(!x||!Number.isFinite(x.spot)||!Number.isFinite(x.futures))return fresh();return {...fresh(),...x,positions:Array.isArray(x.positions)?x.positions:[],history:Array.isArray(x.history)?x.history:[]}}catch{return fresh()}}
@@ -34,6 +34,7 @@ function updateRiskPanel(loss,trades,streak){
  const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=8?"Günlük işlem sınırı":streak>=3?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
  const detail=$("riskMetrics");if(detail)detail.textContent="Bugünkü zarar: "+(loss*100).toFixed(2)+"% · İşlem: "+trades+"/8 · Kayıp serisi: "+streak+"/3";
 }
+function feedIsFresh(kind,sym,now=Date.now()){const seen=feedUpdated[kind+":"+sym]||0;if(!seen||now-seen>90000)return false;if(kind==="futures"){const mark=markUpdated[sym]||0;if(!mark||now-mark>5000)return false;}return true}
 function connect(kind){
  const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
  const streams=SYMBOLS.map(s=>s+"@kline_1m").concat(kind==="futures"?SYMBOLS.map(s=>s+"@markPrice@1s"):[]).join("/");
@@ -43,13 +44,14 @@ function connect(kind){
  ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg;
  if(d.e==="markPriceUpdate"&&kind==="futures"){
   const sym=d.s.toLowerCase(),mark=+d.p,rate=+d.r,next=+d.T;
-  if(Number.isFinite(mark)&&Number.isFinite(rate)&&Number.isFinite(next)){markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next)}
+  if(Number.isFinite(mark)&&mark>0&&Number.isFinite(rate)&&Number.isFinite(next)){markUpdated[sym]=Date.now();markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next)}
   return;
  }
- let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>300)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;if(!Number.isFinite(price)||price<=0)return;feedUpdated[kind+":"+sym]=Date.now();prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>300)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){for(const kind of ["spot","futures"]){const live=sockets.some(s=>s.url&&s.url.includes(kind==="spot"?"stream.binance.com":"fstream.binance.com")&&s.readyState<2);if(!live)connect(kind)}updateConn()}});
 function updateConn(){let open=sockets.filter(s=>s.readyState===1).length;$("connDot").className="statusdot "+(open===2?"on":"");$("connText").textContent=open===2?"Canlı veri":open===1?"Kısmi bağlantı":"Bağlantı bekleniyor"}
 function onCandle(kind,sym,a,price){
  if(a.length<30)return;
@@ -76,6 +78,7 @@ function riskAllowsEntry(){
  return true;
 }
 function openPosition(kind,sym,side,price,rv,e9,e21){
+ if(!feedIsFresh(kind,sym)){const key=kind+":"+sym;if(!staleNotice[key]||Date.now()-staleNotice[key]>60000){log(sym.toUpperCase()+" için güncel fiyat akışı yok; yeni işlem engellendi.");staleNotice[key]=Date.now()}return}
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
  if(!riskAllowsEntry())return;
  if(state.positions.length>=2)return;
