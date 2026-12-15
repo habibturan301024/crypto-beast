@@ -18,6 +18,10 @@ on:
       - "app.js"
       - "index.html"
       - "tests/**"
+      - "server/**"
+      - "server-status.js"
+      - ".github/workflows/background-paper-bot.yml"
+      - ".github/workflows/pages.yml"
       - ".github/workflows/strategy-engine.yml"
 jobs:
   test:
