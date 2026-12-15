@@ -56,7 +56,7 @@ function dayCheck(){
  const equity=totalEquity(),loss=state.dailyStart>0?(state.dailyStart-equity)/state.dailyStart:0;
  const todayCount=dailyTradeCount();
  const streak=lossStreak();
- const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":todayCount>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
+ const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":todayCount>=30?"Günlük 30 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
  if(reason&&running){running=false;$("toggle").textContent="Botu başlat";log(reason+": yeni işlemler durduruldu.");}
  updateRiskPanel(loss,todayCount,streak);
 }
@@ -64,7 +64,7 @@ function localDayOf(value){const d=new Date(value);return d.getFullYear()+"-"+St
 function dailyTradeCount(){return state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day).length+state.positions.filter(x=>x.opened&&localDayOf(x.opened)===state.day).length}
 function lossStreak(){let n=0;for(const t of state.history){if(!t.closed||localDayOf(t.closed)!==state.day)break;if(t.net<0)n++;else break;}return n}
 function updateRiskPanel(loss,trades,streak){
- const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=8?"Günlük işlem sınırı":streak>=3?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
+ const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=30?"Günlük işlem sınırı":streak>=3?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
  const detail=$("riskMetrics");if(detail)detail.textContent="Bugünkü zarar: "+(loss*100).toFixed(2)+"% · İşlem: "+trades+"/8 · Kayıp serisi: "+streak+"/3";
 }
 function feedIsFresh(kind,sym,now=Date.now()){const seen=feedUpdated[kind+":"+sym]||0;if(!seen||now-seen>90000)return false;if(kind==="futures"){const mark=markUpdated[sym]||0;if(!mark||now-mark>5000)return false;}return true}
@@ -126,7 +126,7 @@ function evaluateEntry(kind,sym,a,price){
 function riskAllowsEntry(){
  dayCheck();
  const today=dailyTradeCount();
- if(!running||state.paused||today>=8||lossStreak()>=3)return false;
+ if(!running||state.paused||today>=30||lossStreak()>=3)return false;
  return true;
 }
 function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
