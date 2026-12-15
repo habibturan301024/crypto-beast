@@ -70,14 +70,18 @@ function updateRiskPanel(loss,trades,streak){
 function feedIsFresh(kind,sym,now=Date.now()){const seen=feedUpdated[kind+":"+sym]||0;if(!seen||now-seen>90000)return false;if(kind==="futures"){const mark=markUpdated[sym]||0;if(!mark||now-mark>5000)return false;}return true}
 function connect(kind){
  const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
- const streams=SYMBOLS.map(s=>s+"@kline_1m").concat(kind==="futures"?SYMBOLS.map(s=>s+"@markPrice@1s"):[]).join("/");
+ const streams=SYMBOLS.map(s=>s+"@kline_1m").concat(kind==="spot"?SYMBOLS.map(s=>s+"@trade"):SYMBOLS.map(s=>s+"@markPrice@1s")).join("/");
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
  ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg;
  if(d.e==="markPriceUpdate"&&kind==="futures"){
   const sym=d.s.toLowerCase(),mark=+d.p,rate=+d.r,next=+d.T;
-  if(Number.isFinite(mark)&&mark>0&&Number.isFinite(rate)&&Number.isFinite(next)){markUpdated[sym]=Date.now();markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next)}
+  if(Number.isFinite(mark)&&mark>0&&Number.isFinite(rate)&&Number.isFinite(next)){markUpdated[sym]=Date.now();markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next);onTick("futures",sym,mark)}
+  return;
+ }
+ if(d.e==="trade"&&kind==="spot"){
+  const sym=d.s.toLowerCase(),price=+d.p;if(Number.isFinite(price)&&price>0){feedUpdated["spot:"+sym]=Date.now();prices["spot:"+sym]=price;onTick("spot",sym,price)}
   return;
  }
  let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;if(!Number.isFinite(price)||price<=0)return;feedUpdated[kind+":"+sym]=Date.now();prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>300)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
@@ -93,8 +97,16 @@ function updateConn(){let open=sockets.filter(s=>s.readyState===1).length;$("con
 function onCandle(kind,sym,a,price){
  if(a.length<30)return;
  managePositions(kind,sym,price);
+ evaluateEntry(kind,sym,a,price);
+}
+function onTick(kind,sym,price){
+ const base=candles[kind+":"+sym]||[];if(base.length<30||!Number.isFinite(price)||price<=0)return;
+ const series=base.slice(-299).concat(price);
+ evaluateEntry(kind,sym,series,price);
+}
+function evaluateEntry(kind,sym,a,price){
  if(!running||state.paused)return;
- const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
+ const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<15000)return;
  const profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(a):null;
  if(profile&&profile.tooVolatile){
   if(!lastSignal[key]||now-lastSignal[key]>300000){log(sym.toUpperCase()+" aşırı volatil: yeni işlem beklemeye alındı.");lastSignal[key]=now}
