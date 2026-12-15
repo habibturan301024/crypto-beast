@@ -210,7 +210,7 @@ function render(){
  const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
  const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot"):null;
  const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures"):null;
- const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu"):"Yeterli geçmiş veri henüz yok";
+ const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu · "+(x.reason||"strateji değerlendiriliyor")):"Yeterli geçmiş veri henüz yok";
  if($("spotStrategyStatus"))$("spotStrategyStatus").textContent=spotResult&&spotResult.ready?spotResult.id:"Veri bekleniyor";
  if($("spotStrategyMetrics"))$("spotStrategyMetrics").textContent=describe(spotResult);
  if($("futuresStrategyStatus"))$("futuresStrategyStatus").textContent=futResult&&futResult.ready?futResult.id:"Veri bekleniyor";
