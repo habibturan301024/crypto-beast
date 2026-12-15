@@ -6,7 +6,18 @@
     { id: "EMA 9/21 · RSI 48–68", fast: 9, slow: 21, longMin: 48, longMax: 68, shortMin: 32, shortMax: 52 },
     { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 }
   ];
-  const FEE = 0.001, SLIP = 0.0003, STOP = 0.01, TAKE = 0.018;
+  const FEE = 0.001, SLIP = 0.0003;
+  function riskProfile(closes) {
+    const sample = closes.slice(-21);
+    if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: false };
+    const returns = [];
+    for (let i = 1; i < sample.length; i++) returns.push(Math.log(sample[i] / sample[i - 1]));
+    const mean = returns.reduce((s, x) => s + x, 0) / returns.length;
+    const variance = returns.reduce((s, x) => s + (x - mean) ** 2, 0) / returns.length;
+    const volatility = Math.sqrt(variance);
+    const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
+    return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.012 };
+  }
   function ema(a, n) {
     if (a.length < n) return null;
     const k = 2 / (n + 1);
@@ -40,7 +51,7 @@
       const px = closes[i];
       if (position) {
         const move = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1);
-        if (move <= -STOP || move >= TAKE) {
+        if (move <= -position.stopPct || move >= position.takePct) {
           const exit = px * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
           const pnl = (exit - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1) - 2 * FEE;
           cash *= 1 + pnl;
@@ -92,6 +103,6 @@
       sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
       tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
