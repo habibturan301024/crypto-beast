@@ -259,3 +259,13 @@ test("websocket reconnect timers are deduplicated and closed sockets are removed
   assert.match(app, /if\(reconnectTimers\[kind\]\)clearTimeout/);
   assert.match(app, /reconnectTimers\[kind\]=setTimeout/);
 });
+
+
+test("older saved open positions are migrated instead of discarded", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function restorePosition\(p\)/);
+  assert.match(app, /p\.initialMargin=p\.margin/);
+  assert.match(app, /p\.fundingPaid=0/);
+  assert.match(app, /\.map\(restorePosition\)\.filter\(Boolean\)/);
+});
