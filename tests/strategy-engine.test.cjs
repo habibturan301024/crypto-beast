@@ -188,7 +188,7 @@ test("paper state persistence is versioned, validates restored positions, and fl
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /schemaVersion:2/);
   assert.match(app, /function validPosition\(p\)/);
-  assert.match(app, /const positions=Array\.isArray\(x\.positions\)\?x\.positions\.filter\(validPosition\):\[\]/);
+  assert.match(app, /const positions=Array\.isArray\(x\.positions\)\?x\.positions\.map\(restorePosition\)\.filter\(Boolean\):\[\]/);
   assert.match(app, /state\.updatedAt=new Date\(\)\.toISOString\(\)/);
   assert.match(app, /window\.addEventListener\("pagehide",save\)/);
   assert.match(app, /if\(document\.hidden\)\{save\(\)\}/);
