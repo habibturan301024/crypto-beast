@@ -70,3 +70,22 @@ test("paper app applies dynamic stop sizing and volatility entry guard", () => {
   assert.match(app, /stopDist=price\*stopPct/);
   assert.match(app, /takePct:stopPct\*1\.8/);
 });
+
+test("futures liquidation uses isolated margin and maintenance requirement", () => {
+  const position = {kind:"futures", side:"LONG", entry:100, qty:1, notional:100, margin:50};
+  assert.equal(engine.liquidationTriggered(position, 100), false);
+  assert.equal(engine.liquidationTriggered(position, 60), false);
+  assert.equal(engine.liquidationTriggered(position, 50), true);
+  const short = {...position, side:"SHORT"};
+  assert.equal(engine.liquidationTriggered(short, 100), false);
+  assert.equal(engine.liquidationTriggered(short, 150), true);
+  assert.equal(engine.liquidationTriggered({...position, kind:"spot"}, 1), false);
+});
+test("open-position equity does not double-charge entry fee", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /p\.unrealized=raw-\(p\.notional\*FEE\)/);
+  assert.doesNotMatch(app, /p\.unrealized=raw-p\.fee-/);
+  assert.match(app, /Math\.max\(0,p\.margin\+gross-exitFee-liquidationFee\)/);
+  assert.match(app, /Math\.max\(-p\.margin-p\.fee,gross-p\.fee-exitFee-liquidationFee\)/);
+});
