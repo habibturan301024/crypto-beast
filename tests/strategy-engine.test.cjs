@@ -27,7 +27,7 @@ test("flat-market selection safely falls back without inventing a signal", () =>
   assert.equal(result.ready, true);
   assert.equal(result.side, null);
   assert.equal(result.fallback, true);
-  assert.equal(result.id, engine.configs[1].id);
+  assert.equal(result.id, engine.configs.find(x => x.fast === 9).id);
 });
 
 test("analysis reports a separate out-of-sample validation window", () => {
