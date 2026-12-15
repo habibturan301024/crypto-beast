@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id);
 const SYMBOLS = ["btcusdt","ethusdt","bnbusdt","solusdt","xrpusdt"];
 const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
 const KEY = "cryptoBeastPaperV1";
-let state = load(), running = true, sockets = [], prices = {}, candles = {}, reconnects = {};
+let state = load(), running = !state.paused, sockets = [], prices = {}, candles = {}, reconnects = {}, reconnectTimers = {}; 
+for(const p of state.positions){if(Number.isFinite(p.nextFundingTime)&&p.nextFundingTime<=Date.now()&&p.lastFundingTime!==p.nextFundingTime)p.skipFundingSettlement=true;}
 let lastSignal = {}, logs = [], fundingRates = {}, nextFundingTimes = {}, markPrices = {}, feedUpdated = {}, markUpdated = {}, staleNotice = {};
 function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function fresh(){return {schemaVersion:2,spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:localDay(),paused:false};}
@@ -45,7 +46,7 @@ function ema(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce(
 function rsi(a,n=14){if(a.length<n+1)return null;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function dayCheck(){
  let d=localDay();
- if(d!==state.day){state.day=d;state.dailyStart=totalEquity();save();log("Yeni gün: günlük risk sayaçları sıfırlandı.");}
+ if(d!==state.day){state.day=d;state.dailyStart=totalEquity();running=!state.paused;$("toggle").textContent=running?"Botu durdur":"Botu başlat";save();log("Yeni gün: günlük risk sayaçları sıfırlandı.");}
  const equity=totalEquity(),loss=state.dailyStart>0?(state.dailyStart-equity)/state.dailyStart:0;
  const todayCount=dailyTradeCount();
  const streak=lossStreak();
@@ -75,9 +76,13 @@ function connect(kind){
  }
  let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;if(!Number.isFinite(price)||price<=0)return;feedUpdated[kind+":"+sym]=Date.now();prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>300)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
- ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
+ ws.onclose=()=>{sockets=sockets.filter(s=>s!==ws);updateConn();if(reconnectTimers[kind])clearTimeout(reconnectTimers[kind]);if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;reconnectTimers[kind]=setTimeout(()=>{reconnectTimers[kind]=null;if(!document.hidden)connect(kind)},delay)}};
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){for(const kind of ["spot","futures"]){const live=sockets.some(s=>s.url&&s.url.includes(kind==="spot"?"stream.binance.com":"fstream.binance.com")&&s.readyState<2);if(!live)connect(kind)}updateConn()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){save()}else{
+ for(const p of state.positions){if(Number.isFinite(p.nextFundingTime)&&p.nextFundingTime<=Date.now()&&p.lastFundingTime!==p.nextFundingTime)p.skipFundingSettlement=true}
+ for(const kind of ["spot","futures"]){const live=sockets.some(s=>s.url&&s.url.includes(kind==="spot"?"stream.binance.com":"fstream.binance.com")&&s.readyState<2);if(!live){if(reconnectTimers[kind]){clearTimeout(reconnectTimers[kind]);reconnectTimers[kind]=null}connect(kind)}}
+ updateConn();render()
+}});
 function updateConn(){let open=sockets.filter(s=>s.readyState===1).length;$("connDot").className="statusdot "+(open===2?"on":"");$("connText").textContent=open===2?"Canlı veri":open===1?"Kısmi bağlantı":"Bağlantı bekleniyor"}
 function onCandle(kind,sym,a,price){
  if(a.length<30)return;
@@ -133,7 +138,7 @@ function processFundingUpdate(sym,mark,rate,nextTime){
    const lateBy=now-p.nextFundingTime;
    if(lateBy<=60000){
     const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
-    p.margin-=payment;p.fundingPaid=(p.fundingPaid||0)+payment;
+    p.margin=Math.max(0,p.margin-payment);p.fundingPaid=(p.fundingPaid||0)+payment;
     log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
    }else{
     log("Futures fonlama geçmişi: "+p.symbol+" · uygulama kapalıyken kaçırılan ödeme tahmin edilmedi.");
@@ -206,7 +211,7 @@ function render(){
  $("positions").innerHTML=state.positions.length?state.positions.map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side}</b><small>${p.kind.toUpperCase()} · ${p.leverage}x · ${money(p.notional)} nominal</small></div><div class="price"><b class="${p.unrealized>=0?"green":"red"}">${money(p.unrealized)}</b><small>SL ${p.stop.toPrecision(6)}${p.kind==="futures"&&window.CryptoBeastStrategy? " · LIQ ~ "+(window.CryptoBeastStrategy.estimatedLiquidationPrice(p)||0).toPrecision(6):""}</small></div></div>`).join(""):'<div class="muted">Açık pozisyon yok.</div>';
  $("history").innerHTML=state.history.length?state.history.slice(0,15).map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side} · ${p.kind.toUpperCase()}</b><small>${new Date(p.closed).toLocaleString("tr-TR")} · ${p.reason}</small></div><b class="${p.net>=0?"green":"red"}">${money(p.net)}</b></div>`).join(""):'<div class="muted">Henüz işlem yok.</div>';
 }
-$("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
+$("toggle").onclick=()=>{running=!running;state.paused=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";save();log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
 $("reset").onclick=()=>{if(!confirm("100 USD sanal hesap ve işlem geçmişi sıfırlansın mı?"))return;state=fresh();running=true;$("toggle").textContent="Botu durdur";save();render();log("Sanal hesap sıfırlandı.")};
 document.addEventListener("visibilitychange",()=>{if(document.hidden){save()}else{updateConn();render()}});
 window.addEventListener("pagehide",save);
