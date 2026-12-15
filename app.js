@@ -23,7 +23,7 @@ function connect(kind){
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
- ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;if(!candles[sym])candles[sym]=[];if(k.x){let arr=candles[sym];arr.push(+k.c);if(arr.length>150)arr.shift();if(running)onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;if(!candles[sym])candles[sym]=[];if(k.x){let arr=candles[sym];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
@@ -32,7 +32,7 @@ function onCandle(kind,sym,a,price){
  if(a.length<30)return;
  const e9=ema(a,9),e21=ema(a,21),prev9=ema(a.slice(0,-1),9),prev21=ema(a.slice(0,-1),21),rv=rsi(a);
  if(e9===null||e21===null||rv===null)return;
- managePositions(sym,price);
+ managePositions(kind,sym,price);
  if(!running||state.paused)return;
  const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
  // Trend-following entry: fresh EMA cross + RSI confirmation; deliberately selective.
@@ -57,9 +57,9 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stop:entry*(side==="LONG"?0.99:1.01),take:entry*(side==="LONG"?1.018:0.982),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
-function managePositions(sym,price){
+function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
-  if(p.symbol.toLowerCase()!==sym)continue;
+  if(p.kind!==kind||p.symbol.toLowerCase()!==sym)continue;
   let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
   p.unrealized=raw-p.fee-(p.notional*FEE);
   let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
