@@ -234,6 +234,14 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.doesNotMatch(runner, /api\.binance\.com|fapi\.binance\.com/);
 });
 
+test("background runner stores compact close-only candle history and migrates older state", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /typeof x === "number" \? x : Number\(x && x\.close\)/);
+  assert.match(runner, /rows\.slice\(-300\)\.map\(c => c\.close\)/);
+  assert.match(runner, /history\.push\(candle\.close\)/);
+});
+
 test("validation warmup candles are excluded from strategy scoring", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");

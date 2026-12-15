@@ -129,18 +129,19 @@ async function processMarket(s, kind, symbol) {
   const rows = await fetchCandles(kind, symbol);
   const key = kind + ":" + symbol;
   const stored = Array.isArray(s.candles[key]) ? s.candles[key] : [];
+  let history = stored.map(x => typeof x === "number" ? x : Number(x && x.close))
+    .filter(x => Number.isFinite(x) && x > 0).slice(-300);
   if (!s.lastProcessed[key]) {
-    s.candles[key] = rows.slice(-300);
+    s.candles[key] = rows.slice(-300).map(c => c.close);
     s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
     return;
   }
   const freshRows = rows.filter(c => c.time > s.lastProcessed[key]).sort((a,b)=>a.time-b.time);
-  let history = stored.slice(-300);
   for (const candle of freshRows) {
-    history.push(candle);
+    history.push(candle.close);
     if (history.length > 300) history.shift();
     for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
-    const closes = history.map(c => c.close);
+    const closes = history;
     if (closes.length >= 80 && !riskReason(s) && !s.paused) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
