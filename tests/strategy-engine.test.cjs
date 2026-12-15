@@ -179,7 +179,7 @@ test("paper bot reconnects missing market sockets when app becomes visible", () 
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /document\.addEventListener\("visibilitychange"/);
   assert.match(app, /if\(!document\.hidden\)/);
-  assert.match(app, /if\(!live\)connect\(kind\)/);
+  assert.match(app, /if\(!live\)\{if\(reconnectTimers\[kind\]\)/);
 });
 
 
