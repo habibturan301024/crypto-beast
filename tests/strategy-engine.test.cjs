@@ -52,3 +52,21 @@ test("paper risk protections and equity accounting remain explicit", () => {
   assert.match(app, /dailyReport/);
   assert.match(app, /weeklyReport/);
 });
+
+test("risk profile widens stops with volatility and blocks extreme moves", () => {
+  const calm = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
+  const volatile = Array.from({length: 30}, (_, i) => 100 * Math.exp((i % 2 ? 1 : -1) * 0.02));
+  const calmRisk = engine.riskProfile(calm);
+  const volatileRisk = engine.riskProfile(volatile);
+  assert.equal(calmRisk.ready, true);
+  assert.equal(volatileRisk.tooVolatile, true);
+  assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
+  assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
+});
+test("paper app applies dynamic stop sizing and volatility entry guard", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /profile\.tooVolatile/);
+  assert.match(app, /stopDist=price\*stopPct/);
+  assert.match(app, /takePct:stopPct\*1\.8/);
+});
