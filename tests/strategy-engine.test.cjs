@@ -162,3 +162,22 @@ test("futures stop and take-profit are checked on live mark prices", () => {
   assert.match(handler, /closePosition\(p,mark,reason\)/);
   assert.match(handler, /render\(\);/);
 });
+
+
+test("paper bot blocks entries when candle or Futures mark feeds are stale", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function feedIsFresh\(kind,sym,now=Date\.now\(\)\)/);
+  assert.match(app, /now-seen>90000/);
+  assert.match(app, /now-mark>5000/);
+  assert.match(app, /if\(!feedIsFresh\(kind,sym\)\)/);
+  assert.match(app, /markUpdated\[sym\]=Date\.now\(\)/);
+});
+
+test("paper bot reconnects missing market sockets when app becomes visible", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /document\.addEventListener\("visibilitychange"/);
+  assert.match(app, /if\(!document\.hidden\)/);
+  assert.match(app, /if\(!live\)connect\(kind\)/);
+});
