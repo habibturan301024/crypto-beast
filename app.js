@@ -115,7 +115,7 @@ function evaluateEntry(kind,sym,a,price){
  let cached=decisionCache[key];let decision=cached&&now-cached.at<5000?cached.value:(window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind,state.history):null);
  if(!cached||now-cached.at>=5000)decisionCache[key]={at:now,value:decision};
  const review=window.CryptoBeastAgents?window.CryptoBeastAgents.review({decision,closes:a,kind,history:state.history,profile,context:{feedFresh:feedIsFresh(kind,sym),dailyStopped:!riskAllowsEntry(),openPositions:state.positions.length}}):{allowed:!!(decision&&decision.side),agents:[],reason:"Ajan sistemi yüklenemedi"};
- agentStatus[key]=review;
+ review.at=now;agentStatus[key]=review;
  if(decision&&decision.side&&review.allowed){
   const rv=rsi(a), e9=ema(a,9), e21=ema(a,21);
   openPosition(kind,sym,decision.side,price,rv,e9,e21,decision.id);
