@@ -46,7 +46,7 @@ function connect(kind){
   if(Number.isFinite(mark)&&Number.isFinite(rate)&&Number.isFinite(next)){markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next)}
   return;
  }
- let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>300)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
