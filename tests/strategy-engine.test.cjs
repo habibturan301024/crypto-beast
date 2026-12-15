@@ -297,7 +297,7 @@ test("live paper entries evaluate spot trades and Futures mark updates between o
   assert.match(app, /onTick\("futures",sym,mark\)/);
   assert.match(app, /function onTick\(kind,sym,price\)/);
   assert.match(app, /const series=base\.slice\(-299\)\.concat\(price\)/);
-  assert.match(app, /now-lastSignal\[key\]<15000/);
+  assert.match(app, /now-lastEval\[key\]<1000/);
 });
 
 test("background paper market polling runs concurrently without changing risk limits", () => {
