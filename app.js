@@ -12,18 +12,18 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log
 function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
 function log(s){const t=new Date().toLocaleTimeString("tr-TR");logs.unshift(t+" · "+s);logs=logs.slice(0,70);$("logs").innerHTML=logs.map(x=>`<div>${esc(x)}</div>`).join("")}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function totalEquity(){return state.spot+state.futures+state.positions.reduce((a,p)=>a+p.margin+p.unrealized,0)}
+function totalEquity(){return state.spot+state.futures+state.positions.reduce((a,p)=>a+p.margin+p.unrealized+p.fee,0)}
 function pnl(){return totalEquity()-START}
 function ema(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
 function rsi(a,n=14){if(a.length<n+1)return null;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function dayCheck(){let d=new Date().toISOString().slice(0,10);if(d!==state.day){state.day=d;state.dailyStart=totalEquity();save()}if(state.dailyStart>0&&(state.dailyStart-totalEquity())/state.dailyStart>=DAILY_STOP){running=false;$("toggle").textContent="Botu başlat";log("Günlük %3 zarar limiti: bot durduruldu.");}}
 function connect(kind){
- const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/market/stream?streams=";
+ const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
  const streams=SYMBOLS.map(s=>s+"@kline_1m").join("/");
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
- ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;if(!candles[sym])candles[sym]=[];if(k.x){let arr=candles[sym];arr.push(+k.c);if(arr.length>150)arr.shift();if(running)onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;if(!candles[sym])candles[sym]=[];if(k.x){let arr=candles[sym];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
@@ -43,6 +43,7 @@ function onCandle(kind,sym,a,price){
 }
 function openPosition(kind,sym,side,price,rv,e9,e21){
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
+ if(state.positions.length>=2)return;
  if(kind==="spot"&&side!=="LONG")return;
  let riskCash=Math.max(0,equity*RISK),stopDist=price*0.01,qty=riskCash/stopDist;
  let maxNotional=bal*(kind==="futures"?2:0.25);
@@ -56,9 +57,9 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stop:entry*(side==="LONG"?0.99:1.01),take:entry*(side==="LONG"?1.018:0.982),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
-function managePositions(sym,price){
+function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
-  if(p.symbol.toLowerCase()!==sym)continue;
+  if(p.kind!==kind||p.symbol.toLowerCase()!==sym)continue;
   let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
   p.unrealized=raw-p.fee-(p.notional*FEE);
   let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
@@ -71,7 +72,7 @@ function closePosition(p,price,reason){
  let gross=(exit-p.entry)*p.qty*(p.side==="LONG"?1:-1),exitFee=p.qty*exit*FEE;
  let net=gross-p.fee-exitFee;
  let wallet=p.kind==="spot"?"spot":"futures";
- state[wallet]+=p.margin+net;
+ state[wallet]+=p.margin+gross-exitFee;
  state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
 }
