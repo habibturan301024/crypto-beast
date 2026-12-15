@@ -25,10 +25,11 @@ function dayCheck(){
  const streak=lossStreak();
  const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":today.length>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
  if(reason&&running){running=false;$("toggle").textContent="Botu başlat";log(reason+": yeni işlemler durduruldu.");}
- updateRiskPanel(loss,today.length,streak);
+ updateRiskPanel(loss,todayCount,streak);
 }
 function localDayOf(value){const d=new Date(value);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function lossStreak(){let n=0;for(const t of state.history){if(t.net<0)n++;else break;}return n}
+function dailyTradeCount(){return state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day).length+state.positions.filter(x=>x.opened&&localDayOf(x.opened)===state.day).length}
+function lossStreak(){let n=0;for(const t of state.history){if(!t.closed||localDayOf(t.closed)!==state.day)break;if(t.net<0)n++;else break;}return n}
 function updateRiskPanel(loss,trades,streak){
  const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=8?"Günlük işlem sınırı":streak>=3?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
  const detail=$("riskMetrics");if(detail)detail.textContent="Bugünkü zarar: "+(loss*100).toFixed(2)+"% · İşlem: "+trades+"/8 · Kayıp serisi: "+streak+"/3";
