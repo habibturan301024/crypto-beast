@@ -1,5 +1,9 @@
 name: Crypto Beast background paper bot
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/background-paper-bot.yml"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
