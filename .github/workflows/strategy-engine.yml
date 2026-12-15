@@ -5,6 +5,8 @@ on:
       - "strategy-engine.js"
       - "app.js"
       - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
       - "tests/**"
       - ".github/workflows/strategy-engine.yml"
   pull_request:
