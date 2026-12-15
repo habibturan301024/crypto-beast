@@ -7,7 +7,7 @@ const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
-const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
+const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "TONUSDT", "SUIUSDT", "NEARUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
 const MAX_TRADES_PER_DAY = 8, MAX_POSITIONS = 2;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
@@ -28,6 +28,17 @@ function loadState() {
     return { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
   } catch { return fresh(); }
+}
+let activeMarketRequests = 0;
+const marketRequestWaiters = [];
+async function acquireMarketSlot() {
+  if (activeMarketRequests >= 6) await new Promise(resolve => marketRequestWaiters.push(resolve));
+  activeMarketRequests++;
+}
+function releaseMarketSlot() {
+  activeMarketRequests--;
+  const next = marketRequestWaiters.shift();
+  if (next) next();
 }
 async function getJson(url) {
   const response = await fetch(url, { headers: { "User-Agent": "CryptoBeast-Paper/1.0" }, signal: AbortSignal.timeout(15000) });
@@ -211,8 +222,10 @@ async function main() {
   const markets = [];
   for (const kind of ["spot", "futures"]) for (const symbol of SYMBOLS) markets.push({ kind, symbol });
   await Promise.all(markets.map(async ({ kind, symbol }) => {
+    await acquireMarketSlot();
     try { await processMarket(s, kind, symbol); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
+    finally { releaseMarketSlot(); }
   }));
   try { await processFunding(s); } catch (e) { errors.push("funding: " + e.message); }
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
