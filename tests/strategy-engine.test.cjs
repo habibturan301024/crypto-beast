@@ -30,6 +30,13 @@ test("flat-market selection safely falls back without inventing a signal", () =>
   assert.equal(result.id, engine.configs.find(x => x.fast === 9).id);
 });
 
+test("trend continuation signals do not require a fresh EMA crossover", () => {
+  const cfg = engine.configs.find(x => x.fast === 5);
+  const closes = Array.from({length: 180}, (_, i) => 100 + i * 0.12 + Math.sin(i / 4) * 0.08);
+  const result = engine.backtest(closes, cfg, "spot");
+  assert.ok(result.trades >= 1);
+});
+
 test("analysis reports a separate out-of-sample validation window", () => {
   const closes = Array.from({length: 180}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const result = engine.analyze(closes, "futures");
@@ -43,7 +50,7 @@ test("paper risk protections and equity accounting remain explicit", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /function riskAllowsEntry\(\)/);
-  assert.match(app, /today>=8/);
+  assert.match(app, /today>=30/);
   assert.match(app, /function dailyTradeCount\(\)/);
   assert.match(app, /localDayOf\(t\.closed\)!==state\.day/);
   assert.match(app, /lossStreak\(\)>=3/);
@@ -220,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v19/);
+  assert.match(sw, /crypto-beast-v20/);
 });
 
 
@@ -304,7 +311,7 @@ test("background paper market polling runs concurrently without changing risk li
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /await Promise\.all\(markets\.map/);
-  assert.match(runner, /MAX_TRADES_PER_DAY = 8/);
+  assert.match(runner, /MAX_TRADES_PER_DAY = 30/);
   assert.match(runner, /DAILY_STOP = 0\.03/);
   assert.match(runner, /MAX_POSITIONS = 2/);
 });
