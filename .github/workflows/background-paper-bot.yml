@@ -6,7 +6,7 @@ on:
       - ".github/workflows/background-paper-bot.yml"
       - "server/paper-runner.cjs"
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
