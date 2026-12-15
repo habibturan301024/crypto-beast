@@ -28,6 +28,10 @@
     const price = numerator / denominator;
     return Number.isFinite(price) && price > 0 ? price : null;
   }
+  function fundingPayment(position, markPrice, fundingRate) {
+    if (!position || position.kind !== "futures" || !Number.isFinite(markPrice) || markPrice <= 0 || !Number.isFinite(fundingRate)) return 0;
+    return position.qty * markPrice * fundingRate * (position.side === "LONG" ? 1 : -1);
+  }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !Number.isFinite(markPrice) || markPrice <= 0) return false;
     const direction = position.side === "LONG" ? 1 : -1;
@@ -123,6 +127,6 @@
       sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
       tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
