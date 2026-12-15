@@ -30,16 +30,16 @@ function connect(kind){
 function updateConn(){let open=sockets.filter(s=>s.readyState===1).length;$("connDot").className="statusdot "+(open===2?"on":"");$("connText").textContent=open===2?"Canlı veri":open===1?"Kısmi bağlantı":"Bağlantı bekleniyor"}
 function onCandle(kind,sym,a,price){
  if(a.length<30)return;
- const e9=ema(a,9),e21=ema(a,21),prev9=ema(a.slice(0,-1),9),prev21=ema(a.slice(0,-1),21),rv=rsi(a);
- if(e9===null||e21===null||rv===null)return;
  managePositions(kind,sym,price);
  if(!running||state.paused)return;
  const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
- // Trend-following entry: fresh EMA cross + RSI confirmation; deliberately selective.
- let side=null;
- if(prev9<=prev21&&e9>e21&&rv>=48&&rv<=68)side="LONG";
- if(kind==="futures"&&prev9>=prev21&&e9<e21&&rv>=32&&rv<=52)side="SHORT";
- if(side){openPosition(kind,sym,side,price,rv,e9,e21);lastSignal[key]=now}
+ const decision=window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind):null;
+ if(decision&&decision.side){
+  const rv=rsi(a), e9=ema(a,9), e21=ema(a,21);
+  openPosition(kind,sym,decision.side,price,rv,e9,e21);
+  lastSignal[key]=now;
+  log("Strateji seçimi: "+decision.id+" · "+decision.trades+" test işlemi · "+(decision.winRate*100).toFixed(0)+"% başarı");
+ }
 }
 function openPosition(kind,sym,side,price,rv,e9,e21){
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
@@ -81,6 +81,10 @@ function renderMarkets(){
 }
 function render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
+ const sample=Object.values(candles).find(a=>a.length>=80);
+ const active=sample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(sample,"futures"):null;
+ if($("strategyStatus"))$("strategyStatus").textContent=active&&active.ready?active.id:"En az 80 mum bekleniyor";
+ if($("strategyMetrics"))$("strategyMetrics").textContent=active&&active.ready?(active.trades+" test işlemi · "+(active.winRate*100).toFixed(0)+"% kazanma · "+(active.netReturn*100).toFixed(2)+"% simüle getiri · "+(active.maxDrawdown*100).toFixed(2)+"% düşüş"):"Yeterli geçmiş veri henüz yok";
  $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
  $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
  $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
