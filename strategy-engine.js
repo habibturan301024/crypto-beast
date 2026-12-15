@@ -18,6 +18,16 @@
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
     return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.012 };
   }
+  function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
+    if (!position || position.kind !== "futures" || !Number.isFinite(position.qty) || position.qty <= 0) return null;
+    const maintenance = position.notional * maintenanceRate;
+    const numerator = position.side === "LONG"
+      ? maintenance - position.margin + position.entry * position.qty
+      : position.margin + position.entry * position.qty - maintenance;
+    const denominator = position.qty * (position.side === "LONG" ? 1 - feeRate : 1 + feeRate);
+    const price = numerator / denominator;
+    return Number.isFinite(price) && price > 0 ? price : null;
+  }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !Number.isFinite(markPrice) || markPrice <= 0) return false;
     const direction = position.side === "LONG" ? 1 : -1;
@@ -113,6 +123,6 @@
       sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
       tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
