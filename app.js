@@ -95,21 +95,26 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
 function processFundingUpdate(sym,mark,rate,nextTime){
- const now=Date.now();
+ const now=Date.now();let changed=false;
  for(const p of [...state.positions]){
   if(p.kind!=="futures"||p.symbol.toLowerCase()!==sym)continue;
   if(!Number.isFinite(p.fundingRate)||!Number.isFinite(p.nextFundingTime)){
-   p.fundingRate=rate;p.nextFundingTime=nextTime;continue;
-  }
-  if(p.nextFundingTime<=now&&p.lastFundingTime!==p.nextFundingTime){
+   p.fundingRate=rate;p.nextFundingTime=nextTime;
+  }else if(p.nextFundingTime<=now&&p.lastFundingTime!==p.nextFundingTime){
    const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
    p.margin-=payment;p.fundingPaid=(p.fundingPaid||0)+payment;p.lastFundingTime=p.nextFundingTime;
    log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
-   if(window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,mark)){closePosition(p,mark,"LIQUIDATION");continue}
-   save();render();
+   changed=true;
   }
   p.fundingRate=rate;p.nextFundingTime=nextTime;
+  const direction=p.side==="LONG"?1:-1;
+  p.unrealized=(mark-p.entry)*p.qty*direction-(p.qty*mark*FEE);
+  // Liquidation is checked on every public mark-price update, not only at funding time.
+  if(window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,mark)){
+   closePosition(p,mark,"LIQUIDATION");changed=true;continue;
+  }
  }
+ if(changed){save();render();}
 }
 function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
