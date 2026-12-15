@@ -72,8 +72,10 @@
     const fast = ema(now, cfg.fast), slow = ema(now, cfg.slow);
     const pf = ema(prev, cfg.fast), ps = ema(prev, cfg.slow), rv = rsi(now);
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
-    if (pf <= ps && fast > slow && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
-    if (kind === "futures" && pf >= ps && fast < slow && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
+    // Trend-continuation entries are more frequent than crossover-only entries.
+    // Price must remain on the trend side of the fast EMA; RSI bounds still filter extremes.
+    if (fast > slow && now[now.length - 1] >= fast && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
+    if (kind === "futures" && fast < slow && now[now.length - 1] <= fast && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
     return null;
   }
   function backtest(closes, cfg, kind, tradeStartIndex = cfg.slow + 16) {
