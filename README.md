@@ -72,3 +72,15 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - Funding cashflows are applied to the simulated isolated margin and included in the closed-trade net result.
 - If the browser is closed or suspended across multiple settlement times, missed funding events cannot be reconstructed reliably from the latest stream update. The app may therefore undercount funding while offline.
 - Funding timestamps/rates are public market data, but this remains a simplified paper model and not an exact exchange ledger or liquidation simulator.
+
+
+## Uygulama duraklatma ve kayıt
+- Kullanıcı tarafından duraklatma tercihi cihazda saklanır ve uygulama yeniden açıldığında korunur.
+- Günlük risk limiti nedeniyle verilen otomatik duraklama, yeni yerel gün başladığında yeniden değerlendirilir; kullanıcı duraklatması korunur.
+- Sanal bakiye, açık pozisyonlar ve son 100 kapanmış işlem cihazın yerel depolamasında tutulur. Tarayıcı/site verileri silinirse bu kayıtlar kaybolabilir.
+- PWA önbelleği yeni sürümlerde yenilenir; ilk açılış ve güncellemeler için internet bağlantısı gerekir.
+
+## Piyasa akışı ve fonlama sınırlamaları
+- Uygulama yeniden görünür olduğunda kopmuş WebSocket bağlantıları kontrollü biçimde yeniden kurulur; aynı piyasa akışı için yinelenen yeniden bağlanma zamanlayıcıları temizlenir.
+- Uygulama kapalıyken veya askıya alınmışken gerçekleşen ve gözlemlenemeyen Futures fonlama tahsilatları sonradan uydurulmaz; bu dönemlerin fonlama kaydı eksik kalabilir.
+- Piyasa verisi sağlayıcısı, ağ, cihaz veya tarayıcı kısıtları nedeniyle fiyat akışında kesinti olabilir. Uygulama arka planda veya kapalıyken 7/24 çalışma garantisi yoktur.
