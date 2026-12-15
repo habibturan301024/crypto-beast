@@ -5,7 +5,7 @@ const SYMBOLS = ["btcusdt","ethusdt","bnbusdt","solusdt","xrpusdt"];
 const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
 const KEY = "cryptoBeastPaperV1";
 let state = load(), running = true, sockets = [], prices = {}, candles = {}, reconnects = {};
-let lastSignal = {}, logs = [];
+let lastSignal = {}, logs = [], fundingRates = {}, nextFundingTimes = {}, markPrices = {};
 function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function fresh(){return {spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:localDay(),paused:false};}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(!x||!Number.isFinite(x.spot)||!Number.isFinite(x.futures))return fresh();return {...fresh(),...x,positions:Array.isArray(x.positions)?x.positions:[],history:Array.isArray(x.history)?x.history:[]}}catch{return fresh()}}
@@ -36,11 +36,17 @@ function updateRiskPanel(loss,trades,streak){
 }
 function connect(kind){
  const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
- const streams=SYMBOLS.map(s=>s+"@kline_1m").join("/");
+ const streams=SYMBOLS.map(s=>s+"@kline_1m").concat(kind==="futures"?SYMBOLS.map(s=>s+"@markPrice@1s"):[]).join("/");
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
- ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg;
+ if(d.e==="markPriceUpdate"&&kind==="futures"){
+  const sym=d.s.toLowerCase(),mark=+d.p,rate=+d.r,next=+d.T;
+  if(Number.isFinite(mark)&&Number.isFinite(rate)&&Number.isFinite(next)){markPrices[sym]=mark;fundingRates[sym]=rate;nextFundingTimes[sym]=next;processFundingUpdate(sym,mark,rate,next)}
+  return;
+ }
+ let k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
@@ -85,14 +91,31 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  let fee=notional*FEE;
  if(bal<margin+fee)return;
  state[wallet]-=margin+fee;
- let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
+}
+function processFundingUpdate(sym,mark,rate,nextTime){
+ const now=Date.now();
+ for(const p of [...state.positions]){
+  if(p.kind!=="futures"||p.symbol.toLowerCase()!==sym)continue;
+  if(!Number.isFinite(p.fundingRate)||!Number.isFinite(p.nextFundingTime)){
+   p.fundingRate=rate;p.nextFundingTime=nextTime;continue;
+  }
+  if(p.nextFundingTime<=now&&p.lastFundingTime!==p.nextFundingTime){
+   const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
+   p.margin-=payment;p.fundingPaid=(p.fundingPaid||0)+payment;p.lastFundingTime=p.nextFundingTime;
+   log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
+   if(window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,mark)){closePosition(p,mark,"LIQUIDATION");continue}
+   save();render();
+  }
+  p.fundingRate=rate;p.nextFundingTime=nextTime;
+ }
 }
 function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
   if(p.kind!==kind||p.symbol.toLowerCase()!==sym)continue;
   let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
-  p.unrealized=raw-(p.notional*FEE);
+  p.unrealized=raw-(p.qty*price*FEE);
   if(p.kind==="futures"&&window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,price)){closePosition(p,price,"LIQUIDATION");continue}
   let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
   if(hit)closePosition(p,price,price<=p.stop&&p.side==="LONG"||price>=p.stop&&p.side==="SHORT"?"STOP":"TAKE");
