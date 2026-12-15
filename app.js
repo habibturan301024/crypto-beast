@@ -1,0 +1,95 @@
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const SYMBOLS = ["btcusdt","ethusdt","bnbusdt","solusdt","xrpusdt"];
+const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
+const KEY = "cryptoBeastPaperV1";
+let state = load(), running = true, sockets = [], prices = {}, candles = {}, reconnects = {};
+let lastSignal = {}, logs = [];
+function fresh(){return {spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:new Date().toISOString().slice(0,10),paused:false};}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));return x&&Number.isFinite(x.spot)&&Number.isFinite(x.futures)?x:fresh()}catch{return fresh()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log("Yerel kayıt yapılamadı: "+e.message)}}
+function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
+function log(s){const t=new Date().toLocaleTimeString("tr-TR");logs.unshift(t+" · "+s);logs=logs.slice(0,70);$("logs").innerHTML=logs.map(x=>`<div>${esc(x)}</div>`).join("")}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function totalEquity(){return state.spot+state.futures+state.positions.reduce((a,p)=>a+p.margin+p.unrealized,0)}
+function pnl(){return totalEquity()-START}
+function ema(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function rsi(a,n=14){if(a.length<n+1)return null;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
+function dayCheck(){let d=new Date().toISOString().slice(0,10);if(d!==state.day){state.day=d;state.dailyStart=totalEquity();save()}if(state.dailyStart>0&&(state.dailyStart-totalEquity())/state.dailyStart>=DAILY_STOP){running=false;$("toggle").textContent="Botu başlat";log("Günlük %3 zarar limiti: bot durduruldu.");}}
+function connect(kind){
+ const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/market/stream?streams=";
+ const streams=SYMBOLS.map(s=>s+"@kline_1m").join("/");
+ let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
+ sockets.push(ws);
+ ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
+ ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;if(!candles[sym])candles[sym]=[];if(k.x){let arr=candles[sym];arr.push(+k.c);if(arr.length>150)arr.shift();if(running)onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ ws.onerror=()=>updateConn();
+ ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
+}
+function updateConn(){let open=sockets.filter(s=>s.readyState===1).length;$("connDot").className="statusdot "+(open===2?"on":"");$("connText").textContent=open===2?"Canlı veri":open===1?"Kısmi bağlantı":"Bağlantı bekleniyor"}
+function onCandle(kind,sym,a,price){
+ if(a.length<30)return;
+ const e9=ema(a,9),e21=ema(a,21),prev9=ema(a.slice(0,-1),9),prev21=ema(a.slice(0,-1),21),rv=rsi(a);
+ if(e9===null||e21===null||rv===null)return;
+ managePositions(kind,sym,price);
+ if(!running||state.paused)return;
+ const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
+ // Trend-following entry: fresh EMA cross + RSI confirmation; deliberately selective.
+ let side=null;
+ if(prev9<=prev21&&e9>e21&&rv>=48&&rv<=68)side="LONG";
+ if(kind==="futures"&&prev9>=prev21&&e9<e21&&rv>=32&&rv<=52)side="SHORT";
+ if(side){openPosition(kind,sym,side,price,rv,e9,e21);lastSignal[key]=now}
+}
+function openPosition(kind,sym,side,price,rv,e9,e21){
+ let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
+ if(kind==="spot"&&side!=="LONG")return;
+ let riskCash=Math.max(0,equity*RISK),stopDist=price*0.01,qty=riskCash/stopDist;
+ let maxNotional=bal*(kind==="futures"?2:0.25);
+ let notional=Math.min(qty*price,maxNotional);
+ if(notional<5||bal<notional/(kind==="futures"?2:1))return;
+ let leverage=kind==="futures"?2:1,margin=notional/leverage;
+ let entry=price*(side==="LONG"?1+SLIP:1-SLIP);
+ let fee=notional*FEE;
+ if(bal<margin+fee)return;
+ state[wallet]-=margin+fee;
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stop:entry*(side==="LONG"?0.99:1.01),take:entry*(side==="LONG"?1.018:0.982),opened:new Date().toISOString()};
+ state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
+}
+function managePositions(sym,price){
+ for(let p of [...state.positions]){
+  if(p.symbol.toLowerCase()!==sym)continue;
+  let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
+  p.unrealized=raw-p.fee-(p.notional*FEE);
+  let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
+  if(hit)closePosition(p,price,price<=p.stop&&p.side==="LONG"||price>=p.stop&&p.side==="SHORT"?"STOP":"TAKE");
+ }
+}
+function closePosition(p,price,reason){
+ let i=state.positions.findIndex(x=>x.id===p.id);if(i<0)return;
+ let exit=price*(p.side==="LONG"?1-SLIP:1+SLIP);
+ let gross=(exit-p.entry)*p.qty*(p.side==="LONG"?1:-1),exitFee=p.qty*exit*FEE;
+ let net=gross-p.fee-exitFee;
+ let wallet=p.kind==="spot"?"spot":"futures";
+ state[wallet]+=p.margin+net;
+ state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
+ state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
+}
+function renderMarkets(){
+ $("markets").innerHTML=SYMBOLS.map(s=>{let p=prices[s],a=candles[s]||[],rv=rsi(a),trend=a.length>25?(ema(a,9)>ema(a,21)?"Yükseliş":"Düşüş"):"Veri toplanıyor";return `<div class="item"><div><b>${s.toUpperCase()}</b><small>${trend} · RSI ${rv===null?"—":rv.toFixed(1)}</small></div><div class="price"><b>${p?money(p):"—"}</b><small>${p?"Canlı fiyat":"Bağlanıyor"}</small></div></div>`}).join("");
+}
+function render(){
+ renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
+ $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
+ $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
+ $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
+ $("positions").innerHTML=state.positions.length?state.positions.map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side}</b><small>${p.kind.toUpperCase()} · ${p.leverage}x · ${money(p.notional)} nominal</small></div><div class="price"><b class="${p.unrealized>=0?"green":"red"}">${money(p.unrealized)}</b><small>SL ${p.stop.toPrecision(6)}</small></div></div>`).join(""):'<div class="muted">Açık pozisyon yok.</div>';
+ $("history").innerHTML=state.history.length?state.history.slice(0,15).map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side} · ${p.kind.toUpperCase()}</b><small>${new Date(p.closed).toLocaleString("tr-TR")} · ${p.reason}</small></div><b class="${p.net>=0?"green":"red"}">${money(p.net)}</b></div>`).join(""):'<div class="muted">Henüz işlem yok.</div>';
+}
+$("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
+$("reset").onclick=()=>{if(!confirm("100 USD sanal hesap ve işlem geçmişi sıfırlansın mı?"))return;state=fresh();running=true;$("toggle").textContent="Botu durdur";save();render();log("Sanal hesap sıfırlandı.")};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateConn();render()}});
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+render();log("Paper engine hazır. Gerçek emir API'si uygulamada bulunmaz.");
+connect("spot");connect("futures");setInterval(()=>{dayCheck();render()},3000);
+})();
