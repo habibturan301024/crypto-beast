@@ -181,3 +181,37 @@ test("paper bot reconnects missing market sockets when app becomes visible", () 
   assert.match(app, /if\(!document\.hidden\)/);
   assert.match(app, /if\(!live\)connect\(kind\)/);
 });
+
+
+test("paper state persistence is versioned, validates restored positions, and flushes on page hide", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /schemaVersion:2/);
+  assert.match(app, /function validPosition\(p\)/);
+  assert.match(app, /positions:Array\.isArray\(x\.positions\)\?x\.positions\.filter\(validPosition\):\[\]/);
+  assert.match(app, /state\.updatedAt=new Date\(\)\.toISOString\(\)/);
+  assert.match(app, /window\.addEventListener\("pagehide",save\)/);
+  assert.match(app, /if\(document\.hidden\)\{save\(\)\}/);
+});
+
+test("restored paper state keeps bounded history and validates wallet and timestamps", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /x\.spot<0/);
+  assert.match(app, /x\.futures<0/);
+  assert.match(app, /\.slice\(0,100\):\[\]/);
+  assert.match(app, /Date\.parse\(p\.opened\)/);
+  assert.match(app, /Date\.parse\(t\.closed\)/);
+});
+
+test("paper bot skips unobserved funding settlements missed while app was closed", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const start = app.indexOf("function processFundingUpdate(");
+  const end = app.indexOf("\\nfunction managePositions(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /const lateBy=now-p\.nextFundingTime/);
+  assert.match(handler, /lateBy<=60000/);
+  assert.match(handler, /kaçırılan ödeme tahmin edilmedi/);
+  assert.match(handler, /p\.lastFundingTime=p\.nextFundingTime/);
+});
