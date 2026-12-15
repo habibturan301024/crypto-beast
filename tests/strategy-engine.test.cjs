@@ -344,3 +344,56 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
   assert.match(runner, /Strategy\.analyze\(closes, kind, s\.history\)/);
 });
+
+
+test("multi-agent coordinator requires trend, signal, risk, and learning approval", () => {
+  const agents = require("../agent-system.js");
+  const closes = Array.from({length:120}, (_, i) => 100 + i * 0.08 + Math.sin(i / 5) * 0.2);
+  const decision = {side:"LONG",id:engine.configs[0].id,qualityPass:true};
+  const profile = engine.riskProfile(closes);
+  const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
+    context:{feedFresh:true,dailyStopped:false,openPositions:0}});
+  assert.equal(allowed.total,4);
+  assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
+  assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
+  assert.ok(allowed.agents.some(x=>x.name==="Risk koruyucusu"));
+  assert.ok(allowed.agents.some(x=>x.name==="Hata öğrenme ajanı"));
+  const stale = agents.review({decision,closes,kind:"spot",history:[],profile,
+    context:{feedFresh:false,dailyStopped:false,openPositions:0}});
+  assert.equal(stale.allowed,false);
+  assert.match(stale.reason,/Canlı fiyat akışı güncel değil/);
+});
+
+test("multi-agent critic diagnoses closed paper outcomes", () => {
+  const agents = require("../agent-system.js");
+  assert.match(agents.reviewOutcome({reason:"STOP",net:-1}),/Stop-loss/);
+  assert.match(agents.reviewOutcome({reason:"LIQUIDATION",net:-5}),/Likidasyon/);
+  assert.match(agents.reviewOutcome({reason:"TAKE",net:2}),/başarılı örnek/);
+});
+
+test("live paper bot throttles high-frequency market events to one evaluation per second", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /now-lastEval\[key\]<1000/);
+  assert.match(app, /decisionCache\[key\]/);
+  assert.match(app, /CryptoBeastAgents\.review/);
+  assert.match(app, /review\.allowed/);
+});
+
+test("scheduled paper runner also uses multi-agent review and records postmortems", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /require\("\.\.\/agent-system\.js"\)/);
+  assert.match(runner, /Agents\.review\(/);
+  assert.match(runner, /Agents\.reviewOutcome\(/);
+});
+
+test("PWA loads and caches the multi-agent coordinator", () => {
+  const fs = require("node:fs");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
+  assert.match(html, /agent-system\.js/);
+  assert.match(html, /agentSummary/);
+  assert.match(sw, /agent-system\.js/);
+  assert.match(sw, /crypto-beast-v17/);
+});
