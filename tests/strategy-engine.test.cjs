@@ -329,3 +329,18 @@ test("adaptive strategy diagnostics are exposed for the app to explain why entri
   assert.match(source, /adaptive: true, qualityPass/);
   assert.match(source, /reason: !hasEvidence/);
 });
+
+
+test("strategy learner consumes only matching attributed paper outcomes after enough samples", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(source, /function analyze\(closes, kind, tradeHistory = \[\]\)/);
+  assert.match(source, /t\.strategyId === cfg\.id/);
+  assert.match(source, /outcomes\.length >= 5/);
+  assert.match(source, /learningAvgReturn > 0/);
+  assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,returnPct:/);
+  assert.match(runner, /strategyId:p\.strategyId\|\|null/);
+  assert.match(runner, /Strategy\.analyze\(closes, kind, s\.history\)/);
+});
