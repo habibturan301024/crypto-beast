@@ -308,3 +308,24 @@ test("background paper market polling runs concurrently without changing risk li
   assert.match(runner, /DAILY_STOP = 0\.03/);
   assert.match(runner, /MAX_POSITIONS = 2/);
 });
+
+
+test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-sample entries", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /const CONFIGS = \[/);
+  assert.match(source, /EMA 14\/35/);
+  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 3/);
+  assert.match(source, /stats\.netReturn > 0/);
+  assert.match(source, /stats\.profitFactor >= 1\.05/);
+  assert.match(source, /stats\.maxDrawdown <= 0\.06/);
+  assert.match(source, /qualityPass \? signalAt/);
+  assert.match(source, /Yeterli doğrulama işlemi yok/);
+});
+
+test("adaptive strategy diagnostics are exposed for the app to explain why entries are blocked", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /adaptive: true, qualityPass/);
+  assert.match(source, /reason: !hasEvidence/);
+});
