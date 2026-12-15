@@ -23,7 +23,7 @@ function connect(kind){
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
  ws.onopen=()=>{reconnects[kind]=0;updateConn();log(kind.toUpperCase()+" piyasa bağlantısı kuruldu.")};
- ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
+ ws.onmessage=e=>{try{let msg=JSON.parse(e.data),d=msg.data||msg,k=d.k;if(!k)return;let sym=k.s.toLowerCase(),price=+k.c;prices[kind+":"+sym]=price;const candleKey=kind+":"+sym;if(!candles[candleKey])candles[candleKey]=[];if(k.x){let arr=candles[candleKey];arr.push(+k.c);if(arr.length>150)arr.shift();onCandle(kind,sym,arr,price);render()}else renderMarkets()}catch(err){}};
  ws.onerror=()=>updateConn();
  ws.onclose=()=>{updateConn();if(!document.hidden){let delay=Math.min(30000,2000*Math.pow(2,reconnects[kind]||0));reconnects[kind]=(reconnects[kind]||0)+1;setTimeout(()=>connect(kind),delay)}};
 }
@@ -77,14 +77,18 @@ function closePosition(p,price,reason){
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
 }
 function renderMarkets(){
- $("markets").innerHTML=SYMBOLS.map(s=>{let p=prices[s],a=candles["spot:"+s]||[],rv=rsi(a),trend=a.length>25?(ema(a,9)>ema(a,21)?"Yükseliş":"Düşüş"):"Veri toplanıyor";return `<div class="item"><div><b>${s.toUpperCase()}</b><small>${trend} · RSI ${rv===null?"—":rv.toFixed(1)}</small></div><div class="price"><b>${p?money(p):"—"}</b><small>${p?"Canlı fiyat":"Bağlanıyor"}</small></div></div>`}).join("");
+ $("markets").innerHTML=SYMBOLS.map(s=>{let p=prices["spot:"+s],a=candles["spot:"+s]||[],rv=rsi(a),trend=a.length>25?(ema(a,9)>ema(a,21)?"Yükseliş":"Düşüş"):"Veri toplanıyor";return `<div class="item"><div><b>${s.toUpperCase()}</b><small>${trend} · RSI ${rv===null?"—":rv.toFixed(1)}</small></div><div class="price"><b>${p?money(p):"—"}</b><small>${p?"Canlı fiyat":"Bağlanıyor"}</small></div></div>`}).join("");
 }
 function render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
- const sample=candles["futures:btcusdt"]&&candles["futures:btcusdt"].length>=80?candles["futures:btcusdt"]:Object.entries(candles).find(([k,a])=>k.startsWith("futures:")&&a.length>=80)?.[1];
- const active=sample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(sample,"futures"):null;
- if($("strategyStatus"))$("strategyStatus").textContent=active&&active.ready?active.id:"En az 80 mum bekleniyor";
- if($("strategyMetrics"))$("strategyMetrics").textContent=active&&active.ready?(active.trades+" test işlemi · "+(active.winRate*100).toFixed(0)+"% kazanma · "+(active.netReturn*100).toFixed(2)+"% simüle getiri · "+(active.maxDrawdown*100).toFixed(2)+"% düşüş"):"Yeterli geçmiş veri henüz yok";
+ const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
+ const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot"):null;
+ const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures"):null;
+ const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu"):"Yeterli geçmiş veri henüz yok";
+ if($("spotStrategyStatus"))$("spotStrategyStatus").textContent=spotResult&&spotResult.ready?spotResult.id:"Veri bekleniyor";
+ if($("spotStrategyMetrics"))$("spotStrategyMetrics").textContent=describe(spotResult);
+ if($("futuresStrategyStatus"))$("futuresStrategyStatus").textContent=futResult&&futResult.ready?futResult.id:"Veri bekleniyor";
+ if($("futuresStrategyMetrics"))$("futuresStrategyMetrics").textContent=describe(futResult);
  $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
  $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
  $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
