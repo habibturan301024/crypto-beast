@@ -129,3 +129,24 @@ test("live app retains 300 closed candles for strategy research", () => {
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /if\(arr\.length>300\)arr\.shift\(\)/);
 });
+
+
+test("estimated futures liquidation price is directional and excludes Spot", () => {
+  const base = {kind:"futures", entry:100, qty:1, notional:100, margin:50};
+  const longPrice = engine.estimatedLiquidationPrice({...base, side:"LONG"});
+  const shortPrice = engine.estimatedLiquidationPrice({...base, side:"SHORT"});
+  assert.ok(longPrice > 50 && longPrice < 51);
+  assert.ok(shortPrice > 149 && shortPrice < 150);
+  assert.equal(engine.estimatedLiquidationPrice({...base, kind:"spot", side:"LONG"}), null);
+});
+
+test("futures liquidation is checked on every mark-price update", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const start = app.indexOf("function processFundingUpdate(");
+  const end = app.indexOf("\\nfunction managePositions(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /p\.unrealized=\(mark-p\.entry\)\*p\.qty\*direction/);
+  assert.match(handler, /liquidationTriggered\(p,mark\)/);
+  assert.match(handler, /closePosition\(p,mark,"LIQUIDATION"\)/);
+});
