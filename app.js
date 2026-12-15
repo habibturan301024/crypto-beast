@@ -69,7 +69,9 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  if(!riskAllowsEntry())return;
  if(state.positions.length>=2)return;
  if(kind==="spot"&&side!=="LONG")return;
- let riskCash=Math.max(0,equity*RISK),stopDist=price*0.01,qty=riskCash/stopDist;
+ let profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(candles[kind+":"+sym]||[]):null;
+ let stopPct=profile&&profile.ready?profile.stopPct:0.01;
+ let riskCash=Math.max(0,equity*RISK),stopDist=price*stopPct,qty=riskCash/stopDist;
  let maxNotional=bal*(kind==="futures"?2:0.25);
  let notional=Math.min(qty*price,maxNotional);
  if(notional<5||bal<notional/(kind==="futures"?2:1))return;
@@ -78,7 +80,7 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  let fee=notional*FEE;
  if(bal<margin+fee)return;
  state[wallet]-=margin+fee;
- let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stop:entry*(side==="LONG"?0.99:1.01),take:entry*(side==="LONG"?1.018:0.982),opened:new Date().toISOString()};
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
 function managePositions(kind,sym,price){
