@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v20/);
+  assert.match(sw, /crypto-beast-v21/);
 });
 
 
@@ -296,14 +296,18 @@ test("older saved open positions are migrated instead of discarded", () => {
 });
 
 
-test("live paper entries evaluate spot trades and Futures mark updates between one-minute candles", () => {
+test("live ticks manage positions while entry signals wait for 15-minute candle closes", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.ok(app.includes('@trade'));
   assert.match(app, /onTick\("spot",sym,price\)/);
   assert.match(app, /onTick\("futures",sym,mark\)/);
-  assert.match(app, /function onTick\(kind,sym,price\)/);
-  assert.match(app, /const series=base\.slice\(-299\)\.concat\(price\)/);
+  assert.match(app, /@kline_15m/);
+  const start = app.indexOf("function onTick(");
+  const end = app.indexOf("\nfunction evaluateEntry(", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /kind==="spot"\)managePositions/);
+  assert.doesNotMatch(handler, /evaluateEntry/);
   assert.match(app, /now-lastEval\[key\]<1000/);
 });
 
@@ -402,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v20/);
+  assert.match(sw, /crypto-beast-v21/);
 });
 
 
