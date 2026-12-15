@@ -68,9 +68,9 @@
     if (kind === "futures" && pf >= ps && fast < slow && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
     return null;
   }
-  function backtest(closes, cfg, kind) {
+  function backtest(closes, cfg, kind, tradeStartIndex = cfg.slow + 16) {
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [], grossWin = 0, grossLoss = 0;
-    for (let i = cfg.slow + 16; i < closes.length - 1; i++) {
+    for (let i = Math.max(cfg.slow + 16, tradeStartIndex); i < closes.length - 1; i++) {
       const px = closes[i];
       if (position) {
         const move = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1);
@@ -115,8 +115,10 @@
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
       const warmup = cfg.slow + 16;
-      const validation = sample.slice(Math.max(0, split - warmup));
-      return { cfg, stats: backtest(validation, cfg, kind) };
+      const validationStart = Math.max(0, split - warmup);
+      const validation = sample.slice(validationStart);
+      const tradeStartIndex = split - validationStart;
+      return { cfg, stats: backtest(validation, cfg, kind, tradeStartIndex) };
     }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
     const chosen = Number.isFinite(best.stats.score) ? best : ranked.find(x => x.cfg.fast === 9);
