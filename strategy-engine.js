@@ -1,10 +1,18 @@
 /* Crypto Beast strategy research engine. Paper-only: no exchange/order APIs. */
 (function (root) {
   "use strict";
+  // A small, bounded candidate pool is re-scored on every fresh market sample.
+  // This is deterministic adaptive optimization, not a claim of an LLM/ML model.
   const CONFIGS = [
+    { id: "EMA 5/18 · RSI 48–68", fast: 5, slow: 18, longMin: 48, longMax: 68, shortMin: 32, shortMax: 52 },
     { id: "EMA 7/20 · RSI 46–66", fast: 7, slow: 20, longMin: 46, longMax: 66, shortMin: 34, shortMax: 54 },
+    { id: "EMA 8/24 · RSI 45–65", fast: 8, slow: 24, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 },
     { id: "EMA 9/21 · RSI 48–68", fast: 9, slow: 21, longMin: 48, longMax: 68, shortMin: 32, shortMax: 52 },
-    { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 }
+    { id: "EMA 10/30 · RSI 47–67", fast: 10, slow: 30, longMin: 47, longMax: 67, shortMin: 33, shortMax: 53 },
+    { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 },
+    { id: "EMA 14/35 · RSI 44–64", fast: 14, slow: 35, longMin: 44, longMax: 64, shortMin: 36, shortMax: 56 },
+    { id: "EMA 6/28 · RSI 50–70", fast: 6, slow: 28, longMin: 50, longMax: 70, shortMin: 30, shortMax: 50 },
+    { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 }
   ];
   const FEE = 0.001, SLIP = 0.0003;
   function riskProfile(closes) {
@@ -121,13 +129,20 @@
       return { cfg, stats: backtest(validation, cfg, kind, tradeStartIndex) };
     }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
-    const chosen = Number.isFinite(best.stats.score) ? best : ranked.find(x => x.cfg.fast === 9);
-    const cfg = chosen.cfg, stats = chosen.stats;
-    return { ready: true, id: cfg.id, side: signalAt(sample, sample.length - 1, cfg, kind),
+    const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 3;
+    const cfg = hasEvidence ? best.cfg : CONFIGS.find(x => x.fast === 9);
+    const stats = hasEvidence ? best.stats : best.stats;
+    // Refuse fresh entries when the out-of-sample sample does not support the
+    // candidate. Existing positions are still managed by the risk engine.
+    const qualityPass = hasEvidence && stats.netReturn > 0 &&
+      stats.profitFactor >= 1.05 && stats.maxDrawdown <= 0.06;
+    return { ready: true, id: cfg.id, side: qualityPass ? signalAt(sample, sample.length - 1, cfg, kind) : null,
       trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
       maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
       sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
-      tested: ranked.length, fallback: !Number.isFinite(best.stats.score) };
+      tested: ranked.length, adaptive: true, qualityPass,
+      fallback: !hasEvidence, reason: !hasEvidence ? "Yeterli doğrulama işlemi yok" :
+        !qualityPass ? "Doğrulama kalitesi risk eşiğini geçmedi" : "Doğrulama başarılı" };
   }
   root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;

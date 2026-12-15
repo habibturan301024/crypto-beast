@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
 test("engine exposes multiple parameter variants", () => {
-  assert.equal(engine.configs.length, 3);
+  assert.equal(engine.configs.length, 9);
   assert.ok(engine.configs.every(x => x.fast < x.slow));
 });
 
@@ -27,7 +27,7 @@ test("flat-market selection safely falls back without inventing a signal", () =>
   assert.equal(result.ready, true);
   assert.equal(result.side, null);
   assert.equal(result.fallback, true);
-  assert.equal(result.id, engine.configs[1].id);
+  assert.equal(result.id, engine.configs.find(x => x.fast === 9).id);
 });
 
 test("analysis reports a separate out-of-sample validation window", () => {
@@ -220,7 +220,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v14/);
+  assert.match(sw, /crypto-beast-v15/);
 });
 
 
@@ -307,4 +307,25 @@ test("background paper market polling runs concurrently without changing risk li
   assert.match(runner, /MAX_TRADES_PER_DAY = 8/);
   assert.match(runner, /DAILY_STOP = 0\.03/);
   assert.match(runner, /MAX_POSITIONS = 2/);
+});
+
+
+test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-sample entries", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /const CONFIGS = \[/);
+  assert.match(source, /EMA 14\/35/);
+  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 3/);
+  assert.match(source, /stats\.netReturn > 0/);
+  assert.match(source, /stats\.profitFactor >= 1\.05/);
+  assert.match(source, /stats\.maxDrawdown <= 0\.06/);
+  assert.match(source, /qualityPass \? signalAt/);
+  assert.match(source, /Yeterli doğrulama işlemi yok/);
+});
+
+test("adaptive strategy diagnostics are exposed for the app to explain why entries are blocked", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /adaptive: true, qualityPass/);
+  assert.match(source, /reason: !hasEvidence/);
 });
