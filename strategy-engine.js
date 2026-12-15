@@ -141,8 +141,10 @@
     }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
     const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 3;
-    const cfg = hasEvidence ? best.cfg : CONFIGS.find(x => x.fast === 9);
-    const stats = hasEvidence ? best.stats : best.stats;
+    const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
+    const chosen = hasEvidence ? best : fallback;
+    const cfg = chosen.cfg;
+    const stats = chosen.stats;
     // Refuse fresh entries when the out-of-sample sample does not support the
     // candidate. Existing positions are still managed by the risk engine.
     const learningPass = stats.learningTrades < 5 || stats.learningAvgReturn > 0;
