@@ -43,7 +43,9 @@ test("paper risk protections and equity accounting remain explicit", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /function riskAllowsEntry\(\)/);
-  assert.match(app, /today>=8/);\n  assert.match(app, /function dailyTradeCount\\(\\)/);\n  assert.match(app, /localDayOf\\(t.closed\\)!==state.day/);
+  assert.match(app, /today>=8/);
+  assert.match(app, /function dailyTradeCount\\(\\)/);
+  assert.match(app, /localDayOf\\(t.closed\\)!==state.day/);
   assert.match(app, /lossStreak\(\)>=3/);
   assert.match(app, /DAILY_STOP/);
   assert.match(app, /p\.margin\+p\.unrealized,0/);
