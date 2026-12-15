@@ -7,9 +7,35 @@ const KEY = "cryptoBeastPaperV1";
 let state = load(), running = true, sockets = [], prices = {}, candles = {}, reconnects = {};
 let lastSignal = {}, logs = [], fundingRates = {}, nextFundingTimes = {}, markPrices = {}, feedUpdated = {}, markUpdated = {}, staleNotice = {};
 function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function fresh(){return {spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:localDay(),paused:false};}
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(!x||!Number.isFinite(x.spot)||!Number.isFinite(x.futures))return fresh();return {...fresh(),...x,positions:Array.isArray(x.positions)?x.positions:[],history:Array.isArray(x.history)?x.history:[]}}catch{return fresh()}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log("Yerel kayıt yapılamadı: "+e.message)}}
+function fresh(){return {schemaVersion:2,spot:50,futures:50,initial:100,positions:[],history:[],dailyStart:100,day:localDay(),paused:false};}
+function finitePositive(value){return Number.isFinite(value)&&value>0}
+function validPosition(p){
+ if(!p||typeof p!=="object")return false;
+ return typeof p.id==="number"&&Number.isFinite(p.id)&&
+  (p.kind==="spot"||p.kind==="futures")&&(p.side==="LONG"||p.side==="SHORT")&&
+  typeof p.symbol==="string"&&/^[A-Z0-9]{3,15}$/.test(p.symbol)&&
+  ["entry","qty","notional","margin","leverage","fee","initialMargin","stop","take","unrealized"].every(k=>Number.isFinite(p[k]))&&
+  finitePositive(p.entry)&&finitePositive(p.qty)&&finitePositive(p.notional)&&
+  Number.isFinite(p.margin)&&p.margin>=0&&finitePositive(p.leverage)&&
+  Number.isFinite(p.fee)&&p.fee>=0&&Number.isFinite(p.initialMargin)&&p.initialMargin>=0&&
+  finitePositive(p.stop)&&finitePositive(p.take)&&Number.isFinite(p.unrealized)&&
+  typeof p.opened==="string"&&Number.isFinite(Date.parse(p.opened));
+}
+function load(){
+ try{
+  const x=JSON.parse(localStorage.getItem(KEY));
+  if(!x||typeof x!=="object"||!Number.isFinite(x.spot)||x.spot<0||!Number.isFinite(x.futures)||x.futures<0)return fresh();
+  const base=fresh();
+  const positions=Array.isArray(x.positions)?x.positions.filter(validPosition):[];
+  const history=Array.isArray(x.history)?x.history.filter(t=>t&&typeof t==="object"&&typeof t.symbol==="string"&&(t.kind==="spot"||t.kind==="futures")&&(t.side==="LONG"||t.side==="SHORT")&&Number.isFinite(t.net)&&typeof t.closed==="string"&&Number.isFinite(Date.parse(t.closed))).slice(0,100):[];
+  return {...base,...x,schemaVersion:2,positions,history,
+   initial:finitePositive(x.initial)?x.initial:100,
+   dailyStart:finitePositive(x.dailyStart)?x.dailyStart:Math.max(0,x.spot+x.futures),
+   day:typeof x.day==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.day)?x.day:localDay(),
+   paused:x.paused===true};
+ }catch{return fresh()}
+}
+function save(){try{state.schemaVersion=2;state.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log("Yerel kayıt yapılamadı: "+e.message)}}
 function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
 function log(s){const t=new Date().toLocaleTimeString("tr-TR");logs.unshift(t+" · "+s);logs=logs.slice(0,70);$("logs").innerHTML=logs.map(x=>`<div>${esc(x)}</div>`).join("")}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -104,9 +130,15 @@ function processFundingUpdate(sym,mark,rate,nextTime){
   if(!Number.isFinite(p.fundingRate)||!Number.isFinite(p.nextFundingTime)){
    p.fundingRate=rate;p.nextFundingTime=nextTime;
   }else if(p.nextFundingTime<=now&&p.lastFundingTime!==p.nextFundingTime){
-   const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
-   p.margin-=payment;p.fundingPaid=(p.fundingPaid||0)+payment;p.lastFundingTime=p.nextFundingTime;
-   log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
+   const lateBy=now-p.nextFundingTime;
+   if(lateBy<=60000){
+    const payment=window.CryptoBeastStrategy?window.CryptoBeastStrategy.fundingPayment(p,mark,p.fundingRate):p.qty*mark*p.fundingRate*(p.side==="LONG"?1:-1);
+    p.margin-=payment;p.fundingPaid=(p.fundingPaid||0)+payment;
+    log("Futures fonlama: "+p.symbol+" · "+(payment>=0?"ödeme ":"alacak ")+money(Math.abs(payment))+" · "+(p.side==="LONG"?"Long":"Short"));
+   }else{
+    log("Futures fonlama geçmişi: "+p.symbol+" · uygulama kapalıyken kaçırılan ödeme tahmin edilmedi.");
+   }
+   p.lastFundingTime=p.nextFundingTime;
    changed=true;
   }
   p.fundingRate=rate;p.nextFundingTime=nextTime;
@@ -176,7 +208,8 @@ function render(){
 }
 $("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
 $("reset").onclick=()=>{if(!confirm("100 USD sanal hesap ve işlem geçmişi sıfırlansın mı?"))return;state=fresh();running=true;$("toggle").textContent="Botu durdur";save();render();log("Sanal hesap sıfırlandı.")};
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateConn();render()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){save()}else{updateConn();render()}});
+window.addEventListener("pagehide",save);
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 render();log("Paper engine hazır. Gerçek emir API'si uygulamada bulunmaz.");
 connect("spot");connect("futures");setInterval(()=>{dayCheck();render()},3000);
