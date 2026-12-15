@@ -429,3 +429,13 @@ test("background runner fetches 15-minute candles and scheduled workflow runs ev
   assert.match(runner, /&bar=15m&limit=300/);
   assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
+
+
+test("background runner resets old candle history when migrating to 15-minute timeframe", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /candleInterval: "15m"/);
+  assert.match(runner, /if \(x\.candleInterval !== "15m"\)/);
+  assert.match(runner, /state\.candles = \{\}/);
+  assert.match(runner, /state\.lastProcessed = \{\}/);
+});

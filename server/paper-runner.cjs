@@ -18,15 +18,22 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {},
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, candleInterval: "15m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
   try {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    return { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
+    const state = { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
+    // Do not mix the previous 1-minute close history with the new 15-minute strategy series.
+    if (x.candleInterval !== "15m") {
+      state.candles = {};
+      state.lastProcessed = {};
+      state.candleInterval = "15m";
+    }
+    return state;
   } catch { return fresh(); }
 }
 let activeMarketRequests = 0;
