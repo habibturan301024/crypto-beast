@@ -24,7 +24,7 @@ Projeyi HTTPS üzerinden yayımlayın (ör. GitHub Pages). Android Chrome'da sit
 
 ## Arka plan sanal botu
 - `.github/workflows/background-paper-bot.yml`, GitHub Actions zamanlayıcısıyla yaklaşık her 5 dakikada bir sunucu tarafı sanal işlem turu çalıştırır.
-- Sunucu botu Binance'in herkese açık REST piyasa verilerini kullanır; API anahtarı, özel anahtar veya gerçek emir uç noktası yoktur.
+- Sunucu botu OKX'in herkese açık REST mum, mark fiyatı ve fonlama verilerini kullanır; API anahtarı, özel anahtar veya gerçek emir uç noktası yoktur.
 - Sunucu hesabının sanal bakiyesi ve işlem geçmişi ayrı `bot-state` dalında tutulur; cihazdaki yerel sanal hesaptan bağımsızdır.
 - Android uygulaması kapalı olsa da zamanlanmış turlar devam edebilir. GitHub zamanlayıcısı gecikebilir/atlayabilir; ücretsiz altyapı kesintisiz veya gerçek zamanlı 7/24 çalışma garantisi vermez.
 - Sunucu tarafı simülasyon bir dakikalık mumları periyodik olarak işler; mum içi fiyat hareketlerini ve çevrimdışı geçen her anı eksiksiz yeniden oluşturamaz.
