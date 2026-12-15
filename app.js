@@ -21,9 +21,9 @@ function dayCheck(){
  let d=localDay();
  if(d!==state.day){state.day=d;state.dailyStart=totalEquity();save();log("Yeni gün: günlük risk sayaçları sıfırlandı.");}
  const equity=totalEquity(),loss=state.dailyStart>0?(state.dailyStart-equity)/state.dailyStart:0;
- const today=state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day);
+ const todayCount=dailyTradeCount();
  const streak=lossStreak();
- const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":today.length>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
+ const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":todayCount>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
  if(reason&&running){running=false;$("toggle").textContent="Botu başlat";log(reason+": yeni işlemler durduruldu.");}
  updateRiskPanel(loss,todayCount,streak);
 }
@@ -60,7 +60,7 @@ function onCandle(kind,sym,a,price){
 }
 function riskAllowsEntry(){
  dayCheck();
- const today=state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day).length;
+ const today=dailyTradeCount();
  if(!running||state.paused||today>=8||lossStreak()>=3)return false;
  return true;
 }
