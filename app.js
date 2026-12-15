@@ -12,13 +12,13 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log
 function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
 function log(s){const t=new Date().toLocaleTimeString("tr-TR");logs.unshift(t+" · "+s);logs=logs.slice(0,70);$("logs").innerHTML=logs.map(x=>`<div>${esc(x)}</div>`).join("")}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function totalEquity(){return state.spot+state.futures+state.positions.reduce((a,p)=>a+p.margin+p.unrealized,0)}
+function totalEquity(){return state.spot+state.futures+state.positions.reduce((a,p)=>a+p.margin+p.unrealized+p.fee,0)}
 function pnl(){return totalEquity()-START}
 function ema(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
 function rsi(a,n=14){if(a.length<n+1)return null;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function dayCheck(){let d=new Date().toISOString().slice(0,10);if(d!==state.day){state.day=d;state.dailyStart=totalEquity();save()}if(state.dailyStart>0&&(state.dailyStart-totalEquity())/state.dailyStart>=DAILY_STOP){running=false;$("toggle").textContent="Botu başlat";log("Günlük %3 zarar limiti: bot durduruldu.");}}
 function connect(kind){
- const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/market/stream?streams=";
+ const base=kind==="spot"?"wss://stream.binance.com:9443/stream?streams=":"wss://fstream.binance.com/stream?streams=";
  const streams=SYMBOLS.map(s=>s+"@kline_1m").join("/");
  let ws;try{ws=new WebSocket(base+streams)}catch(e){log(kind+" bağlantısı açılamadı");return}
  sockets.push(ws);
@@ -32,7 +32,7 @@ function onCandle(kind,sym,a,price){
  if(a.length<30)return;
  const e9=ema(a,9),e21=ema(a,21),prev9=ema(a.slice(0,-1),9),prev21=ema(a.slice(0,-1),21),rv=rsi(a);
  if(e9===null||e21===null||rv===null)return;
- managePositions(kind,sym,price);
+ managePositions(sym,price);
  if(!running||state.paused)return;
  const key=kind+sym, now=Date.now();if(lastSignal[key]&&now-lastSignal[key]<60000)return;
  // Trend-following entry: fresh EMA cross + RSI confirmation; deliberately selective.
@@ -43,6 +43,7 @@ function onCandle(kind,sym,a,price){
 }
 function openPosition(kind,sym,side,price,rv,e9,e21){
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
+ if(state.positions.length>=2)return;
  if(kind==="spot"&&side!=="LONG")return;
  let riskCash=Math.max(0,equity*RISK),stopDist=price*0.01,qty=riskCash/stopDist;
  let maxNotional=bal*(kind==="futures"?2:0.25);
@@ -71,7 +72,7 @@ function closePosition(p,price,reason){
  let gross=(exit-p.entry)*p.qty*(p.side==="LONG"?1:-1),exitFee=p.qty*exit*FEE;
  let net=gross-p.fee-exitFee;
  let wallet=p.kind==="spot"?"spot":"futures";
- state[wallet]+=p.margin+net;
+ state[wallet]+=p.margin+gross-exitFee;
  state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
 }
