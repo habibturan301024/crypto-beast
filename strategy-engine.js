@@ -61,10 +61,11 @@
         }
       }
       if (!position) {
-        const side = signalAt(closes, i, cfg, kind);
+        const profile = riskProfile(closes.slice(0, i + 1));
+        const side = profile.tooVolatile ? null : signalAt(closes, i, cfg, kind);
         if (side) {
           const entry = closes[i + 1] * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
-          position = { side, entry };
+          position = { side, entry, stopPct: profile.stopPct, takePct: profile.takePct };
         }
       }
       peak = Math.max(peak, cash);
