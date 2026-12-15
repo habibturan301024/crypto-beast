@@ -112,10 +112,10 @@ function evaluateEntry(kind,sym,a,price){
   if(!lastSignal[key]||now-lastSignal[key]>300000){log(sym.toUpperCase()+" aşırı volatil: yeni işlem beklemeye alındı.");lastSignal[key]=now}
   return;
  }
- const decision=window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind):null;
+ const decision=window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind,state.history):null;
  if(decision&&decision.side){
   const rv=rsi(a), e9=ema(a,9), e21=ema(a,21);
-  openPosition(kind,sym,decision.side,price,rv,e9,e21);
+  openPosition(kind,sym,decision.side,price,rv,e9,e21,decision.id);
   lastSignal[key]=now;
   log("Strateji seçimi: "+decision.id+" · "+decision.trades+" test işlemi · "+(decision.winRate*100).toFixed(0)+"% başarı");
  }
@@ -126,7 +126,7 @@ function riskAllowsEntry(){
  if(!running||state.paused||today>=8||lossStreak()>=3)return false;
  return true;
 }
-function openPosition(kind,sym,side,price,rv,e9,e21){
+function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
  if(!feedIsFresh(kind,sym)){const key=kind+":"+sym;if(!staleNotice[key]||Date.now()-staleNotice[key]>60000){log(sym.toUpperCase()+" için güncel fiyat akışı yok; yeni işlem engellendi.");staleNotice[key]=Date.now()}return}
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
  if(!riskAllowsEntry())return;
@@ -143,7 +143,7 @@ function openPosition(kind,sym,side,price,rv,e9,e21){
  let fee=notional*FEE;
  if(bal<margin+fee)return;
  state[wallet]-=margin+fee;
- let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,strategyId,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
 function processFundingUpdate(sym,mark,rate,nextTime){
@@ -199,7 +199,7 @@ function closePosition(p,price,reason){
  let net=Math.max(-(p.initialMargin??p.margin)-p.fee,gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0));
  let wallet=p.kind==="spot"?"spot":"futures";
  state[wallet]+=Math.max(0,p.margin+gross-exitFee-liquidationFee);
- state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
+ state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,strategyId:p.strategyId||null,notional:p.notional,returnPct:p.notional>0?net/p.notional:0,net,reason,closed:new Date().toISOString()});
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
 }
 function renderMarkets(){
@@ -208,8 +208,8 @@ function renderMarkets(){
 function render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
  const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
- const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot"):null;
- const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures"):null;
+ const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot",state.history):null;
+ const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures",state.history):null;
  const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu · "+(x.reason||"strateji değerlendiriliyor")):"Yeterli geçmiş veri henüz yok";
  if($("spotStrategyStatus"))$("spotStrategyStatus").textContent=spotResult&&spotResult.ready?spotResult.id:"Veri bekleniyor";
  if($("spotStrategyMetrics"))$("spotStrategyMetrics").textContent=describe(spotResult);
