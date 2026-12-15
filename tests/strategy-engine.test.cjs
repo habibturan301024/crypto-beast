@@ -29,3 +29,12 @@ test("flat-market selection safely falls back without inventing a signal", () =>
   assert.equal(result.fallback, true);
   assert.equal(result.id, engine.configs[1].id);
 });
+
+test("analysis reports a separate out-of-sample validation window", () => {
+  const closes = Array.from({length: 180}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const result = engine.analyze(closes, "futures");
+  assert.equal(result.ready, true);
+  assert.equal(result.validationSize, 72);
+  assert.equal(result.validationStart, 108);
+  assert.equal(result.sampleSize, 180);
+});
