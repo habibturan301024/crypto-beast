@@ -23,7 +23,7 @@ function dayCheck(){
  const equity=totalEquity(),loss=state.dailyStart>0?(state.dailyStart-equity)/state.dailyStart:0;
  const today=state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day);
  const streak=lossStreak();
- const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":today.length>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp";
+ const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":today.length>=8?"Günlük 8 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
  if(reason&&running){running=false;$("toggle").textContent="Botu başlat";log(reason+": yeni işlemler durduruldu.");}
  updateRiskPanel(loss,today.length,streak);
 }
