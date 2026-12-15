@@ -125,8 +125,8 @@ function closePosition(p,price,reason){
  let i=state.positions.findIndex(x=>x.id===p.id);if(i<0)return;
  let exit=price*(p.side==="LONG"?1-SLIP:1+SLIP);
  let gross=(exit-p.entry)*p.qty*(p.side==="LONG"?1:-1),exitFee=p.qty*exit*FEE;
- let liquidationFee=reason==="LIQUIDATION"?Math.min(p.margin,p.notional*0.005):0;
- let net=Math.max(-p.margin-p.fee,gross-p.fee-exitFee-liquidationFee);
+ let liquidationFee=reason==="LIQUIDATION"?Math.min(Math.max(0,p.margin),p.notional*0.005):0;
+ let net=Math.max(-(p.initialMargin??p.margin)-p.fee,gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0));
  let wallet=p.kind==="spot"?"spot":"futures";
  state[wallet]+=Math.max(0,p.margin+gross-exitFee-liquidationFee);
  state.history.unshift({symbol:p.symbol,kind:p.kind,side:p.side,net,reason,closed:new Date().toISOString()});
