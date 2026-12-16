@@ -256,7 +256,7 @@ function render(){
  if($("localPerformance"))$("localPerformance").innerHTML=performanceMarkup(perf);
  $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
  $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
- $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
+ $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";const openBadge=$("openCount");if(openBadge){openBadge.dataset.localCount=String(state.positions.length);openBadge.textContent="Cihaz: "+state.positions.length+" · Sunucu: "+(openBadge.dataset.remoteCount??"—");}
  $("positions").innerHTML=state.positions.length?state.positions.map(p=>{
   const sym=p.symbol.toLowerCase(),live=p.kind==="futures"?(markPrices[sym]||p.markPrice||prices["futures:"+sym]):(prices["spot:"+sym]||p.markPrice);
   const current=Number.isFinite(live)?live:p.entry,dir=p.side==="LONG"?1:-1;
