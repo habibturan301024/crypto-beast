@@ -754,7 +754,7 @@ test("dashboard renders detailed data from the single canonical paper account", 
   assert.match(remote, /function render\(data\)/);
   assert.match(remote, /data\.positions/);
   assert.match(remote, /data\.history/);
-  assert.match(runner, /qty:p\.qty/);
+  assert.match(runner, /qty:quantity/);
   assert.match(runner, /p\.markPrice = mark/);
 });
 
@@ -789,9 +789,9 @@ test("background runner blocks same-candle and next-candle re-entry after a clos
   assert.match(runner, /lastClosedCandle/);
   assert.match(runner, /candle\.time - lastClosedAt <= CANDLE_MS/);
   assert.match(runner, /!reentryCooldown/);
-  assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time, exitCostRates\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time, exitCostRates\)/);
-  assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time, exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,p\.take,"Take-profit",candle,marketQuality,exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,candle\.close,"12 mum \/ 60 dakika süre sınırı",candle,marketQuality,exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,p\.stop,"Stop-loss",candle,marketQuality,exitCostRates\)/);
 });
 
 test("background runner pauses new entries after two consecutive daily losses", () => {
@@ -835,7 +835,7 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /workingBars\.push\(candle\)/);
   assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents, executionAssumptions\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time, exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,candle\.close,"12 mum \/ 60 dakika süre sınırı",candle,marketQuality,exitCostRates\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
 });
 
