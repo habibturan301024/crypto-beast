@@ -1073,3 +1073,31 @@ test("production cost approval fails closed when quote-volume coverage is insuff
  assert.equal(result.passed,false);
  assert.match(result.reason,/kotasyon hacmi/);
 });
+
+
+test("futures cost approval fails closed without sufficient historical funding observations",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,
+  requireLiquidityImpact:true,requireFundingData:true,fundingEvents:[]
+ });
+ assert.equal(result.assumptions.fundingDataPass,false);
+ assert.equal(result.passed,false);
+ assert.match(result.reason,/fonlama geçmişi yetersiz/);
+});
+test("futures cost stress adds a doubled-funding scenario when observations exist",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const fundingEvents=[1,2,3].map((n)=>({time:n*10000000,rate:0.0001}));
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,
+  requireLiquidityImpact:true,requireFundingData:true,fundingEvents
+ });
+ assert.equal(result.assumptions.fundingDataPass,true);
+ assert.ok(result.scenarios.some(x=>x.id==="funding_2x"));
+});
