@@ -18,14 +18,14 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, candleInterval: "5m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
   try {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    const state = { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
+    const state = { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
     // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
     if (x.candleInterval !== "5m") {
@@ -87,9 +87,14 @@ function riskReason(s) {
   rollDay(s);
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
   if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
+  if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
-function recordClose(s, p, price, reason, forcedFee = 0) {
+function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null) {
+  if (Number.isFinite(exitCandleTime)) {
+    s.lastClosedCandle = s.lastClosedCandle || {};
+    s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
+  }
   const direction = p.side === "LONG" ? 1 : -1;
   const exit = price * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
   const gross = (exit - p.entry) * p.qty * direction;
@@ -111,18 +116,18 @@ function updatePosition(s, p, candle) {
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee);
+    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time);
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
-    recordClose(s, p, p.stop, "Stop-loss");
+    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time);
     return;
   }
   if (takeHit) {
-    recordClose(s, p, p.take, "Take-profit");
+    recordClose(s, p, p.take, "Take-profit", 0, candle.time);
     return;
   }
   p.unrealized = (candle.close - p.entry) * p.qty * direction;
@@ -178,7 +183,9 @@ async function processMarket(s, kind, symbol) {
     if (history.length > 300) history.shift();
     for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
     const closes = history;
-    if (closes.length >= 80 && !riskReason(s) && !s.paused) {
+    const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
+    const reentryCooldown = Number.isFinite(lastClosedAt) && candle.time - lastClosedAt <= CANDLE_MS;
+    if (closes.length >= 80 && !riskReason(s) && !s.paused && !reentryCooldown) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
         const decision = Strategy.analyze(closes, kind, s.history);
