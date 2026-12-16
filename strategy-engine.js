@@ -24,7 +24,7 @@
     const variance = returns.reduce((s, x) => s + (x - mean) ** 2, 0) / returns.length;
     const volatility = Math.sqrt(variance);
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
-    return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.012 };
+    return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.008 };
   }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !Number.isFinite(position.qty) || position.qty <= 0) return null;
@@ -142,7 +142,7 @@
         score: stats.score + learningAdjustment } };
     }).sort((a, b) => b.stats.score - a.stats.score);
     const best = ranked[0];
-    const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 3;
+    const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 5;
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
     const chosen = hasEvidence ? best : fallback;
     const cfg = chosen.cfg;
@@ -151,8 +151,8 @@
     // candidate. Existing positions are still managed by the risk engine.
     const learningPass = stats.learningTrades < 5 || stats.learningAvgReturn > 0;
     const qualityPass = hasEvidence && stats.backtestScore > -Infinity &&
-      stats.netReturn > 0 && stats.profitFactor >= 1.05 &&
-      stats.maxDrawdown <= 0.06 && learningPass;
+      stats.netReturn > 0.001 && stats.profitFactor >= 1.2 &&
+      stats.maxDrawdown <= 0.035 && learningPass;
     return { ready: true, id: cfg.id, side: qualityPass ? signalAt(sample, sample.length - 1, cfg, kind) : null,
       trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
       maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
