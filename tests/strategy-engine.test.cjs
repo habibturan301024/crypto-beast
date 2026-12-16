@@ -1034,9 +1034,9 @@ test("multi-agent review includes an independent skeptical auditor as a required
     fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,
     sampleSize:1500,validationSize:500},closes,kind:"spot",history:[],
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
-      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()},
+      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,9);
+  assert.equal(review.total,10);
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
   assert.equal(review.agents.at(-1).ok,true);
 });
@@ -1059,9 +1059,9 @@ test("counter-thesis agent remains mandatory alongside portfolio and anomaly gat
     fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,
     sampleSize:1500,validationSize:500},closes,kind:"spot",history:[],
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
-      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()},
+      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,9);
+  assert.equal(review.total,10);
   assert.ok(review.agents.some(agent=>agent.name==="Karşı-tez araştırmacısı"));
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
 });
