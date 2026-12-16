@@ -65,6 +65,10 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(dashboard,/Emir defteri/);
  assert.match(dashboard,/topResearchCandidates/);
  assert.match(dashboard,/selectedResearchCandidate/);
+ assert.match(dashboard,/agentDetails/);
+ assert.match(dashboard,/esc\(agent\.reason\)/);
+ const html=fs.readFileSync(require("node:path").join(__dirname,"../index.html"),"utf8");
+ assert.match(html,/id="agentDetails"/);
 });
 
 test("engine exposes trend, range and volatility-breakout research variants", () => {
