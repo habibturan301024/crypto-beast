@@ -110,6 +110,30 @@
     }).join("<br>")+'</b></div>':'';
     $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+proofHtml+strategyHtml;
   }
+  function renderForwardEvidence(evidence){
+    const target=$("profitabilityEvidence");
+    if(!evidence){
+      target.innerHTML='<div class="empty-state">Yeni hash-zincirli ileri dönem kanıtı henüz başlamadı. Güncel bot durumu eski kayıt biçiminde.</div>';
+      return;
+    }
+    const status=evidence.passed?"BAŞARILI":evidence.status==="audit_invalid"?"DENETİM HATASI":evidence.status==="failed"?"BAŞARISIZ":"VERİ TOPLANIYOR";
+    const statusClass=evidence.passed?"green":(evidence.status==="failed"||evidence.status==="audit_invalid")?"red":"muted";
+    const pf=value=>Number.isFinite(value)?value.toFixed(2):value===Infinity?"∞":"—";
+    const market=(label,item)=>{
+      const m=item||{};
+      return '<div class="metric"><small>'+label+'</small><strong>'+Number(m.trades||0)+' / '+Number(evidence.minimumTrades||100)+' işlem</strong>'+
+        '<div class="note">Aday kayıt: '+Number(m.candidateTrades||0)+' · Geçersiz: '+Number(m.invalidRecords||0)+
+        ' · Net: '+money(m.net)+' · PF: '+pf(m.profitFactor)+' · DD: '+(Number(m.drawdown||0)*100).toFixed(2)+'%'+
+        ' · '+(m.passed?"eşikler geçti":m.sampleReady?"performans eşiği başarısız":"örneklem bekleniyor")+'</div></div>';
+    };
+    const audit=evidence.audit;
+    const auditText=audit?(audit.valid?"Hash zinciri doğrulandı · "+audit.records+" kayıt":"Hash zinciri geçersiz · "+esc(audit.reason||"kayıt doğrulaması başarısız")):"Hash zinciri bilgisi yok";
+    target.innerHTML='<div class="metric"><small>İLERİ DÖNEM DURUMU</small><strong class="'+statusClass+'">'+status+'</strong>'+
+      '<div class="note">'+esc(evidence.reason||"")+'</div></div>'+
+      '<div class="metric"><small>GÖZLEM SÜRESİ</small><strong>'+Number(evidence.elapsedDays||0).toFixed(1)+' / '+Number(evidence.minimumDays||90)+' gün</strong></div>'+
+      market("SPOT",evidence.markets&&evidence.markets.spot)+market("FUTURES",evidence.markets&&evidence.markets.futures)+
+      '<div class="detail"><small>Denetim bütünlüğü</small><b>'+auditText+'</b></div>';
+  }
   async function refresh() {
     let data=null,lastError=null;
     for(const endpoint of endpoints) {
@@ -128,6 +152,7 @@
       return;
     }
     render(data);
+    renderForwardEvidence(data.profitabilityEvidence||null);
   }
   refresh();setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
