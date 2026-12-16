@@ -57,10 +57,18 @@ async function getJson(url) {
 }
 function parseCandleRows(payload, symbol) {
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code) + " " + symbol);
-  return payload.data.filter(r => r[8] === "1").map(r => ({
-    time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
-  })).filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite) && c.close > 0)
-    .sort((a,b) => a.time - b.time);
+  const byTime = new Map();
+  for (const row of payload.data) {
+    if (!Array.isArray(row) || row[8] !== "1") continue;
+    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]) };
+    const prices = [candle.open,candle.high,candle.low,candle.close];
+    if (!Number.isFinite(candle.time) || prices.some(value => !Number.isFinite(value) || value <= 0)) continue;
+    if (candle.high < Math.max(candle.open,candle.close) ||
+        candle.low > Math.min(candle.open,candle.close) || candle.high < candle.low) continue;
+    // Keep the latest valid copy of a timestamp and return a strictly ordered series.
+    byTime.set(candle.time,candle);
+  }
+  return [...byTime.values()].sort((a,b) => a.time - b.time);
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
