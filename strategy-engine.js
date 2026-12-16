@@ -251,10 +251,12 @@
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
       const passed=enough&&invalidRecords===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
-      markets[kind]={trades:rows.length,invalidRecords,net,profitFactor,drawdown,sampleReady:enough&&invalidRecords===0,passed};
+      markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords,net,profitFactor,drawdown,sampleReady:enough&&invalidRecords===0,passed};
     }
+    // Count every in-window record toward sample maturity, including malformed records.
+    // Integrity failures then produce a failed result instead of being hidden as missing sample size.
     const ready=Number.isFinite(start)&&elapsedDays>=minimumDays&&
-      markets.spot.trades>=minimumTrades&&markets.futures.trades>=minimumTrades;
+      markets.spot.candidateTrades>=minimumTrades&&markets.futures.candidateTrades>=minimumTrades;
     const passed=ready&&markets.spot.passed&&markets.futures.passed;
     return {status:passed?"passed":ready?"failed":"insufficient_data",passed,ready,
       elapsedDays,minimumDays,minimumTrades,minimumProfitFactor,maximumDrawdown,markets,
