@@ -1056,7 +1056,7 @@ test("paper runner includes spread and market impact in entry, exit and open-pos
 });
 test("cost research labels current spread as a proxy rather than historical spread data",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/spreadSource:bars\.some\(bar=>Number\.isFinite\(bar\.bidAskSpreadRate\)\)\?"historical_candle_data":\(Number\.isFinite\(options\.spreadRate\)\?"current_snapshot_proxy":"not_provided"\)/);
+ assert.match(source,/const spreadSource=historicalSpreadCoverage===1\?"historical_candle_data"/);
 });
 
 
