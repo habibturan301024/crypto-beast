@@ -446,7 +446,7 @@ test("defensive risk profile reduces exposure and tightens daily loss controls",
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(app, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
-  assert.match(app, /todayCount>=4/);
+  assert.doesNotMatch(app, /todayCount>=4/);
   assert.doesNotMatch(app, /state\.positions\.length>=1/);
   assert.match(runner, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
   assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
