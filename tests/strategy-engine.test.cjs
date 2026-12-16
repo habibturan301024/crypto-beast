@@ -807,3 +807,30 @@ test("runner ranks OKX ticker liquidity and continues managing open positions ou
   assert.match(runner,/Existing positions must still receive stop\/take\/funding\/mark management/);
   assert.match(runner,/qualityByMarket\.get\(kind \+ ":" \+ symbol\) \|\| null/);
 });
+
+
+test("skeptical auditor blocks fallback strategies and weak out-of-sample evidence", () => {
+  const Agents = require("../agent-system.js");
+  const robust = {ready:true,qualityPass:true,fallback:false,trades:18,profitFactor:1.4,
+    maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500};
+  assert.equal(Agents.skepticAgent(robust).ok,true);
+  assert.equal(Agents.skepticAgent({...robust,fallback:true}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,profitFactor:1.1}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,maxDrawdown:0.05}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,validationSize:20}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,qualityPass:false}).ok,false);
+});
+
+test("multi-agent review includes an independent skeptical auditor as a required gate", () => {
+  const Agents = require("../agent-system.js");
+  const closes = Array.from({length:120},(_,i)=>100+i*0.08+Math.sin(i/5)*0.2);
+  const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,
+    fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,
+    sampleSize:1500,validationSize:500},closes,kind:"spot",history:[],
+    profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
+      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},
+      openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,6);
+  assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
+  assert.equal(review.agents.at(-1).ok,true);
+});
