@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-16T10:50:25.050Z",
-  "lastRunAt": "2026-12-16T10:50:25.050Z",
+  "updatedAt": "2026-12-16T10:53:40.670Z",
+  "lastRunAt": "2026-12-16T10:53:40.670Z",
   "spot": 50,
   "futures": 6.504148118745903,
   "initial": 100,
@@ -22,7 +22,7 @@
       "fee": 0.04398187888704785,
       "initialMargin": 43.98187888704785,
       "fundingPaid": 0,
-      "unrealized": 0.13014614360937446,
+      "unrealized": 0.06208508835626735,
       "stopPct": 0.008,
       "takePct": 0.014400000000000001,
       "stop": 429.7830264,
@@ -31,7 +31,7 @@
       "fundingRate": 0.0001,
       "nextFundingTime": 1797465600000,
       "liquidationPrice": 849.8896603396604,
-      "markPrice": 425.11
+      "markPrice": 425.77
     }
   ],
   "history": [
@@ -9154,13 +9154,13 @@
   "paused": false,
   "errors": [],
   "metrics": {
-    "equity": 100.61617314940312,
-    "pnl": 0.6161731494031244,
+    "equity": 100.54811209415001,
+    "pnl": 0.5481120941500137,
     "closedTrades": 1,
     "winRate": 1,
     "openPositions": 1,
     "dailyTrades": 2,
-    "dailyLossPct": -0.006161731494031244,
+    "dailyLossPct": -0.005481120941500137,
     "riskPause": null
   },
   "agentDecisions": {
