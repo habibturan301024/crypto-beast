@@ -1157,7 +1157,8 @@ test("walk-forward uses execution costs in training and forward validation",()=>
   costOptions:{feeRate:0.001,slippageRate:0.0003}});
  assert.equal(result.ready,true);
  assert.ok(result.folds.length>=3);
- const selected=result.folds.filter(fold=>fold.selectedStrategy);\n assert.ok(selected.every(fold=>Number.isFinite(fold.trainingReturn)&&Number.isFinite(fold.validationReturn)));
+ const selected=result.folds.filter(fold=>fold.selectedStrategy);
+ assert.ok(selected.every(fold=>Number.isFinite(fold.trainingReturn)&&Number.isFinite(fold.validationReturn)));
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/backtest\(training,cfg,kind,cfg\.slow\+16,trainFunding,options\.costOptions\|\|\{\}\)/);
  assert.match(source,/backtest\(validationInput,best\.cfg,kind,testStart-Math\.max\(0,testStart-warmup\),testFunding,options\.costOptions\|\|\{\}\)/);
