@@ -80,6 +80,9 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(dashboard,/esc\(agent\.reason\)/);
  const html=fs.readFileSync(require("node:path").join(__dirname,"../index.html"),"utf8");
  assert.match(html,/id="agentDetails"/);
+ assert.match(html,/id="profitabilityEvidence"/);
+ assert.match(dashboard,/function renderForwardEvidence/);
+ assert.match(dashboard,/Hash zinciri doğrulandı/);
 });
 
 test("engine exposes trend, range and volatility-breakout research variants", () => {
@@ -468,7 +471,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v33/);
+  assert.match(sw, /crypto-beast-v34/);
 });
 
 
