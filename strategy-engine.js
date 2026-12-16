@@ -156,7 +156,7 @@
     });
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
-  function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8) {
+  function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8, referenceTime = null, maxReferenceLagMs = 60000) {
     const reject = reason => ({accepted:false,reason,requestedNotional,filledNotional:0,filledQty:0,fillRatio:0,cancelledNotional:requestedNotional});
     if (!book || !Array.isArray(book.bids) || !Array.isArray(book.asks) ||
         !Number.isFinite(book.timestamp) || !Number.isFinite(now) ||
@@ -165,6 +165,9 @@
         !["LONG","SHORT"].includes(side)) return reject("Order book or order parameters are invalid");
     const ageMs = now - book.timestamp;
     if (ageMs < 0 || ageMs > 15000) return reject("Order book snapshot is stale or from the future");
+    if (referenceTime !== null && (!Number.isFinite(referenceTime) || !Number.isFinite(maxReferenceLagMs) ||
+        maxReferenceLagMs < 0 || book.timestamp < referenceTime || book.timestamp-referenceTime > maxReferenceLagMs))
+      return reject("Order book snapshot is not contemporaneous with the signal candle");
     const bids = book.bids.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
     const asks = book.asks.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
     if (!bids.length || !asks.length) return reject("Order book has no valid executable depth");
