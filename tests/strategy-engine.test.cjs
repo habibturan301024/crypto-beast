@@ -1300,6 +1300,23 @@ test("walk-forward uses execution costs in training and forward validation",()=>
  assert.match(source,/backtest\(validationInput,best\.cfg,kind,testStart-Math\.max\(0,testStart-warmup\),testFunding,options\.costOptions\|\|\{\}\)/);
 });
 
+test("range mean-reversion candidates only signal in a confirmed range regime",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const config=Strategy.configs.find(item=>item.mode==="range");
+ assert.ok(config);
+ const lower=Array.from({length:120},(_,i)=>100+(i%2?0.3:-0.3));
+ lower[119]=99.4;
+ assert.equal(Strategy.classifyMarketRegime(lower),"range");
+ assert.equal(Strategy.signalAt(lower,lower.length-1,config,"spot"),"LONG");
+ const upper=Array.from({length:120},(_,i)=>100+(i%2?0.3:-0.3));
+ upper[119]=100.6;
+ assert.equal(Strategy.classifyMarketRegime(upper),"range");
+ assert.equal(Strategy.signalAt(upper,upper.length-1,config,"futures"),"SHORT");
+ const trending=Array.from({length:120},(_,i)=>100+i*0.1);
+ assert.notEqual(Strategy.classifyMarketRegime(trending),"range");
+ assert.equal(Strategy.signalAt(trending,trending.length-1,config,"futures"),null);
+});
+
 test("automatic strategy approval requires independent walk-forward consistency",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/const walkForward = walkForwardResearch\(sample, kind, \{ fundingEvents, costOptions \}\)/);
