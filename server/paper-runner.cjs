@@ -389,6 +389,10 @@ function updatePosition(s, p, candle, marketQuality = null) {
         p.pendingExit.forcedFee=remainingFee*(p.qty/remainingQty);
       if(!s.positions.includes(p))return;
     }
+    const pendingMarkCost=SLIP+MAX_SPREAD_PCT/2+executionImpactRate(candle,p.notional);
+    const pendingExecutableMark=candle.close*(p.side==="LONG"?1-pendingMarkCost:1+pendingMarkCost);
+    p.markPrice=candle.close;
+    p.unrealized=(pendingExecutableMark-p.entry)*p.qty*direction;
     return;
   }
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
