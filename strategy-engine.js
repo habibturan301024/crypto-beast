@@ -244,10 +244,12 @@
     const spreadDataProvided=historicalSpreadCoverage>0||Number.isFinite(options.spreadRate);
     const marketImpactTested=Number.isFinite(options.orderNotionalQuote)&&options.orderNotionalQuote>0&&Number.isFinite(options.impactCoefficientBps)&&quoteVolumeCoverage>=0.8;
     const spreadSource=historicalSpreadCoverage===1?"historical_candle_data":(historicalSpreadCoverage>0&&Number.isFinite(options.spreadRate)?"mixed_historical_and_snapshot_proxy":(historicalSpreadCoverage>0?"partial_historical_candle_data":(Number.isFinite(options.spreadRate)?"current_snapshot_proxy":"not_provided")));
-    const executionDataPass=!options.requireLiquidityImpact||(marketImpactTested&&spreadDataProvided);
+    const fundingDataPass=kind!=="futures"||!options.requireFundingData||fundingEvents.length>=2;
+    const liquidityDataPass=!options.requireLiquidityImpact||(marketImpactTested&&spreadDataProvided);
+    const executionDataPass=liquidityDataPass&&fundingDataPass;
     const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05&&executionDataPass;
-    return {ready:bars.length>=300,passed,reason:!executionDataPass?"Spread veya kotasyon hacmi kapsamı gerçekçi yürütme maliyeti doğrulaması için yetersiz":(passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı"),
-      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided,quoteVolumeCoverage,marketImpactTested,historicalSpreadCoverage,spreadSource,requireLiquidityImpact:!!options.requireLiquidityImpact},scenarios:results};
+    return {ready:bars.length>=300,passed,reason:!fundingDataPass?"Vadeli işlem fonlama geçmişi yetersiz":(!liquidityDataPass?"Spread veya kotasyon hacmi kapsamı gerçekçi yürütme maliyeti doğrulaması için yetersiz":(passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı")),
+      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided,quoteVolumeCoverage,marketImpactTested,historicalSpreadCoverage,spreadSource,requireLiquidityImpact:!!options.requireLiquidityImpact,requireFundingData:!!options.requireFundingData,fundingDataPass},scenarios:results};
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function entryContextAt(bars, index, side) {
