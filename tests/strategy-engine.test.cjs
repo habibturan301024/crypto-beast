@@ -452,8 +452,8 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
   assert.match(runner, /row\[8\] !== "1"/);
-  assert.match(runner, /api\.binance\.com\/api\/v3\/ticker\/24hr/);
-  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/ticker\/24hr/);
+  assert.match(runner, /api\.binance\.com\/api\/v3\/aggTrades/);
+  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/aggTrades/);
 });
 
 test("background runner stores compact close-only candle history and migrates older state", () => {
