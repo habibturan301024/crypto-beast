@@ -507,3 +507,18 @@ test("dashboard renders detailed local and background positions, histories and p
   assert.match(runner, /qty:p\.qty/);
   assert.match(runner, /p\.markPrice = mark/);
 });
+
+
+test("background dashboard falls back across public state mirrors and separates local/server position counts", () => {
+  const fs = require("node:fs");
+  const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  assert.match(remote, /cdn\\.jsdelivr\\.net\\/gh\\/habibturan301024\\/crypto-beast@bot-state\\/bot-state\\.json/);
+  assert.match(remote, /Array\\.isArray\\(candidate\\.positions\\)/);
+  assert.match(remote, /data\\.history\\.length/);
+  assert.match(remote, /data\\.positions\\.length/);
+  assert.match(remote, /Sunucu verisi şu anda alınamıyor/);
+  assert.match(app, /dataset\\.localCount=String\\(state\\.positions\\.length\\)/);
+  assert.match(html, /Cihaz: 0 · Sunucu: —/);
+});
