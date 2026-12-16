@@ -60,7 +60,7 @@ function parseCandleRows(payload, symbol) {
   const byTime = new Map();
   for (const row of payload.data) {
     if (!Array.isArray(row) || row[8] !== "1") continue;
-    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]) };
+    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:Number(row[5]) };
     const prices = [candle.open,candle.high,candle.low,candle.close];
     if (!Number.isFinite(candle.time) || prices.some(value => !Number.isFinite(value) || value <= 0)) continue;
     if (candle.high < Math.max(candle.open,candle.close) ||
@@ -102,6 +102,32 @@ async function fetchOlderCandles(kind, symbol, beforeTime) {
   const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair +
     "&bar=5m&after=" + encodeURIComponent(String(beforeTime)) + "&limit=300");
   return parseCandleRows(payload, symbol).filter(c => c.time < beforeTime);
+}
+
+function correlation(a,b){
+  if(!Array.isArray(a)||!Array.isArray(b))return null;
+  const bm=new Map(b.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x.close]));
+  const common=a.filter(x=>x&&bm.has(x.time)).sort((x,y)=>x.time-y.time);
+  if(common.length<32)return null;
+  const x=[],y=[];
+  for(let i=1;i<common.length;i++){
+    const p0=common[i-1],p1=common[i],q0=bm.get(p0.time),q1=bm.get(p1.time);
+    const r1=Math.log(p1.close/p0.close),r2=Math.log(q1/q0);
+    if(Number.isFinite(r1)&&Number.isFinite(r2)){x.push(r1);y.push(r2);}
+  }
+  if(x.length<30)return null;
+  const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
+  let cov=0,vx=0,vy=0;
+  for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
+  return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
+}
+function correlatedRisk(s,kind,symbol,bars,side){
+  return s.positions.reduce((sum,p)=>{
+    if(p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
+    const other=s.ohlc&&s.ohlc[p.kind+":"+p.symbol];
+    const corr=correlation(bars.slice(-80),Array.isArray(other)?other.slice(-80):[]);
+    return Number.isFinite(corr)&&corr>=0.85?sum+p.qty*Math.abs(p.entry-p.stop):sum;
+  },0);
 }
 function equity(s) {
   // Mark open positions at estimated liquidation value, including the exit fee.
@@ -264,8 +290,9 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
+        const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
           strategyId:decision.id, qualityPass:decision.qualityPass,
