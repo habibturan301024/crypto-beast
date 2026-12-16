@@ -1038,3 +1038,23 @@ test("strategy analysis forwards measured execution-cost inputs into holdout str
  assert.match(source,/function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
  assert.match(source,/\.\.\.costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents/);
 });
+
+
+test("paper runner parses quote-currency candle turnover for liquidity impact estimates",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/quoteVolume:Number\(row\[7\]\)/);
+ assert.match(runner,/function executionImpactRate\(candle, notional\)/);
+ assert.match(runner,/notional \/ candle\.quoteVolume/);
+});
+test("paper runner includes spread and market impact in entry, exit and open-position marks",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/const entryExecutionCostRate = SLIP \+ spreadRate \/ 2 \+ executionImpactRate\(candle,notional\)/);
+ assert.match(runner,/extraExecutionCostRate\);/);
+ assert.match(runner,/const executableMark = candle\.close/);
+ assert.match(runner,/updatePosition\(s, p, candle, marketQuality\)/);
+ assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle\)/);
+});
+test("cost research labels current spread as a proxy rather than historical spread data",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/spreadSource:bars\.some\(bar=>Number\.isFinite\(bar\.bidAskSpreadRate\)\)\?"historical_candle_data":\(Number\.isFinite\(options\.spreadRate\)\?"current_snapshot_proxy":"not_provided"\)/);
+});
