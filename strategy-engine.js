@@ -300,7 +300,7 @@
     for (const kind of ["spot","futures"]) {
       const isFiniteEvidenceNumber=value=>value!==null&&value!==undefined&&
         !(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
-      const marketTrades=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind);
+      const marketTrades=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&t.positionClosed!==false);
       const candidates=marketTrades.filter(t=>{
         const closedAt=Date.parse(t.closed||"");
         return !Number.isFinite(closedAt)||!Number.isFinite(start)||closedAt>=start;
