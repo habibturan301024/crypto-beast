@@ -233,12 +233,17 @@
     const elapsedDays = Number.isFinite(start) ? Math.max(0,(now-start)/86400000) : 0;
     const markets = {};
     for (const kind of ["spot","futures"]) {
-      const candidates=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&
-        Number.isFinite(Date.parse(t.closed||""))&&Number.isFinite(start)&&Date.parse(t.closed)>=start);
-      const invalidRecords=candidates.filter(t=>!Number.isFinite(Number(t.net))||
-        !Number.isFinite(Number(t.returnPct))||Number(t.returnPct)<=-1).length;
-      const rows=candidates.filter(t=>Number.isFinite(Number(t.net))&&
-        Number.isFinite(Number(t.returnPct))&&Number(t.returnPct)>-1)
+      const isFiniteEvidenceNumber=value=>value!==null&&value!==undefined&&
+        !(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
+      const marketTrades=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind);
+      const candidates=marketTrades.filter(t=>{
+        const closedAt=Date.parse(t.closed||"");
+        return !Number.isFinite(closedAt)||!Number.isFinite(start)||closedAt>=start;
+      });
+      const invalidRecords=candidates.filter(t=>!Number.isFinite(Date.parse(t.closed||""))||
+        !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
+      const rows=candidates.filter(t=>Number.isFinite(Date.parse(t.closed||""))&&
+        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1)
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
       let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
       for(const trade of rows){
