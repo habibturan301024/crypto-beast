@@ -462,3 +462,14 @@ test("optimizer demands stronger out-of-sample evidence before a new entry", () 
   assert.match(source, /stats\.maxDrawdown <= 0\.035/);
   assert.match(source, /volatility > 0\.008/);
 });
+
+
+test("manual account reset clears all local paper state and immediately redraws", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function resetPaperAccount\(\)/);
+  assert.match(app, /state=fresh\(\);running=true/);
+  assert.match(app, /lastSignal,lastEval,decisionCache,agentStatus,prices,candles/);
+  assert.match(app, /addEventListener\("click",resetPaperAccount\)/);
+  assert.doesNotMatch(app, /\$\("reset"\)\.onclick/);
+});
