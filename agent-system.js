@@ -101,6 +101,28 @@
   return {name,ok:true,reason:"Emir defteri derinliği ve kısmi dolum eşiği uygun",
    fillRatio:executionFill.fillRatio,depthQuote:book.depthQuote,spreadPct:book.spreadPct,snapshotAgeMs:ageMs};
  }
+ function performanceAnalyst(decision,history,kind){
+  const name="Performans analisti";
+  if(!decision||!decision.id)return {name,ok:false,reason:"Performans için strateji kimliği yok"};
+  const rows=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&
+    Number.isFinite(t.net)&&Number.isFinite(t.returnPct)&&t.returnPct>-1)
+    .sort((a,b)=>Date.parse(a.closed||"")-Date.parse(b.closed||"")).slice(-30);
+  if(rows.length<10)return {name,ok:true,ready:false,samples:rows.length,
+    reason:"Gerçek paper işlem geçmişinde en az 10 örnek bekleniyor; bu kapı henüz veto üretmiyor"};
+  let wins=0,losses=0,net=0,equity=1,peak=1,maxDrawdown=0;
+  for(const trade of rows){
+    net+=trade.net;
+    if(trade.net>0)wins+=trade.net;else if(trade.net<0)losses+=Math.abs(trade.net);
+    equity*=1+trade.returnPct;
+    peak=Math.max(peak,equity);
+    maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:1);
+  }
+  const profitFactor=losses>0?wins/losses:wins>0?Infinity:0;
+  const passed=net>0&&profitFactor>=1.1&&maxDrawdown<=0.05;
+  return {name,ok:passed,ready:true,samples:rows.length,net,profitFactor,maxDrawdown,
+    reason:passed?"Son paper işlemlerinde net sonuç, kâr faktörü ve düşüş eşiği uygun":
+      "Son paper işlemlerinde net sonuç, kâr faktörü veya düşüş eşiği başarısız"};
+ }
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
   if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
@@ -199,6 +221,7 @@
    signalAgent(decision,closes),
    riskAgent(profile,context),
    criticAgent(decision,history,kind,context),
+   performanceAnalyst(decision,history,kind),
    counterThesisAgent(closes,decision&&decision.side),
    portfolioRiskAgent(context),
    anomalyAgent(context.marketBars),
@@ -216,6 +239,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent,performanceAnalyst};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
