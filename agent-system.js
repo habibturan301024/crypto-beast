@@ -106,7 +106,7 @@
  function performanceAnalyst(decision,history,kind){
   const name="Performans analisti";
   if(!decision||!decision.id)return {name,ok:false,reason:"Performans için strateji kimliği yok"};
-  const candidates=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id);
+  const candidates=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false);
   const invalidRecords=candidates.filter(t=>!Number.isFinite(t.net)||!Number.isFinite(t.returnPct)||
     t.returnPct<=-1||!Number.isFinite(Date.parse(t.closed||""))).length;
   if(invalidRecords>0)return {name,ok:false,ready:false,samples:candidates.length,invalidRecords,
