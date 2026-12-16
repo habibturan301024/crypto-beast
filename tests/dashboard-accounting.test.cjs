@@ -1,0 +1,31 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {execFileSync} = require("node:child_process");
+
+const root = path.join(__dirname, "..");
+const statusPath = path.join(root, "server-status.js");
+const status = fs.readFileSync(statusPath, "utf8");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+
+test("dashboard accounting panel script parses and is mounted", () => {
+  assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", statusPath]));
+  assert.match(html, /id="accountingReconciliation"/);
+  assert.match(status, /function renderAccounting\(data\)/);
+  assert.match(status, /renderAccounting\(data\);/);
+});
+
+test("dashboard separates legacy records from verified forward evidence", () => {
+  assert.match(status, /legacyUnverifiedRecords/);
+  assert.match(status, /ileri dönem Spot\/Futures kârlılık kanıtına/);
+  assert.match(status, /audit performans örneklemine dahil edilmez/);
+});
+
+test("dashboard exposes recent audit entries and hash-chain metadata", () => {
+  assert.match(status, /Son audit kayıtları/);
+  assert.match(status, /data\.auditTrail\.slice\(-5\)/);
+  assert.match(status, /SHA-256/);
+  assert.match(status, /accountingReconciliation/);
+});
