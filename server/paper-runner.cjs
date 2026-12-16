@@ -214,7 +214,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage,
     returnPct:p.notional>0?net/p.notional:0, entry:benchmarkEntry, entryFill:p.entry, exit, exitReference:price,
     gross, realizedGross, fees, executionCosts, executionCostBreakdown, fundingPaid, net, reason, opened:p.opened,
-    closed:new Date().toISOString(), entryContext:p.entryContext||null };
+    closed:new Date().toISOString(), entryContext:p.entryContext||null, regime:p.entryRegime||"unknown" };
   closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
   s.history.unshift(closedTrade);
   s.history = s.history.slice(0, 100);
@@ -263,7 +263,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
     if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, exitCostRates);
   }
 }
-function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null) {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null, entryRegime = "unknown") {
   if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
@@ -289,7 +289,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
     notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash, entryExecutionCostRate, referenceEntryPrice:price, entryCostBreakdown, fundingPaid: 0, unrealized: 0,
-    markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext,
+    markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext, entryRegime,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
     opened: new Date(openedAt).toISOString(), openedAt });
@@ -367,7 +367,10 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
-        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle);
+        if (decision.side && review.allowed) {
+          const entryRegime = Strategy.classifyMarketRegime(workingBars.slice(0,-1).map(bar=>bar.close));
+          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle, entryRegime);
+        }
       }
     }
     s.lastProcessed[key] = candle.time;
