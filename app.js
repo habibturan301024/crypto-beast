@@ -229,7 +229,8 @@ function performanceStats(items){
 function performanceMarkup(s){const pf=Number.isFinite(s.profitFactor)?s.profitFactor.toFixed(2):s.profitFactor===Infinity?"∞":"—";return [
  ["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.winRate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam işlem ücreti",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.maxDd*100).toFixed(2)+"%"]
  ].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")}
-\nfunction render(){
+
+function render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
  const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
  const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot",state.history):null;
