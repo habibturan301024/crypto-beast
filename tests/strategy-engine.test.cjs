@@ -167,7 +167,7 @@ test("paper runner separates reference gross PnL, execution costs, fees and fund
   const fs=require("node:fs");
   const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
   const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
-  assert.match(runner,/referenceEntryPrice:price/);
+  assert.match(runner,/referenceEntryPrice:executionFill\?executionFill\.midPrice:price/);
   assert.match(runner,/executionCostBreakdown/);
   assert.match(runner,/const net = gross - fees - executionCosts - fundingPaid/);
   assert.match(runner,/realizedGross/);
@@ -1256,12 +1256,12 @@ test("paper runner parses quote-currency candle turnover for liquidity impact es
 });
 test("paper runner includes spread and market impact in entry, exit and open-position marks",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
- assert.match(runner,/const entryExecutionCostRate = SLIP \+ spreadRate \/ 2 \+ executionImpactRate\(candle,notional\)/);
+ assert.match(runner,/const entryExecutionCostRate = SLIP \+ bookSpreadRate \+ bookImpactRate/);
  assert.match(runner,/recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time, exitCostRates\)/);
  assert.match(runner,/const estimatedExit = candle\.close/);
  assert.match(runner,/const executableMark = candle\.close/);
- assert.match(runner,/updatePosition\(s, p, candle, marketQuality\)/);
- assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle, entryRegime\)/);
+ assert.match(runner,/updatePosition\(s, p, candle, candleMarketQuality\)/);
+ assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle, entryRegime, executionFill\)/);
 });
 test("cost research labels current spread as a proxy rather than historical spread data",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
