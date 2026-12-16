@@ -21,6 +21,7 @@
  function riskAgent(profile,context){
   if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
   if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
+  if(context.sameMarketPosition)return {name:"Risk koruyucusu",ok:false,reason:"Aynı coin ve piyasa türünde zaten açık sanal pozisyon var"};
   if(!profile||profile.tooVolatile)return {name:"Risk koruyucusu",ok:false,reason:"Volatilite riski yüksek"};
   if(Number.isFinite(context.openRiskPct)&&Number.isFinite(context.maxOpenRiskPct)&&context.openRiskPct>=context.maxOpenRiskPct)return {name:"Risk koruyucusu",ok:false,reason:"Toplam açık risk bütçesi dolu"};
   return {name:"Risk koruyucusu",ok:true,reason:"Akış, volatilite ve pozisyon riski uygun"};
