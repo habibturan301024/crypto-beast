@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-16T21:58:20.940Z",
-  "lastRunAt": "2026-12-16T21:58:20.940Z",
+  "updatedAt": "2026-12-16T21:59:40.281Z",
+  "lastRunAt": "2026-12-16T21:59:40.281Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -436128,7 +436128,7 @@
     "historicalLearning": null,
     "regimePerformance": null
   },
-  "historyBackfillCursor": 6,
+  "historyBackfillCursor": 10,
   "strategyLearning": {
     "spot:XLMUSDT": {
       "at": "2026-12-16T21:58:18.839Z",
@@ -444476,7 +444476,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 0.06786326388888889,
+    "elapsedDays": 0.0687815625,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
