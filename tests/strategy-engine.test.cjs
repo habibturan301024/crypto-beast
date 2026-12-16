@@ -1526,3 +1526,15 @@ test("automatic strategy approval requires independent walk-forward consistency"
  assert.match(source,/costStress\.passed && walkForward\.passed/);
  assert.match(source,/walkForward:\{ready:walkForward\.ready,passed:walkForward\.passed/);
 });
+
+
+test("funding mark-price liquidation is queued for a fresh order-book-backed exit",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ const start=runner.indexOf("async function processFunding");
+ const end=runner.indexOf("\nasync function main()",start);
+ assert.ok(start>=0&&end>start);
+ const funding=runner.slice(start,end);
+ assert.match(funding,/p\.pendingExit\s*=\s*\{reason:"Tahmini likidasyon"/);
+ assert.doesNotMatch(funding,/recordClose\(s,\s*p,\s*mark,\s*"Tahmini likidasyon"/);
+ assert.match(runner,/if\(p\.pendingExit\)[\\s\\S]*executePaperExit\(s,p,pending\.referencePrice/);
+});
