@@ -238,7 +238,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const notional = Math.min(qtyByRisk * price, maxNotional);
   const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
   if (notional < 5 || balance < margin) return;
-  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : 0;
+  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : MAX_SPREAD_PCT;
   const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
   const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
   const qty = notional / price, fee = notional * FEE;
