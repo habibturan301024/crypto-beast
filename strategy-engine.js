@@ -15,7 +15,10 @@
     { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 },
     { id: "Range MR · BB20 z1.4 RSI≤48", mode:"range", fast:5, slow:20, rangeWindow:20, entryZ:1.4, longRsiMax:48, shortRsiMin:50 },
     { id: "Range MR · BB24 z1.6 RSI≤45", mode:"range", fast:6, slow:24, rangeWindow:24, entryZ:1.6, longRsiMax:45, shortRsiMin:55 },
-    { id: "Range MR · BB30 z1.8 RSI≤42", mode:"range", fast:8, slow:30, rangeWindow:30, entryZ:1.8, longRsiMax:42, shortRsiMin:58 }
+    { id: "Range MR · BB30 z1.8 RSI≤42", mode:"range", fast:8, slow:30, rangeWindow:30, entryZ:1.8, longRsiMax:42, shortRsiMin:58 },
+    { id: "Range breakout · 20 bars 0.10%", mode:"breakout", fast:5, slow:25, rangeWindow:20, breakoutPct:0.001, longRsiMin:50, longRsiMax:82, shortRsiMin:18, shortRsiMax:50 },
+    { id: "Range breakout · 30 bars 0.15%", mode:"breakout", fast:6, slow:30, rangeWindow:30, breakoutPct:0.0015, longRsiMin:52, longRsiMax:80, shortRsiMin:20, shortRsiMax:48 },
+    { id: "Range breakout · 40 bars 0.20%", mode:"breakout", fast:8, slow:40, rangeWindow:40, breakoutPct:0.002, longRsiMin:54, longRsiMax:78, shortRsiMin:22, shortRsiMax:46 }
   ];
   const FEE = 0.001, SLIP = 0.0003;
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
@@ -125,6 +128,16 @@
       const zScore = (window[window.length-1]-mean)/deviation;
       if (zScore <= -cfg.entryZ && rv <= cfg.longRsiMax) return "LONG";
       if (kind === "futures" && zScore >= cfg.entryZ && rv >= cfg.shortRsiMin) return "SHORT";
+      return null;
+    }
+    if (cfg.mode === "breakout") {
+      // A volatility expansion may break out of a prior range; the breakout candle is excluded from regime/window estimates.
+      if (classifyMarketRegime(prev) !== "range") return null;
+      const window=prev.slice(-cfg.rangeWindow);
+      if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
+      const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=now[now.length-1];
+      if(current>priorHigh*(1+cfg.breakoutPct)&&rv>=cfg.longRsiMin&&rv<=cfg.longRsiMax)return "LONG";
+      if(kind==="futures"&&current<priorLow*(1-cfg.breakoutPct)&&rv>=cfg.shortRsiMin&&rv<=cfg.shortRsiMax)return "SHORT";
       return null;
     }
     // Trend-continuation entries are more frequent than crossover-only entries.
