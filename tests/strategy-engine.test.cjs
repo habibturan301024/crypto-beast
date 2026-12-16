@@ -245,17 +245,17 @@ test("background runner stores compact close-only candle history and migrates ol
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /typeof x === "number" \? x : Number\(x && x\.close\)/);
-  assert.match(runner, /rows\.slice\(-300\)\.map\(c => c\.close\)/);
+  assert.match(runner, /s\.ohlc\[key\] = rows\.slice\(-300\)/);
   assert.match(runner, /history\.push\(candle\.close\)/);
 });
 
 test("validation warmup candles are excluded from strategy scoring", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /function backtest\(closes, cfg, kind, tradeStartIndex = cfg\.slow \+ 16\)/);
+  assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\]\)/);
   assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
-  assert.match(source, /const tradeStartIndex = split - validationStart/);
-  assert.match(source, /backtest\(validation, cfg, kind, tradeStartIndex\)/);
+  assert.match(source, /const validationStart = Math\.max\(0, split - warmup\)/);
+  assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
 });
 
 test("manual pause survives reload and a new local day resets only automatic risk pause", () => {
@@ -326,19 +326,19 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const CONFIGS = \[/);
   assert.match(source, /EMA 14\/35/);
-  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 5/);
-  assert.match(source, /stats\.netReturn > 0\.001/);
-  assert.match(source, /stats\.profitFactor >= 1\.2/);
-  assert.match(source, /stats\.maxDrawdown <= 0\.035/);
-  assert.match(source, /qualityPass \? signalAt/);
-  assert.match(source, /Yeterli doğrulama işlemi yok/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
+  assert.match(source, /validationStats\.netReturn > 0\.001/);
+  assert.match(source, /validationStats\.profitFactor >= 1\.2/);
+  assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
+  assert.match(source, /qualityPass && !signalProfile\.tooVolatile/);
+  assert.match(source, /Bağımsız doğrulama döneminde en az 5 işlem oluşmadı/);
 });
 
 test("adaptive strategy diagnostics are exposed for the app to explain why entries are blocked", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /adaptive: true, qualityPass/);
-  assert.match(source, /reason: !hasEvidence/);
+  assert.match(source, /adaptive:true, qualityPass/);
+  assert.match(source, /reason:!hasTrainingEvidence/);
 });
 
 
@@ -347,13 +347,13 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(source, /function analyze\(closes, kind, tradeHistory = \[\]\)/);
+  assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\]\)/);
   assert.match(source, /t\.strategyId === cfg\.id/);
   assert.match(source, /outcomes\.length >= 5/);
   assert.match(source, /learningAvgReturn > 0/);
   assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
-  assert.match(runner, /Strategy\.analyze\(closes, kind, s\.history\)/);
+  assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
 });
 
 
@@ -460,10 +460,10 @@ test("defensive risk profile reduces exposure and tightens daily loss controls",
 test("optimizer demands stronger out-of-sample evidence before a new entry", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /best\.stats\.trades >= 5/);
-  assert.match(source, /stats\.netReturn > 0\.001/);
-  assert.match(source, /stats\.profitFactor >= 1\.2/);
-  assert.match(source, /stats\.maxDrawdown <= 0\.035/);
+  assert.match(source, /validationStats\.trades >= 5/);
+  assert.match(source, /validationStats\.netReturn > 0\.001/);
+  assert.match(source, /validationStats\.profitFactor >= 1\.2/);
+  assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
   assert.match(source, /volatility > 0\.008/);
 });
 
@@ -540,6 +540,7 @@ test("background runner blocks same-candle and next-candle re-entry after a clos
   assert.match(runner, /candle\.time - lastClosedAt <= CANDLE_MS/);
   assert.match(runner, /!reentryCooldown/);
   assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time\)/);
+  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
   assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time\)/);
 });
 
@@ -549,4 +550,43 @@ test("background runner pauses new entries after two consecutive daily losses", 
   assert.match(runner, /function lossStreak\(s\)/);
   assert.match(runner, /if \(lossStreak\(s\) >= 2\)/);
   assert.match(runner, /Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
+});
+
+
+test("strategy training selects parameters before an untouched holdout is scored", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents\)/);
+  assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
+  assert.match(source, /validationStats\.netReturn > 0\.001/);
+});
+
+test("OHLC backtest enters at next candle open and uses intrabar stop-first execution", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /const rawEntry = bar\.open/);
+  assert.match(source, /const stopHit = long \? bar\.low <= position\.stop : bar\.high >= position\.stop/);
+  assert.match(source, /if \(stopHit\) \{/);
+  assert.match(source, /else if \(takeHit\)/);
+  assert.match(source, /position\.fundingCostPct \+= event\.rate/);
+});
+
+test("background runner persists OHLC candles and applies time-exit re-entry cooldown", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
+  assert.match(runner, /s\.ohlc\[key\] = rows\.slice\(-300\)/);
+  assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
+  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
+  assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
+});
+
+
+test("strategy backtest mirrors the runner's same and next candle re-entry cooldown", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity/);
+  assert.match(source, /lastClosedAt = exitTime/);
+  assert.match(source, /bar\.time - lastClosedAt > CANDLE_MS_FOR_TEST/);
 });

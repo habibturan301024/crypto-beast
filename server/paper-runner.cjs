@@ -18,18 +18,19 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
   try {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    const state = { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
+    const state = { ...fresh(), ...x, candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
     // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
     if (x.candleInterval !== "5m") {
       state.candles = {};
+      state.ohlc = {};
       state.lastProcessed = {};
       state.candleInterval = "5m";
     }
@@ -138,7 +139,7 @@ function updatePosition(s, p, candle) {
     const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
       p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
     // The time limit never forces a loss: wait for estimated net breakeven or better.
-    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı");
+    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time);
   }
 }
 function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now()) {
@@ -166,14 +167,26 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
     opened: new Date(openedAt).toISOString(), openedAt });
 }
+async function fetchFundingHistory(symbol) {
+  const instId = symbol.replace(/USDT$/, "-USDT-SWAP");
+  const payload = await getJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=" + instId + "&limit=20");
+  if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX funding history unavailable for " + symbol);
+  return payload.data.map(x => ({ time:Number(x.fundingTime), rate:Number(x.realizedRate ?? x.fundingRate) }))
+    .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
+}
 async function processMarket(s, kind, symbol) {
-  const rows = await fetchCandles(kind, symbol);
+  const [rows, fundingEvents] = await Promise.all([
+    fetchCandles(kind, symbol), kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([])
+  ]);
   const key = kind + ":" + symbol;
+  s.ohlc = s.ohlc || {};
+  s.ohlc[key] = rows.slice(-300);
   const stored = Array.isArray(s.candles[key]) ? s.candles[key] : [];
   let history = stored.map(x => typeof x === "number" ? x : Number(x && x.close))
     .filter(x => Number.isFinite(x) && x > 0).slice(-300);
   if (!s.lastProcessed[key]) {
     s.candles[key] = rows.slice(-300).map(c => c.close);
+    s.ohlc[key] = rows.slice(-300);
     s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
     return;
   }
@@ -188,7 +201,7 @@ async function processMarket(s, kind, symbol) {
     if (closes.length >= 80 && !riskReason(s) && !s.paused && !reentryCooldown) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
-        const decision = Strategy.analyze(closes, kind, s.history);
+        const decision = Strategy.analyze(s.ohlc[key], kind, s.history, fundingEvents);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
