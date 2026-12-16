@@ -102,7 +102,7 @@ test("partial and final close accounting reconcile to the complete position tota
 });
 
 
-test("accrued futures funding is included in equity and deducted from the wallet at close", () => {
+test("accrued futures funding is settled exactly once without reducing collateral twice", () => {
   const state = Paper.fresh();
   const position = {...samplePosition(), kind:"futures", fundingPaid:2};
   state.positions.push(position);
@@ -113,9 +113,28 @@ test("accrued futures funding is included in equity and deducted from the wallet
 
   position.fundingPaid = 2;
   const walletBefore = state.futures;
+  const marginBefore = position.margin;
   const closed = Paper.recordClose(state, position, 100, "Funding settlement");
   assert.ok(closed);
-  const expectedWallet = walletBefore + position.margin + closed.realizedGross - (position.qty * closed.exit * 0.001) - 2;
+  const expectedWallet = walletBefore + marginBefore + closed.realizedGross - (position.qty * closed.exit * 0.001) - 2;
   assert.ok(Math.abs(state.futures - expectedWallet) < 1e-9);
   assert.equal(closed.fundingPaid, 2);
+});
+
+test("funding credits increase equity and are credited once on close", () => {
+  const state = Paper.fresh();
+  const position = {...samplePosition(), kind:"futures", fundingPaid:-1.25};
+  state.positions.push(position);
+  const equityWithCredit = Paper.equity(state);
+  position.fundingPaid = 0;
+  assert.ok(Math.abs((equityWithCredit - Paper.equity(state)) - 1.25) < 1e-9);
+  position.fundingPaid = -1.25;
+  const walletBefore = state.futures;
+  const marginBefore = position.margin;
+  const closed = Paper.recordClose(state, position, 100, "Funding credit");
+  assert.ok(closed);
+  const expectedWallet = walletBefore + marginBefore + closed.realizedGross -
+    (position.qty * closed.exit * 0.001) + 1.25;
+  assert.ok(Math.abs(state.futures - expectedWallet) < 1e-9);
+  assert.equal(closed.fundingPaid, -1.25);
 });
