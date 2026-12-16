@@ -153,7 +153,7 @@ function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
  let fee=notional*FEE;
  if(bal<margin+fee)return;
  state[wallet]-=margin+fee;
- let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,strategyId,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,strategyId,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,markPrice:price,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
 function processFundingUpdate(sym,mark,rate,nextTime){
@@ -176,7 +176,7 @@ function processFundingUpdate(sym,mark,rate,nextTime){
   }
   p.fundingRate=rate;p.nextFundingTime=nextTime;
   const direction=p.side==="LONG"?1:-1;
-  p.unrealized=(mark-p.entry)*p.qty*direction-(p.qty*mark*FEE);
+  p.markPrice=mark;p.unrealized=(mark-p.entry)*p.qty*direction-(p.qty*mark*FEE)-(p.fundingPaid||0);
   // Liquidation is checked on every public mark-price update, not only at funding time.
   if(window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,mark)){
    closePosition(p,mark,"LIQUIDATION");changed=true;continue;
@@ -195,7 +195,7 @@ function managePositions(kind,sym,price){
  for(let p of [...state.positions]){
   if(p.kind!==kind||p.symbol.toLowerCase()!==sym)continue;
   let raw=(price-p.entry)*p.qty*(p.side==="LONG"?1:-1);
-  p.unrealized=raw-(p.qty*price*FEE);
+  p.markPrice=price;p.unrealized=raw-(p.qty*price*FEE)-(p.fundingPaid||0);
   if(p.kind==="futures"&&window.CryptoBeastStrategy&&window.CryptoBeastStrategy.liquidationTriggered(p,price)){closePosition(p,price,"LIQUIDATION");continue}
   let hit=p.side==="LONG"?(price<=p.stop||price>=p.take):(price>=p.stop||price<=p.take);
   if(hit)closePosition(p,price,price<=p.stop&&p.side==="LONG"||price>=p.stop&&p.side==="SHORT"?"STOP":"TAKE");
@@ -209,7 +209,7 @@ function closePosition(p,price,reason){
  let net=Math.max(-(p.initialMargin??p.margin)-p.fee,gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0));
  let wallet=p.kind==="spot"?"spot":"futures";
  state[wallet]+=Math.max(0,p.margin+gross-exitFee-liquidationFee);
- const closedTrade={symbol:p.symbol,kind:p.kind,side:p.side,strategyId:p.strategyId||null,notional:p.notional,returnPct:p.notional>0?net/p.notional:0,net,reason,closed:new Date().toISOString(),entry:p.entry,exit};
+ const closedTrade={symbol:p.symbol,kind:p.kind,side:p.side,strategyId:p.strategyId||null,notional:p.notional,qty:p.qty,margin:p.initialMargin??p.margin,leverage:p.leverage,returnPct:p.notional>0?net/p.notional:0,gross,fees:p.fee+exitFee+liquidationFee,fundingPaid:p.fundingPaid||0,net,reason,opened:p.opened,closed:new Date().toISOString(),entry:p.entry,exit};
  closedTrade.diagnosis=window.CryptoBeastAgents?window.CryptoBeastAgents.reviewOutcome(closedTrade):"Sonuç kaydedildi";
  state.history.unshift(closedTrade);
  state.history=state.history.slice(0,100);state.positions.splice(i,1);save();log(`${p.symbol} ${reason} ile kapandı · ${money(net)} net`);
@@ -217,7 +217,19 @@ function closePosition(p,price,reason){
 function renderMarkets(){
  $("markets").innerHTML=SYMBOLS.map(s=>{let p=prices["spot:"+s],a=candles["spot:"+s]||[],rv=rsi(a),trend=a.length>25?(ema(a,9)>ema(a,21)?"Yükseliş":"Düşüş"):"Veri toplanıyor";return `<div class="item"><div><b>${s.toUpperCase()}</b><small>${trend} · RSI ${rv===null?"—":rv.toFixed(1)}</small></div><div class="price"><b>${p?money(p):"—"}</b><small>${p?"Canlı fiyat":"Bağlanıyor"}</small></div></div>`}).join("");
 }
-function render(){
+
+function priceText(n){if(!Number.isFinite(Number(n)))return "—";const v=Number(n);return "$"+(v>=1000?v.toLocaleString("en-US",{maximumFractionDigits:2}):v.toPrecision(7).replace(/0+$/,"").replace(/\\.$/,""))}
+function performanceStats(items){
+ const rows=[...items].filter(x=>Number.isFinite(x.net)).sort((a,b)=>Date.parse(a.closed||0)-Date.parse(b.closed||0));
+ const wins=rows.filter(x=>x.net>0),losses=rows.filter(x=>x.net<0),net=rows.reduce((s,x)=>s+x.net,0);
+ const winSum=wins.reduce((s,x)=>s+x.net,0),lossSum=Math.abs(losses.reduce((s,x)=>s+x.net,0));
+ let curve=0,peak=0,maxDd=0;for(const t of rows){curve+=t.net;peak=Math.max(peak,curve);if(peak>0)maxDd=Math.max(maxDd,(peak-curve)/peak)}
+ return {count:rows.length,wins:wins.length,losses:losses.length,winRate:rows.length?wins.length/rows.length:0,net,fees:rows.reduce((s,x)=>s+(Number(x.fees)||0),0),avgWin:wins.length?winSum/wins.length:0,avgLoss:losses.length?lossSum/losses.length:0,profitFactor:lossSum?winSum/lossSum:(winSum?Infinity:0),maxDd,best:rows.length?Math.max(...rows.map(x=>x.net)):0,worst:rows.length?Math.min(...rows.map(x=>x.net)):0};
+}
+function performanceMarkup(s){const pf=Number.isFinite(s.profitFactor)?s.profitFactor.toFixed(2):s.profitFactor===Infinity?"∞":"—";return [
+ ["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.winRate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam işlem ücreti",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.maxDd*100).toFixed(2)+"%"]
+ ].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")}
+\nfunction render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
  const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
  const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot",state.history):null;
@@ -234,16 +246,36 @@ function render(){
  const todayTrades=state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day);
  const weekStart=Date.now()-7*24*60*60*1000;
  const weekTrades=state.history.filter(x=>x.closed&&new Date(x.closed).getTime()>=weekStart);
- const sumNet=items=>items.reduce((n,x)=>n+x.net,0);
+ const sumNet=items=>items.reduce((n,x)=>n+(Number(x.net)||0),0);
  const spotToday=sumNet(todayTrades.filter(x=>x.kind==="spot")), futToday=sumNet(todayTrades.filter(x=>x.kind==="futures"));
  const dayNet=sumNet(todayTrades), weekNet=sumNet(weekTrades);
  if($("dailyReport"))$("dailyReport").textContent="Bugün "+money(dayNet)+" · "+todayTrades.length+" kapanan işlem · Spot "+money(spotToday)+" · Futures "+money(futToday);
- if($("weeklyReport"))$("weeklyReport").textContent="Son 7 gün "+money(weekNet)+" · "+weekTrades.length+" kapanan işlem · Kazanan "+weekTrades.filter(x=>x.net>0).length;
+ if($("weeklyReport"))$("weeklyReport").textContent="Son 7 gün "+money(weekNet)+" · "+weekTrades.length+" kapanan işlem · Kazanan "+weekTrades.filter(x=>x.net>0).length+" · Kaybeden "+weekTrades.filter(x=>x.net<0).length;
+ const perf=performanceStats(state.history);
+ if($("localPerformance"))$("localPerformance").innerHTML=performanceMarkup(perf);
  $("equity").textContent=money(eq);$("pnl").textContent=money(pl);$("pnl").className=pl>=0?"green":"red";
  $("spotBal").textContent=money(state.spot);$("futBal").textContent=money(state.futures);$("trades").textContent=closed;
  $("winrate").textContent=closed?(wins/closed*100).toFixed(1)+"%":"—";$("openCount").textContent=state.positions.length;
- $("positions").innerHTML=state.positions.length?state.positions.map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side}</b><small>${p.kind.toUpperCase()} · ${p.leverage}x · ${money(p.notional)} nominal</small></div><div class="price"><b class="${p.unrealized>=0?"green":"red"}">${money(p.unrealized)}</b><small>SL ${p.stop.toPrecision(6)}${p.kind==="futures"&&window.CryptoBeastStrategy? " · LIQ ~ "+(window.CryptoBeastStrategy.estimatedLiquidationPrice(p)||0).toPrecision(6):""}</small></div></div>`).join(""):'<div class="muted">Açık pozisyon yok.</div>';
- $("history").innerHTML=state.history.length?state.history.slice(0,15).map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side} · ${p.kind.toUpperCase()}</b><small>${new Date(p.closed).toLocaleString("tr-TR")} · ${p.reason} · ${esc(p.diagnosis||"Analiz bekliyor")}</small></div><b class="${p.net>=0?"green":"red"}">${money(p.net)}</b></div>`).join(""):'<div class="muted">Henüz işlem yok.</div>';
+ $("positions").innerHTML=state.positions.length?state.positions.map(p=>{
+  const sym=p.symbol.toLowerCase(),live=p.kind==="futures"?(markPrices[sym]||p.markPrice||prices["futures:"+sym]):(prices["spot:"+sym]||p.markPrice);
+  const current=Number.isFinite(live)?live:p.entry,dir=p.side==="LONG"?1:-1;
+  const floating=(current-p.entry)*p.qty*dir-(p.qty*current*FEE)-(p.fundingPaid||0);
+  const pnlPct=p.notional>0?floating/p.notional*100:0;
+  const liq=p.kind==="futures"&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.estimatedLiquidationPrice(p):null;
+  return `<div class="trade-card"><div class="trade-head"><div><b>${esc(p.symbol)} · ${p.side} · ${p.kind.toUpperCase()}</b><div class="note">${p.leverage}x kaldıraç · Açılış ${new Date(p.opened).toLocaleString("tr-TR")}</div></div><b class="${floating>=0?"green":"red"}">${money(floating)}<small>${pnlPct.toFixed(2)}%</small></b></div><div class="detail-grid">
+   <div class="detail"><small>Giriş fiyatı</small><b>${priceText(p.entry)}</b></div><div class="detail"><small>Son / canlı fiyat</small><b>${priceText(current)}</b></div>
+   <div class="detail"><small>Miktar</small><b>${Number(p.qty).toPrecision(7)}</b></div><div class="detail"><small>Nominal tutar</small><b>${money(p.notional)}</b></div>
+   <div class="detail"><small>Kullanılan teminat</small><b>${money(p.margin)}</b></div><div class="detail"><small>İşlem ücreti</small><b>${money(p.fee)}</b></div>
+   <div class="detail"><small>Stop-loss</small><b>${priceText(p.stop)}</b></div><div class="detail"><small>Take-profit</small><b>${priceText(p.take)}</b></div>
+   <div class="detail"><small>Fonlama toplamı</small><b>${money(p.fundingPaid||0)}</b></div><div class="detail"><small>Tahmini tasfiye</small><b>${liq?"$"+Number(liq).toPrecision(7):"Spot / uygulanmaz"}</b></div>
+  </div><p class="note">Strateji: ${esc(p.strategyId||"Belirtilmemiş")} · Fiyat akışı: ${feedIsFresh(p.kind,sym)?"Canlı":"Son bilinen fiyat"}</p></div>`;
+ }).join(""):'<div class="empty-state">Bu cihaz hesabında açık pozisyon yok.</div>';
+ $("history").innerHTML=state.history.length?state.history.map(p=>`<div class="trade-card"><div class="trade-head"><div><b>${esc(p.symbol)} · ${p.side} · ${p.kind.toUpperCase()}</b><div class="note">${p.opened?new Date(p.opened).toLocaleString("tr-TR"):"Açılış zamanı eski kayıtta yok"} → ${new Date(p.closed).toLocaleString("tr-TR")} · ${esc(p.reason||"Kapanış nedeni yok")}</div></div><b class="${p.net>=0?"green":"red"}">${money(p.net)}<small>${(Number(p.returnPct)||0)*100>=0?"+":""}${((Number(p.returnPct)||0)*100).toFixed(2)}%</small></b></div><div class="detail-grid">
+  <div class="detail"><small>Giriş fiyatı</small><b>${priceText(p.entry)}</b></div><div class="detail"><small>Çıkış fiyatı</small><b>${priceText(p.exit)}</b></div>
+  <div class="detail"><small>Miktar</small><b>${Number(p.qty||0).toPrecision(7)}</b></div><div class="detail"><small>Nominal tutar</small><b>${money(p.notional||0)}</b></div>
+  <div class="detail"><small>Brüt kâr/zarar</small><b>${money(p.gross||0)}</b></div><div class="detail"><small>Toplam ücret</small><b>${money(p.fees||0)}</b></div>
+  <div class="detail"><small>Fonlama</small><b>${money(p.fundingPaid||0)}</b></div><div class="detail"><small>Strateji</small><b>${esc(p.strategyId||"Eski kayıt")}</b></div>
+ </div><p class="note">${esc(p.diagnosis||"İşlem sonrası analiz kaydı bulunmuyor.")}</p></div>`).join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
 }
 $("toggle").onclick=()=>{running=!running;state.paused=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";save();log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
 $("reset").addEventListener("click",resetPaperAccount);
