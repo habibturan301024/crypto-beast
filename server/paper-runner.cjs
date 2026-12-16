@@ -467,7 +467,10 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           Strategy.simulateBookFill(orderBook,decision.side,estimatedOrderNotional,Date.now(),0.8,candle.time+CANDLE_MS,60000):null;
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
-          strategyId:decision.id, qualityPass:decision.qualityPass, orderBook:orderBook?{valid:true,spreadPct:orderBook.spreadPct,
+          strategyId:decision.id, qualityPass:decision.qualityPass,
+          crossExchange:{valid:marketQuality.crossExchangeValid===true,divergencePct:marketQuality.crossExchangeDivergencePct,
+            referenceSource:marketQuality.referenceSource||null,referenceAgeMs:marketQuality.referenceAgeMs},
+          orderBook:orderBook?{valid:true,spreadPct:orderBook.spreadPct,
             depthQuote:orderBook.depthQuote,snapshotAgeMs:Date.now()-orderBook.timestamp}:null,
           executionFill:executionFill?{accepted:executionFill.accepted,fillRatio:executionFill.fillRatio,
             filledNotional:executionFill.filledNotional,cancelledNotional:executionFill.cancelledNotional,
