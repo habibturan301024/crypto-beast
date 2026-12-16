@@ -815,7 +815,11 @@ async function main() {
   s.lastRunAt = new Date().toISOString();
   s.updatedAt = s.lastRunAt;
   s.accountingReconciliation = reconcileAccounting(s);
-  if (!s.accountingReconciliation.valid) errors.push("accounting: " + s.accountingReconciliation.issues.slice(0,3).join("; "));
+  if (!s.accountingReconciliation.valid) {
+    errors.push("accounting: " + s.accountingReconciliation.issues.slice(0,3).join("; "));
+    s.status = "degraded";
+    s.errors = errors.slice(0,10);
+  }
   const audit = verifyAuditTrail(s.auditTrail);
   const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade) : [];
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
