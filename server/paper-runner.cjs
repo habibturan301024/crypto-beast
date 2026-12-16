@@ -30,7 +30,7 @@ function loadState() {
     if (x.candleInterval !== "5m") {
       state.candles = {};
       state.lastProcessed = {};
-      state.candleInterval = "15m";
+      state.candleInterval = "5m";
     }
     return state;
   } catch { return fresh(); }
