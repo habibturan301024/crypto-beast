@@ -251,7 +251,7 @@ test("background runner stores compact close-only candle history and migrates ol
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /MAX_HISTORY_BACKFILLS_PER_RUN = 4/);
   assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
-  assert.match(runner, /s\.historyBackfillCursor = \(backfillStart \+ backfillKeys\.size\) % markets\.length/);
+  assert.match(runner, /s\.historyBackfillCursor = markets\.length \? \(backfillStart \+ backfillKeys\.size\) % markets\.length : 0/);
   assert.match(runner, /backfillKeys\.has\(kind \+ ":" \+ symbol\)/);
   assert.match(runner, /s\.ohlc\[key\] = workingBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
