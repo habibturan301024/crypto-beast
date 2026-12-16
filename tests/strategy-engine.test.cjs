@@ -713,5 +713,5 @@ test("Futures funding refreshes are concurrency-limited and isolated per positio
   assert.match(source, /await Promise\.all\(positions\.map/);
   assert.match(source, /await acquireMarketSlot\(\)/);
   assert.match(source, /finally \{\s*releaseMarketSlot\(\)/);
-  assert.match(source, /catch \(error\) \{\s*s\.errors\.push\("funding "/);
+  assert.match(source, /catch \(error\) \{\s*errors\.push\("funding "/);
 });
