@@ -99,19 +99,28 @@ async function fetchLiquidMarkets(kind) {
   }
   return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
-async function fetchReferencePrices(kind) {
-  const url=kind==="spot"?
-    "https://api.binance.com/api/v3/ticker/24hr":
-    "https://fapi.binance.com/fapi/v1/ticker/24hr";
-  const payload=await getJson(url);
-  if(!Array.isArray(payload))throw new Error("Independent reference ticker feed unavailable for "+kind);
-  const now=Date.now(),allowed=new Set(SYMBOLS),prices=new Map();
-  for(const row of payload){
-    if(!row||!allowed.has(row.symbol))continue;
-    const price=Number(row.lastPrice),timestamp=Number(row.closeTime),ageMs=now-timestamp;
-    if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp)||ageMs<0||ageMs>90000)continue;
-    prices.set(row.symbol,{price,timestamp,ageMs,source:"Binance"});
-  }
+async function fetchReferencePrices(kind, symbols = SYMBOLS) {
+  const baseUrl=kind==="spot"?"https://api.binance.com/api/v3/aggTrades":"https://fapi.binance.com/fapi/v1/aggTrades";
+  const targets=[...new Set(Array.isArray(symbols)?symbols:[])].filter(symbol=>SYMBOLS.includes(symbol));
+  const prices=new Map();
+  let cursor=0;
+  const workerCount=kind==="futures"?2:4;
+  const workers=Array.from({length:Math.min(workerCount,targets.length)},async()=>{
+    while(cursor<targets.length){
+      const symbol=targets[cursor++];
+      try{
+        const payload=await getJson(baseUrl+"?symbol="+encodeURIComponent(symbol)+"&limit=1");
+        const trade=Array.isArray(payload)?payload[0]:null;
+        if(!trade)continue;
+        const price=Number(trade.p),timestamp=Number(trade.T),ageMs=Date.now()-timestamp;
+        if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp)||ageMs<0||ageMs>90000)continue;
+        prices.set(symbol,{price,timestamp,ageMs,source:"Binance last aggregate trade"});
+      }catch(error){
+        // A missing reference for one symbol is isolated; the per-market gate will fail closed.
+      }
+    }
+  });
+  await Promise.all(workers);
   return prices;
 }
 async function fetchCandles(kind, symbol) {
@@ -596,8 +605,10 @@ async function main() {
     try { ranked = await fetchLiquidMarkets(kind); }
     catch (error) { errors.push("liquidity " + kind + ": " + error.message); }
     let referencePrices=new Map();
-    try { referencePrices=await fetchReferencePrices(kind); }
-    catch(error) { errors.push("reference "+kind+": "+error.message); }
+    try {
+      const referenceTargets=[...ranked.map(x=>x.symbol),...s.positions.filter(p=>p.kind===kind).map(p=>p.symbol)];
+      referencePrices=await fetchReferencePrices(kind,referenceTargets);
+    } catch(error) { errors.push("reference "+kind+": "+error.message); }
     for (const quality of ranked) {
       const reference=referencePrices.get(quality.symbol);
       quality.referencePrice=reference?reference.price:null;
