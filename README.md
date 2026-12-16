@@ -27,7 +27,7 @@ Projeyi HTTPS üzerinden yayımlayın (ör. GitHub Pages). Android Chrome'da sit
 - Sunucu botu OKX'in herkese açık REST mum, mark fiyatı ve fonlama verilerini kullanır; API anahtarı, özel anahtar veya gerçek emir uç noktası yoktur.
 - Sunucu hesabının sanal bakiyesi ve işlem geçmişi ayrı `bot-state` dalında tutulur; cihazdaki yerel sanal hesaptan bağımsızdır.
 - Android uygulaması kapalı olsa da zamanlanmış turlar devam edebilir. GitHub zamanlayıcısı gecikebilir/atlayabilir; ücretsiz altyapı kesintisiz veya gerçek zamanlı 7/24 çalışma garantisi vermez.
-- Sunucu tarafı simülasyon bir dakikalık mumları periyodik olarak işler; mum içi fiyat hareketlerini ve çevrimdışı geçen her anı eksiksiz yeniden oluşturamaz.
+- Sunucu tarafı simülasyon 5 dakikalık kapanmış mumları periyodik olarak işler; mum içi fiyat hareketlerini ve çevrimdışı geçen her anı eksiksiz yeniden oluşturamaz.
 - Bot yalnızca sanal Spot/Futures işlemleri yapar. Gerçek emir göndermez ve kullanıcıdan borsa API anahtarı istemez.
 
 ## Sınırlamalar
@@ -46,6 +46,8 @@ Strateji seçimi, en az 1.200 mumluk örneklemde ilk %60 eğitim ve sonraki %40 
 
 
 ## Risk and performance controls
+
+Aşağıdaki limitler cihazdaki yerel sanal hesaba aittir; sunucu tarafındaki zamanlanmış bot ayrı bir risk profili kullanır.
 - Daily loss stop: 3% of start-of-day paper equity.
 - Daily trade cap: 8 entries, counting both open positions and closed trades.
 - Consecutive-loss stop: pause entries after 3 losses; the streak counter resets on the next local calendar day.
@@ -54,6 +56,13 @@ Strateji seçimi, en az 1.200 mumluk örneklemde ilk %60 eğitim ve sonraki %40 
 - Open-position equity includes margin and marked unrealized P/L; entry fees are not added back to equity.
 
 All limits are simulation safeguards, not a promise that losses cannot exceed the configured thresholds. Gaps, stale feeds, browser suspension, and simplified fill assumptions can affect paper results.
+
+
+### Server background bot risk profile
+- The server paper runner evaluates completed 5-minute candles and scans up to 15 liquid markets per market type from its configured symbol universe.
+- Per-trade risk target is 0.35% of simulated equity; combined open risk is capped at 1.05%.
+- New entries stop at a 1.5% daily loss or after 2 consecutive losing closes in the current day.
+- These server-side limits are intentionally separate from the device paper-account limits above. They are simulation safeguards, not guarantees against losses or execution gaps.
 
 
 ## Volatility-aware paper risk
