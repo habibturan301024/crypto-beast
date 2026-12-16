@@ -240,7 +240,7 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.match(runner, /www\.okx\.com\/api\/v5\/market\/candles/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
-  assert.match(runner, /r\[8\] === "1"/);
+  assert.match(runner, /row\[8\] === "1"/);
   assert.doesNotMatch(runner, /api\.binance\.com|fapi\.binance\.com/);
 });
 
