@@ -379,6 +379,18 @@ function verifyAuditTrail(records) {
   for(let i=0;i<records.length;i++){
     const record=records[i];
     if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
+    const trade=record.trade;
+    const validTrade=trade&&typeof trade==="object"&&
+      typeof trade.positionId==="string"&&trade.positionId.length>0&&
+      typeof trade.positionClosed==="boolean"&&
+      ["spot","futures"].includes(trade.kind)&&
+      ["LONG","SHORT"].includes(trade.side)&&
+      typeof trade.symbol==="string"&&/^[A-Z0-9]{3,15}$/.test(trade.symbol)&&
+      ["notional","qty","net","gross","fees","executionCosts","fundingPaid","returnPct"].every(key=>Number.isFinite(trade[key]))&&
+      trade.notional>0&&trade.qty>0&&trade.fees>=0&&trade.executionCosts>=0&&
+      typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
+      typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
+    if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
     const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
     const expected=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     if(expected!==record.hash)return {valid:false,records:i,reason:"Kayıt hash doğrulaması başarısız"};
