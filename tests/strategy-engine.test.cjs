@@ -50,7 +50,7 @@ test("paper risk protections and equity accounting remain explicit", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /function riskAllowsEntry\(\)/);
-  assert.match(app, /today>=30/);
+  assert.match(app, /today>=4/);
   assert.match(app, /function dailyTradeCount\(\)/);
   assert.match(app, /localDayOf\(t\.closed\)!==state\.day/);
   assert.match(app, /lossStreak\(\)>=3/);
@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v22/);
+  assert.match(sw, /crypto-beast-v23/);
 });
 
 
@@ -315,9 +315,9 @@ test("background paper market polling runs concurrently without changing risk li
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /await Promise\.all\(markets\.map/);
-  assert.match(runner, /MAX_TRADES_PER_DAY = 30/);
-  assert.match(runner, /DAILY_STOP = 0\.03/);
-  assert.match(runner, /MAX_POSITIONS = 2/);
+  assert.match(runner, /MAX_TRADES_PER_DAY = 4/);
+  assert.match(runner, /DAILY_STOP = 0\.015/);
+  assert.match(runner, /MAX_POSITIONS = 1/);
 });
 
 
@@ -326,10 +326,10 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const CONFIGS = \[/);
   assert.match(source, /EMA 14\/35/);
-  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 3/);
-  assert.match(source, /stats\.netReturn > 0/);
-  assert.match(source, /stats\.profitFactor >= 1\.05/);
-  assert.match(source, /stats\.maxDrawdown <= 0\.06/);
+  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 5/);
+  assert.match(source, /stats\.netReturn > 0\.001/);
+  assert.match(source, /stats\.profitFactor >= 1\.2/);
+  assert.match(source, /stats\.maxDrawdown <= 0\.035/);
   assert.match(source, /qualityPass \? signalAt/);
   assert.match(source, /Yeterli doğrulama işlemi yok/);
 });
@@ -406,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v22/);
+  assert.match(sw, /crypto-beast-v23/);
 });
 
 
@@ -438,4 +438,27 @@ test("background runner resets old candle history when migrating to 15-minute ti
   assert.match(runner, /if \(x\.candleInterval !== "15m"\)/);
   assert.match(runner, /state\.candles = \{\}/);
   assert.match(runner, /state\.lastProcessed = \{\}/);
+});
+
+
+test("defensive risk profile reduces exposure and tightens daily loss controls", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(app, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
+  assert.match(app, /todayCount>=4/);
+  assert.match(app, /state\.positions\.length>=1/);
+  assert.match(runner, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
+  assert.match(runner, /MAX_TRADES_PER_DAY = 4, MAX_POSITIONS = 1/);
+  assert.match(runner, /kind === "futures" \? 1 : 0\.25/);
+});
+
+test("optimizer demands stronger out-of-sample evidence before a new entry", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /best\.stats\.trades >= 5/);
+  assert.match(source, /stats\.netReturn > 0\.001/);
+  assert.match(source, /stats\.profitFactor >= 1\.2/);
+  assert.match(source, /stats\.maxDrawdown <= 0\.035/);
+  assert.match(source, /volatility > 0\.008/);
 });
