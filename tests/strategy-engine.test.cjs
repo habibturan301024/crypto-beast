@@ -730,3 +730,10 @@ test("exchange candle parser validates raw OHLC before runner stop/take processi
   assert.match(source, /byTime\.set\(candle\.time,candle\)/);
   assert.match(source, /\.sort\(\(a,b\) => a\.time - b\.time\)/);
 });
+
+
+test("backtest mark-to-market equity includes entry and estimated exit fees", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /- FEE - \(bar\.close \/ position\.entry\) \* FEE -\s*position\.fundingCostPct/);
+});
