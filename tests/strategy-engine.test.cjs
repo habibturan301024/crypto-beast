@@ -556,7 +556,7 @@ test("background runner pauses new entries after two consecutive daily losses", 
 test("strategy training selects parameters before an untouched holdout is scored", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind\)/);
+  assert.match(source, /const trainingStats = backtest\\(sample\\.slice\\(0, split\\), cfg, kind, cfg\\.slow \\+ 16, fundingEvents\\)/);
   assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
   assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
