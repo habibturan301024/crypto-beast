@@ -29,3 +29,11 @@ test("dashboard exposes recent audit entries and hash-chain metadata", () => {
   assert.match(status, /SHA-256/);
   assert.match(status, /accountingReconciliation/);
 });
+
+
+test("dashboard reports Spot and Futures accounting evidence independently", () => {
+  assert.match(status, /marketAccounting/);
+  assert.match(status, /allHistory\.filter\(trade=>trade&&trade\.kind===kind\)/);
+  assert.match(status, /allAudit\.filter\(record=>record&&record\.trade&&record\.trade\.kind===kind\)/);
+  assert.match(status, /MUHASEBE \/ AUDIT/);
+});
