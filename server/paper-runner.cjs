@@ -75,7 +75,13 @@ async function fetchOlderCandles(kind, symbol, beforeTime) {
   return parseCandleRows(payload, symbol).filter(c => c.time < beforeTime);
 }
 function equity(s) {
-  return s.spot + s.futures + s.positions.reduce((sum, p) => sum + p.margin + (p.unrealized || 0), 0);
+  // Mark open positions at estimated liquidation value, including the exit fee.
+  // Entry fees and settled funding are already reflected in wallet/margin balances.
+  return s.spot + s.futures + s.positions.reduce((sum, p) => {
+    const mark = Number.isFinite(p.markPrice) && p.markPrice > 0 ? p.markPrice : p.entry;
+    const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * mark * FEE : 0;
+    return sum + p.margin + (p.unrealized || 0) - estimatedExitFee;
+  }, 0);
 }
 function tradeCount(s) {
   return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
