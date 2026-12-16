@@ -44,7 +44,15 @@
     $("remoteBotErrors").textContent=Array.isArray(data.errors)&&data.errors.length?data.errors.join(" · "):"Tek hesap verisi güncel. Ayrı cihaz hesabı bulunmuyor.";
     $("remoteBotErrors").className="note "+(data.errors?.length?"red":"muted");
     $("remotePositionUpdated").textContent="Tek hesabın son sunucu güncellemesi: "+date(data.lastRunAt)+" · Yeni sinyal değerlendirme aralığı: 5 dakika.";
-    $("agentSummary").textContent=data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||4)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.";
+    const learningRows=Object.values(data.strategyLearning||{});
+    const trainedRows=learningRows.filter(x=>x&&x.historicalLearning&&Number.isFinite(x.historicalLearning.trainingTrades));
+    const historicalTrades=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingTrades||0),0);
+    const historicalLosses=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingLosses||0),0);
+    const blockedPatterns=trainedRows.reduce((n,x)=>n+(x.historicalLearning.blockedPatternCount||0),0);
+    const learningSummary=trainedRows.length
+      ? " · Geçmiş eğitim: "+trainedRows.length+" pazar, "+historicalTrades+" sanal işlem, "+historicalLosses+" zarar, "+blockedPatterns+" tekrarlayan zarar örüntüsü"
+      : " · Geçmiş eğitim için yeterli mum verisi bekleniyor";
+    $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||4)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+learningSummary;
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
       const grossFloating=(current-Number(p.entry))*qty*dir;
