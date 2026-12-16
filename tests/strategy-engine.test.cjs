@@ -71,11 +71,37 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
+test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
+  const size = engine.calculatePositionSize({equity:1000,balance:1000,price:100,stopPct:0.01,
+    riskFraction:0.0035,maxOpenRiskFraction:0.0105,walletCapFraction:1,roundTripCostRate:0.0026});
+  assert.ok(size);
+  assert.ok(size.riskBudgetCash <= 3.5000001);
+  assert.ok(Math.abs(size.riskBudgetCash-size.notional*0.0126)<1e-9);
+  assert.ok(size.estimatedCostsCash>0);
+});
+test("position sizing shrinks with higher costs and respects remaining portfolio risk", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01,riskFraction:0.0035,
+    maxOpenRiskFraction:0.0105,walletCapFraction:1,minNotional:5};
+  const cheap=engine.calculatePositionSize({...base,roundTripCostRate:0.001});
+  const expensive=engine.calculatePositionSize({...base,roundTripCostRate:0.006});
+  assert.ok(cheap.notional>expensive.notional);
+  const capped=engine.calculatePositionSize({...base,openRiskCash:9.5,roundTripCostRate:0.001});
+  assert.ok(capped);
+  assert.ok(capped.riskBudgetCash<=1.0000001);
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:10,roundTripCostRate:0.001}),null);
+});
+test("position sizing fails closed on invalid prices, stops, and costs", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01,roundTripCostRate:0.002};
+  assert.equal(engine.calculatePositionSize({...base,price:0}),null);
+  assert.equal(engine.calculatePositionSize({...base,stopPct:0}),null);
+  assert.equal(engine.calculatePositionSize({...base,roundTripCostRate:-0.1}),null);
+});
 test("paper app applies dynamic stop sizing and volatility entry guard", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /profile\.tooVolatile/);
-  assert.match(app, /stopDist=price\*stopPct/);
+  assert.match(app, /calculatePositionSize/);
+  assert.match(app, /riskBudgetCash:sizing\.riskBudgetCash/);
   assert.match(app, /takePct:stopPct\*1\.8/);
 });
 
