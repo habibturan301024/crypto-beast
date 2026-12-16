@@ -110,15 +110,17 @@
     });
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
-  function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = []) {
+  function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
+    const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : feeRate;
+    const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : slippageRate;
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
       const direction = position.side === "LONG" ? 1 : -1;
-      const exit = exitRaw * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+      const exit = exitRaw * (position.side === "LONG" ? 1 - slippageRate : 1 + slippageRate);
       const netReturn = (exit - position.entry) / position.entry * direction -
-        FEE - (exit / position.entry) * FEE - position.fundingCostPct;
+        feeRate - (exit / position.entry) * feeRate - position.fundingCostPct;
       cash *= 1 + netReturn;
       trades.push({ side:position.side, entry:position.entry, exit, netReturn, reason,
         openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct });
@@ -150,8 +152,8 @@
           finish(position.take, "take", bar.time);
           closedThisBar = true;
         } else if (i - position.openIndex >= 12) {
-          const estimate = (bar.close * (long ? 1 - SLIP : 1 + SLIP) - position.entry) /
-            position.entry * (long ? 1 : -1) - FEE - FEE * bar.close / position.entry -
+          const estimate = (bar.close * (long ? 1 - slippageRate : 1 + slippageRate) - position.entry) /
+            position.entry * (long ? 1 : -1) - feeRate - feeRate * bar.close / position.entry -
             position.fundingCostPct;
           if (estimate >= 0) {
             finish(bar.close, "time", bar.time);
@@ -165,7 +167,7 @@
         const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
-          const entry = rawEntry * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+          const entry = rawEntry * (side === "LONG" ? 1 + slippageRate : 1 - slippageRate);
           const stopPct = profile.stopPct, takePct = profile.takePct;
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
             take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
@@ -179,7 +181,7 @@
       }
       const marked = position
         ? cash * (1 + (bar.close - position.entry) / position.entry *
-            (position.side === "LONG" ? 1 : -1) - FEE - (bar.close / position.entry) * FEE -
+            (position.side === "LONG" ? 1 : -1) - feeRate - (bar.close / position.entry) * feeRate -
             position.fundingCostPct)
         : cash;
       peak = Math.max(peak, marked);
@@ -194,6 +196,30 @@
     const score = trades.length < 3 ? -Infinity : netReturn * 100 + Math.min(profitFactor, 3) * 1.5 - maxDD * 80;
     return { id:cfg.id, trades:trades.length, wins, winRate:trades.length?wins/trades.length:0,
       netReturn, profitFactor, maxDrawdown:maxDD, score, tradeDetails:trades };
+  }
+  function costStressTest(input, cfg, kind, options = {}) {
+    const bars = normalizeBars(input);
+    const fundingEvents = Array.isArray(options.fundingEvents) ? options.fundingEvents : [];
+    const baseFee = Number.isFinite(options.feeRate) && options.feeRate >= 0 ? options.feeRate : FEE;
+    const baseSlip = Number.isFinite(options.slippageRate) && options.slippageRate >= 0 ? options.slippageRate : SLIP;
+    const start = Number.isInteger(options.tradeStartIndex) ? options.tradeStartIndex : cfg.slow + 16;
+    const scenarios = [
+      {id:"base",feeMultiplier:1,slippageMultiplier:1,fundingMultiplier:1},
+      {id:"moderate_cost",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:1},
+      {id:"severe_cost",feeMultiplier:2,slippageMultiplier:2,fundingMultiplier:1},
+      ...(kind === "futures" && fundingEvents.length ? [{id:"adverse_funding",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:2}] : [])
+    ];
+    const results = scenarios.map(scenario => {
+      const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
+      const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier});
+      return {id:scenario.id,feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
+        fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
+        profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
+    });
+    const base=results[0], moderate=results[1];
+    const passed=base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05;
+    return {ready:bars.length>=300,passed,reason:passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı",
+      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0},scenarios:results};
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function entryContextAt(bars, index, side) {
@@ -328,7 +354,10 @@
     for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
       const training = bars.slice(testStart-trainSize,testStart);
       const ranked = CONFIGS.map(cfg => {
-        const stats = backtest(training,cfg,kind,cfg.slow+16,[]);
+        const trainStartTime=training.length?training[0].time:-Infinity;
+        const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
+        const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
+        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding);
         return {cfg,stats};
       }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
         .sort((a,b)=>b.stats.score-a.stats.score);
@@ -341,7 +370,9 @@
       }
       const warmup = best.cfg.slow+16;
       const validationInput = bars.slice(Math.max(0,testStart-warmup),testStart+testSize);
-      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),[]);
+      const testStartTime=bars[testStart].time,testEndTime=bars[testStart+testSize-1].time+CANDLE_MS_FOR_TEST;
+      const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
+      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding);
       const passed = validation.trades>=5 && validation.netReturn>0 &&
         validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
       folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
@@ -361,6 +392,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
