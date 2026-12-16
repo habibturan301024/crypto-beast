@@ -562,6 +562,12 @@ test("strategy training selects parameters before an untouched holdout is scored
   assert.match(source, /validationStats\.netReturn > 0\.001/);
 });
 
+test("numeric backtest candles use five-minute timestamps for cooldown consistency", () => {
+  const Strategy = require("../strategy-engine.js");
+  const bars = Strategy.normalizeBars([100, 101, 102]);
+  assert.equal(bars[1].time - bars[0].time, 5 * 60 * 1000);
+});
+
 test("OHLC backtest enters at next candle open and uses intrabar stop-first execution", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
