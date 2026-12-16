@@ -32,6 +32,13 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
 });
 
+test("dashboard labels open positions whose exits are waiting for executable liquidity",()=>{
+ const fs=require("node:fs");
+ const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(dashboard,/Çıkış bekliyor/);
+ assert.match(dashboard,/p\.pendingExit\.reason/);
+});
+
 test("paper runner defers stop execution when no fresh executable order book exists",()=>{
  const Paper=require("../server/paper-runner.cjs");
  const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
