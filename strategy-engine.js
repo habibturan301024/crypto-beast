@@ -293,7 +293,7 @@
       patterns, blockedPatterns:patterns.filter(x => x.blocked)
     };
   }
-  function analyze(input, kind, tradeHistory = [], fundingEvents = []) {
+  function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES };
     const closes = sample.map(x => x.close);
@@ -328,7 +328,7 @@
     const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
     const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents);
     const costStress = costStressTest(validation, cfg, kind, {
-      tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents
+      ...costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents
     });
     const hasEvidence = hasTrainingEvidence && validationStats.trades >= MIN_VALIDATION_TRADES;
     const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
