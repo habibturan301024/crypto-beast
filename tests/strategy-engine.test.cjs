@@ -1114,3 +1114,13 @@ test("negative spread inputs are not accepted as execution evidence",()=>{
  assert.equal(result.assumptions.spreadDataProvided,false);
  assert.equal(result.passed,false);
 });
+
+
+test("paper runner persists executable exit cost and dashboard uses it in floating PnL",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ const dashboard=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(runner,/p\.estimatedExitCostRate = SLIP \+ extraExecutionCostRate/);
+ assert.match(dashboard,/const executableExit=mark\*/);
+ assert.match(dashboard,/const executableExit=current\*/);
+ assert.match(dashboard,/qty\*executableExit\*0\.001/);
+});
