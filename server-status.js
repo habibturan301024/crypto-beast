@@ -110,6 +110,35 @@
     }).join("<br>")+'</b></div>':'';
     $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+proofHtml+strategyHtml;
   }
+  function renderAccounting(data){
+    const target=$("accountingReconciliation");
+    const r=data.accountingReconciliation;
+    if(!r){
+      target.innerHTML='<div class="empty-state">Muhasebe uzlaştırma raporu henüz sunulmadı. Yeni rapor gelene kadar hesap doğrulanmış sayılmaz.</div>';
+      return;
+    }
+    const valid=r.valid===true, audit=r.audit||{}, history=r.history||{}, positions=r.positions||{}, wallets=r.wallets||{};
+    const issues=Array.isArray(r.issues)?r.issues:[];
+    const legacy=Math.max(0,Number(history.legacyUnverifiedRecords)||0);
+    const closed=Math.max(0,Number(history.closed)||0);
+    const auditRecords=Math.max(0,Number(audit.records)||0);
+    const auditHead=typeof audit.head==="string"?audit.head:"bilinmiyor";
+    const cells=[
+      ["Muhasebe durumu",valid?"UZLAŞTI":"UYUŞMAZLIK",valid?"green":"red"],
+      ["Spot / Futures cüzdan",money(wallets.spot)+" / "+money(wallets.futures)," "],
+      ["Özsermaye",money(r.equity)," "],
+      ["Açık pozisyon",Number(positions.open)||0," "],
+      ["Kapanmış geçmiş",closed+" kayıt"," "],
+      ["Eski / denetlenemeyen",legacy+" kayıt"," "+(legacy?"red":"green")],
+      ["Audit zinciri",audit.valid===true?"GEÇERLİ":"GEÇERSİZ",audit.valid===true?"green":"red"],
+      ["Yeni audit kaydı",auditRecords+" kayıt"," "]
+    ];
+    target.innerHTML='<div class="metric"><small>MUHASEBE UZLAŞTIRMASI</small><strong class="'+(valid?"green":"red")+'">'+(valid?"TUTARLI":"UYUŞMAZLIK / GİRİŞLER DURDURULMALI")+'</strong><div class="note">Rapor yalnızca sunucu paper hesabını kapsar; uzlaştırma hatası varsa yeni pozisyon açılmamalıdır.</div></div>'+
+      '<div class="detail-grid">'+cells.map(x=>'<div class="detail"><small>'+esc(x[0])+'</small><b class="'+esc(x[2].trim())+'">'+esc(x[1])+'</b></div>').join("")+'</div>'+
+      '<div class="detail" style="margin-top:8px"><small>Audit zinciri başlığı</small><b style="font-size:11px">'+esc(auditHead)+'</b><div class="note">Zincir '+(audit.valid===true?"doğrulandı":"doğrulanamadı")+" · "+auditRecords+" denetlenebilir kapanış kaydı.</div></div>"+
+      '<div class="detail" style="margin-top:8px"><small>Eski kayıt ayrımı</small><b>'+legacy+' / '+closed+' kayıt eski biçimde ve audit kanıtı olmadan tutuluyor.</b><div class="note">Bu kayıtlar geçmiş muhasebe görünümünde korunur; ileri dönem Spot/Futures kârlılık kanıtına ve audit performans örneklemine dahil edilmez.</div></div>'+
+      (issues.length?'<div class="detail" style="margin-top:8px"><small>Uzlaştırma sorunları</small><b class="red">'+issues.map(esc).join("<br>")+'</b></div>':'<div class="note" style="margin-top:8px">Uzlaştırma sorunu bulunmadı.</div>');
+  }
   function renderForwardEvidence(evidence){
     const target=$("profitabilityEvidence");
     if(!evidence){
@@ -153,6 +182,7 @@
     }
     render(data);
     renderForwardEvidence(data.profitabilityEvidence||null);
+    renderAccounting(data);
   }
   refresh();setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
