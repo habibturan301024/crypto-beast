@@ -393,7 +393,8 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
   assert.match(runner, /row\[8\] !== "1"/);
-  assert.doesNotMatch(runner, /api\.binance\.com|fapi\.binance\.com/);
+  assert.match(runner, /api\.binance\.com\/api\/v3\/ticker\/24hr/);
+  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/ticker\/24hr/);
 });
 
 test("background runner stores compact close-only candle history and migrates older state", () => {
@@ -573,7 +574,7 @@ test("multi-agent coordinator requires scanner, trend, signal, risk, and learnin
   const profile = engine.riskProfile(closes);
   const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
     context:{feedFresh:true,dailyStopped:false,openPositions:0}});
-  assert.equal(allowed.total,9);
+  assert.equal(allowed.total,10);
   assert.ok(allowed.agents.some(x=>x.name==="Coin tarayıcı"));
   assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
   assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
@@ -980,8 +981,8 @@ test("agent review includes the coin scanner as a required entry gate", () => {
   const marketBars=rising.map((close,i)=>({time:i*300000,open:close,high:close*1.001,low:close*0.999,close,volume:1000}));
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500},closes:rising,
     kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
-    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,9);
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,10);
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
 });
