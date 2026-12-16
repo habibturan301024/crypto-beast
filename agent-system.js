@@ -86,6 +86,21 @@
    return {name,ok:false,reason:"Bağımsız borsa fiyat farkı %0,5 sınırını aşıyor"};
   return {name,ok:true,divergencePct:divergence,reason:"Bağımsız borsa fiyatı güncel ve OKX ile uyumlu"};
  }
+ function executionAgent(marketQuality,executionFill){
+  const name="Emir yürütme denetçisi";
+  const book=marketQuality&&marketQuality.orderBook;
+  if(!book||!Number.isFinite(book.timestamp)||!Number.isFinite(book.spreadPct)||
+     !Number.isFinite(book.depthQuote)||book.depthQuote<=0)
+   return {name,ok:false,reason:"Güncel ve ölçülebilir emir defteri derinliği yok"};
+  const ageMs=Date.now()-book.timestamp;
+  if(ageMs<0||ageMs>15000||book.spreadPct>0.002)
+   return {name,ok:false,reason:"Emir defteri eski veya spread %0,2 sınırını aşıyor",snapshotAgeMs:ageMs,spreadPct:book.spreadPct};
+  if(!executionFill||executionFill.accepted!==true||!Number.isFinite(executionFill.fillRatio)||executionFill.fillRatio<0.8)
+   return {name,ok:false,reason:"Simüle edilen yürütme en az %80 dolum eşiğini geçemedi",
+    fillRatio:executionFill&&executionFill.fillRatio};
+  return {name,ok:true,reason:"Emir defteri derinliği ve kısmi dolum eşiği uygun",
+   fillRatio:executionFill.fillRatio,depthQuote:book.depthQuote,spreadPct:book.spreadPct,snapshotAgeMs:ageMs};
+ }
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
   if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
@@ -179,6 +194,7 @@
   const agents=[
    scanCandidate(closes,decision&&decision.side,context.marketQuality),
    crossExchangeAgent(context.marketQuality),
+   executionAgent(context.marketQuality,context.executionFill),
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
@@ -200,6 +216,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
