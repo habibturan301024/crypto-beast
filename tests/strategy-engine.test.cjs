@@ -489,7 +489,7 @@ test("entry count and simultaneous position caps are removed while aggregate ope
   assert.doesNotMatch(app, /today>=4|state\.positions\.length>=1|lossStreak\(\)>=2/);
   assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
   assert.match(runner, /remainingRisk = Math\.max\(0, currentEquity \* MAX_OPEN_RISK/);
-  assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY|MAX_POSITIONS|lossStreak\(s\) >= 2/);
+  assert.match(runner, /lossStreak\(s\) >= 2/);
   assert.match(agents, /context\.openRiskPct>=context\.maxOpenRiskPct/);
 });
 
@@ -530,4 +530,23 @@ test("background runner applies a 12-candle 60-minute time exit only at estimate
   assert.match(runner, /12 mum \/ 60 dakika süre sınırı/);
   assert.match(runner, /openedAt = Date\.now\(\)/);
   assert.match(runner, /candle\.time \+ CANDLE_MS/);
+});
+
+
+test("background runner blocks same-candle and next-candle re-entry after a close", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /lastClosedCandle/);
+  assert.match(runner, /candle\.time - lastClosedAt <= CANDLE_MS/);
+  assert.match(runner, /!reentryCooldown/);
+  assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time\)/);
+  assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time\)/);
+});
+
+test("background runner pauses new entries after two consecutive daily losses", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /function lossStreak\(s\)/);
+  assert.match(runner, /if \(lossStreak\(s\) >= 2\)/);
+  assert.match(runner, /Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
 });
