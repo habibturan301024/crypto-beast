@@ -1123,4 +1123,5 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/const executableExit=mark\*/);
  assert.match(dashboard,/const executableExit=current\*/);
  assert.match(dashboard,/qty\*executableExit\*0\.001/);
+ assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
