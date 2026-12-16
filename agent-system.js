@@ -82,7 +82,7 @@
   if(!marketQuality||marketQuality.crossExchangeValid!==true)
    return {name,ok:false,reason:"Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi"};
   const divergence=Number(marketQuality.crossExchangeDivergencePct);
-  if(!Number.isFinite(divergence)||divergence>0.005)
+  if(!Number.isFinite(divergence)||divergence<0||divergence>0.005)
    return {name,ok:false,reason:"Bağımsız borsa fiyat farkı %0,5 sınırını aşıyor"};
   return {name,ok:true,divergencePct:divergence,reason:"Bağımsız borsa fiyatı güncel ve OKX ile uyumlu"};
  }
@@ -93,7 +93,7 @@
      !Number.isFinite(book.depthQuote)||book.depthQuote<=0)
    return {name,ok:false,reason:"Güncel ve ölçülebilir emir defteri derinliği yok"};
   const ageMs=Date.now()-book.timestamp;
-  if(ageMs<0||ageMs>15000||book.spreadPct>0.002||
+  if(ageMs<0||ageMs>15000||book.spreadPct<0||book.spreadPct>0.002||
      !Number.isFinite(book.requestLatencyMs)||book.requestLatencyMs<0||book.requestLatencyMs>5000)
    return {name,ok:false,reason:"Emir defteri eski, veri RTT 5 saniyeyi aşıyor veya spread %0,2 sınırını geçiyor",
     snapshotAgeMs:ageMs,spreadPct:book.spreadPct,requestLatencyMs:book.requestLatencyMs};
