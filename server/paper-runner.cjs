@@ -99,6 +99,21 @@ async function fetchLiquidMarkets(kind) {
   }
   return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
+async function fetchReferencePrices(kind) {
+  const url=kind==="spot"?
+    "https://api.binance.com/api/v3/ticker/24hr":
+    "https://fapi.binance.com/fapi/v1/ticker/24hr";
+  const payload=await getJson(url);
+  if(!Array.isArray(payload))throw new Error("Independent reference ticker feed unavailable for "+kind);
+  const now=Date.now(),allowed=new Set(SYMBOLS),prices=new Map();
+  for(const row of payload){
+    if(!row||!allowed.has(row.symbol))continue;
+    const price=Number(row.lastPrice),timestamp=Number(row.closeTime),ageMs=now-timestamp;
+    if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp)||ageMs<0||ageMs>90000)continue;
+    prices.set(row.symbol,{price,timestamp,ageMs,source:"Binance"});
+  }
+  return prices;
+}
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
   const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=5m&limit=300");
@@ -383,7 +398,15 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
     kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([]),
     fetchOrderBook(kind,symbol).catch(error=>{s.executionWarnings=Array.isArray(s.executionWarnings)?s.executionWarnings:[];s.executionWarnings.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
   ]);
-  marketQuality={...(marketQuality||{}),orderBook,
+  const referencePrice=Number(marketQuality&&marketQuality.referencePrice);
+  const referenceTimestamp=Number(marketQuality&&marketQuality.referenceTimestamp);
+  const referenceAgeMs=Date.now()-referenceTimestamp;
+  const crossExchangeDivergencePct=Number.isFinite(referencePrice)&&referencePrice>0&&orderBook?
+    Math.abs(orderBook.midPrice-referencePrice)/referencePrice:Infinity;
+  const crossExchangeValid=!!(orderBook&&Number.isFinite(referenceTimestamp)&&referenceAgeMs>=0&&
+    referenceAgeMs<=90000&&Number.isFinite(crossExchangeDivergencePct)&&crossExchangeDivergencePct<=0.005);
+  marketQuality={...(marketQuality||{}),orderBook,crossExchangeValid,crossExchangeDivergencePct,
+    referenceAgeMs,referenceSource:marketQuality&&marketQuality.referenceSource||null,
     spreadPct:orderBook?orderBook.spreadPct:(marketQuality&&marketQuality.spreadPct)};
   const key = kind + ":" + symbol;
   s.ohlc = s.ohlc || {};
@@ -456,7 +479,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
-        if (decision.side && review.allowed && executionFill && executionFill.accepted) {
+        if (decision.side && review.allowed && marketQuality.crossExchangeValid===true && executionFill && executionFill.accepted) {
           const entryRegime = Strategy.classifyMarketRegime(workingBars.slice(0,-1).map(bar=>bar.close));
           openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), candleMarketQuality, candle, entryRegime, executionFill);
         }
@@ -529,7 +552,14 @@ async function main() {
     let ranked = [];
     try { ranked = await fetchLiquidMarkets(kind); }
     catch (error) { errors.push("liquidity " + kind + ": " + error.message); }
+    let referencePrices=new Map();
+    try { referencePrices=await fetchReferencePrices(kind); }
+    catch(error) { errors.push("reference "+kind+": "+error.message); }
     for (const quality of ranked) {
+      const reference=referencePrices.get(quality.symbol);
+      quality.referencePrice=reference?reference.price:null;
+      quality.referenceTimestamp=reference?reference.timestamp:null;
+      quality.referenceSource=reference?reference.source:null;
       qualityByMarket.set(kind + ":" + quality.symbol, quality);
       markets.push({kind,symbol:quality.symbol});
     }
@@ -538,6 +568,11 @@ async function main() {
     for (const position of s.positions.filter(p=>p.kind===kind)) {
       const key=kind+":"+position.symbol;
       if (!markets.some(m=>m.kind===kind&&m.symbol===position.symbol)) markets.push({kind,symbol:position.symbol});
+      if(!qualityByMarket.has(key)){
+        const reference=referencePrices.get(position.symbol);
+        qualityByMarket.set(key,{referencePrice:reference?reference.price:null,
+          referenceTimestamp:reference?reference.timestamp:null,referenceSource:reference?reference.source:null});
+      }
     }
   }
   const backfillStart = markets.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
