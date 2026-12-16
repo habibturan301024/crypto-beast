@@ -275,7 +275,8 @@ function equity(s) {
     const executableExit = mark * (p.side === "LONG" ? 1 - exitCost : 1 + exitCost);
     const executableUnrealized = (executableExit - p.entry) * p.qty * direction;
     const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * executableExit * FEE : 0;
-    return sum + p.margin + executableUnrealized - estimatedExitFee;
+    const fundingLiability = Number.isFinite(p.fundingPaid) && p.fundingPaid > 0 ? p.fundingPaid : 0;
+    return sum + p.margin + executableUnrealized - estimatedExitFee - fundingLiability;
   }, 0);
 }
 function tradeCount(s) {
@@ -387,7 +388,8 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const fundingPaid = (p.fundingPaid || 0)*fraction;
   const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
-  s[wallet] += Math.max(0, releasedMargin + realizedGross - exitFee);
+  // Funding is accrued on the position and settled against the wallet only as quantity closes.
+  s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
   const sliceTrade = {positionId:p.id,positionClosed:isFinal,kind:p.kind,symbol:p.symbol,side:p.side,strategyId:p.strategyId||null,
     notional:closedNotional,qty:quantity,margin:allocatedInitialMargin,leverage:p.leverage,
     returnPct:closedNotional>0?net/closedNotional:0,entry:benchmarkEntry,entryFill:p.entry,exit,exitReference:price,
@@ -778,4 +780,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
+module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
