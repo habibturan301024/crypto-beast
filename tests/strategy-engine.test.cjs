@@ -505,3 +505,13 @@ test("dashboard renders detailed data from the single canonical paper account", 
 });
 
 test("dashboard reads only the shared server account and handles failed reads without showing a fake local balance", () => {
+
+  const fs = require("node:fs");
+  const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  assert.ok(remote.includes("cdn.jsdelivr.net/gh/habibturan301024/crypto-beast@bot-state/bot-state.json"));
+  assert.ok(remote.includes("Array.isArray(candidate.positions)"));
+  assert.ok(remote.includes("Array.isArray(candidate.history)"));
+  assert.match(remote, /Hesap verisi alınamadı/);
+  assert.doesNotMatch(html, /Cihaz hesabı|Arka plan botunun sanal hesabı/);
+});
