@@ -142,7 +142,7 @@
   const name="Anomali ve manipülasyon denetçisi";
   if(!Array.isArray(bars)||bars.length<25)return {name,ok:false,reason:"Hacim anomalisi için en az 25 mum gerekli"};
   const sample=bars.slice(-25);
-  if(sample.some(b=>!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0))
+  if(sample.some(b=>!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0||b.high<b.low||b.open<b.low||b.open>b.high||b.close<b.low||b.close>b.high))
    return {name,ok:false,reason:"Mum/hacim verisi eksik veya geçersiz; yeni giriş reddedildi"};
   const baseline=sample.slice(0,24).map(b=>b.volume).sort((x,y)=>x-y);
   const median=baseline[Math.floor(baseline.length/2)];
