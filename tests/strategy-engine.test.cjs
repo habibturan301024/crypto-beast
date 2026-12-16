@@ -457,6 +457,8 @@ test("forward profitability evidence refuses to certify until both markets pass 
  const malformed=engine.evaluateForwardEvidence(missingReturn,new Date(start).toISOString(),now);
  assert.equal(malformed.status,"failed");
  assert.equal(malformed.markets.spot.invalidRecords,1);
+ assert.equal(malformed.markets.spot.candidateTrades,100);
+ assert.equal(malformed.markets.spot.sampleReady,false);
  assert.equal(malformed.markets.spot.passed,false);
  const impossibleReturn=trades.map((t,i)=>i===0?({...t,returnPct:-1.1}):t);
  assert.equal(engine.evaluateForwardEvidence(impossibleReturn,new Date(start).toISOString(),now).markets.spot.passed,false);
