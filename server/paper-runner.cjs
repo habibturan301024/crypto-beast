@@ -528,6 +528,9 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
         s.strategyLearning = s.strategyLearning || {};
         s.strategyLearning[key] = { at:new Date().toISOString(), kind, symbol, strategyId:decision.id,
           qualityPass:decision.qualityPass, reason:decision.reason,
+          researchCandidates:Array.isArray(decision.researchCandidates)?decision.researchCandidates:[],
+          selectedStrategy:decision.id,walkForward:decision.walkForward||null,
+          costStress:decision.costStress||null,regimePerformance:decision.regimePerformance||null,
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
