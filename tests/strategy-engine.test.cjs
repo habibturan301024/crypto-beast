@@ -336,7 +336,7 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   assert.match(source, /validationStats\.profitFactor >= 1\.25/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
   assert.match(source, /qualityPass && !signalProfile\.tooVolatile/);
-  assert.match(source, /Bağımsız doğrulama döneminde en az 5 işlem oluşmadı/);
+  assert.match(source, /Bağımsız doğrulama döneminde en az 15 işlem oluşmadı/);
 });
 
 test("adaptive strategy diagnostics are exposed for the app to explain why entries are blocked", () => {
@@ -358,7 +358,7 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   assert.match(source, /learningAvgReturn > 0/);
   assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
-  assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
 });
 
 
