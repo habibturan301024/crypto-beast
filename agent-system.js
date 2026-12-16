@@ -50,6 +50,22 @@
   return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
    volatility,turnover24h:liquidity,spreadPct,reason};
  }
+ function skepticAgent(decision){
+  const name="Şüpheci denetçi";
+  if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
+  if(decision.fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
+  const trades=Number(decision.trades),pf=Number(decision.profitFactor),dd=Number(decision.maxDrawdown);
+  const net=Number(decision.netReturn),sample=Number(decision.sampleSize),validation=Number(decision.validationSize);
+  if(!decision.qualityPass)return {name,ok:false,reason:decision.reason||"Bağımsız doğrulama kalite eşiğini geçmedi"};
+  if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
+  if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
+  if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
+  if(!Number.isFinite(net)||net<=0.001)return {name,ok:false,reason:"Masraf sonrası doğrulama getirisi anlamlı pozitif değil"};
+  if(!Number.isFinite(sample)||sample<1200||!Number.isFinite(validation)||validation<100)
+   return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
+  return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
+   validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
+ }
  function riskAgent(profile,context){
   if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
   if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
@@ -101,7 +117,8 @@
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
-   criticAgent(decision,history,kind,context)
+   criticAgent(decision,history,kind,context),
+   skepticAgent(decision)
   ];
   const allowed=agents.every(a=>a.ok);
   return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
@@ -115,6 +132,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,skepticAgent};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
