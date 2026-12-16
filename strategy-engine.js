@@ -229,7 +229,9 @@
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
       const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents);
-      const historicalLearning = historicalLossResearch(sample, cfg, kind, fundingEvents);
+      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
+      const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
+        netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
         .slice(0, 20) : [];
