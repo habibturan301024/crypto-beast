@@ -12,8 +12,8 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1118;--panel:#121d28;--line:#293b4b;--muted:#9db0c0;--text:#edf5fb;--green:#36d399;--red:#fb7185;--blue:#60a5fa}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#101a25,#091018 55%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom));max-width:900px;margin-inline:auto}
-header{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 14px;gap:10px}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub,.note{color:var(--muted);font-size:12px;line-height:1.55}.pill,.tag{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:11px;color:var(--green);white-space:nowrap}.card{background:linear-gradient(145deg,var(--panel),#101923);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:22px;margin-top:5px;font-variant-numeric:tabular-nums}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.green{color:var(--green)}.red{color:var(--red)}.muted{color:var(--muted)}.statusdot.green{background:var(--green)}.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fbbf24;margin-right:5px}.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.detail{background:#0d1721;border:1px solid var(--line);border-radius:10px;padding:9px;min-width:0}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{display:block;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.trade-card{padding:12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;margin:8px 0}.trade-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.trade-head small{display:block;font-size:10px;margin-top:3px}.empty-state{padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12px}.section-label{margin:12px 0 5px;color:#b9d8ed;font-size:12px;font-weight:700}footer{text-align:center;color:#718597;font-size:10px;padding:10px}
-@media(min-width:650px){.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 14px;gap:10px}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub,.note{color:var(--muted);font-size:12px;line-height:1.55}.pill,.tag{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:11px;color:var(--green);white-space:nowrap}.card{background:linear-gradient(145deg,var(--panel),#101923);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:22px;margin-top:5px;font-variant-numeric:tabular-nums}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.green{color:var(--green)}.red{color:var(--red)}.muted{color:var(--muted)}.statusdot.green{background:var(--green)}.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fbbf24;margin-right:5px}.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.detail{background:#0d1721;border:1px solid var(--line);border-radius:10px;padding:9px;min-width:0}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{display:block;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.trade-card{padding:12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;margin:8px 0}.trade-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.trade-head>div{min-width:0;flex:1;overflow-wrap:anywhere}.trade-head>b{flex:0 0 auto;white-space:nowrap}.trade-head small{display:block;font-size:10px;margin-top:3px}.empty-state{padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12px}.section-label{margin:12px 0 5px;color:#b9d8ed;font-size:12px;font-weight:700}footer{text-align:center;color:#718597;font-size:10px;padding:10px}
+@media(min-width:650px){.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:380px){.detail-grid{grid-template-columns:minmax(0,1fr)}.metric strong{font-size:19px}}
 </style>
 </head>
 <body>
@@ -27,9 +27,11 @@ header{display:flex;justify-content:space-between;align-items:center;padding:18p
   <div class="metric"><small>TOPLAM NET K/Z</small><strong id="remoteBotPnl">—</strong></div>
   <div class="metric"><small>KAPANAN / AÇIK</small><strong><span id="remoteBotTrades">—</span> / <span id="remoteBotOpen">—</span></strong></div>
  </div>
- <div class="grid" style="margin-top:12px">
-  <div class="metric"><small>SPOT CÜZDANI</small><strong id="spotBalance">—</strong></div>
-  <div class="metric"><small>FUTURES CÜZDANI</small><strong id="futuresBalance">—</strong></div>
+ <div class="grid four" style="margin-top:12px">
+  <div class="metric"><small>SPOT SERBEST</small><strong id="spotBalance">—</strong></div>
+  <div class="metric"><small>FUTURES SERBEST</small><strong id="futuresBalance">—</strong></div>
+  <div class="metric"><small>POZİSYON TEMİNATI</small><strong id="lockedMargin">—</strong></div>
+  <div class="metric"><small>AÇIK K/Z (TAHMİNİ NET)</small><strong id="floatingPnl">—</strong></div>
  </div>
  <p id="remoteBotErrors" class="note">Hesap verisi yükleniyor.</p>
 </div>
@@ -43,7 +45,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:18p
 <div class="card"><h2>Performans raporu</h2><div id="remotePerformance" class="detail-grid"><div class="empty-state">Rapor yükleniyor…</div></div></div>
 <div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">SON 100 İŞLEM</span></div><div id="remoteHistory"><div class="empty-state">İşlem geçmişi yükleniyor…</div></div></div>
 <div class="card"><h2>Son karar</h2><p id="agentSummary" class="note">Botun son piyasa değerlendirmesi bekleniyor.</p></div>
-<footer>Crypto Beast · Tek merkezî sanal hesap · $100 başlangıç · Spot $50 + Futures $50 · Gerçek para kullanılmaz.</footer>
+<footer>Crypto Beast · Sanal işlem · Gerçek para ve gerçek emir yoktur.</footer>
 <script src="./server-status.js"></script>
 <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body></html>
