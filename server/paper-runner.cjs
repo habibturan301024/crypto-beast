@@ -176,7 +176,8 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
   }
   const direction = p.side === "LONG" ? 1 : -1;
-  const totalExitCost = SLIP + (Number.isFinite(extraExecutionCostRate) && extraExecutionCostRate >= 0 ? extraExecutionCostRate : 0);\n  const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
+  const totalExitCost = SLIP + (Number.isFinite(extraExecutionCostRate) && extraExecutionCostRate >= 0 ? extraExecutionCostRate : 0);
+  const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
   const gross = (exit - p.entry) * p.qty * direction;
   const exitFee = forcedFee || p.qty * exit * FEE;
   const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
