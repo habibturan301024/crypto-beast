@@ -52,6 +52,9 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(source,/executionFill && executionFill\.accepted/);
  assert.match(source,/bookContemporaneous/);
  assert.match(source,/executionWarnings/);
+ assert.match(source,/requestLatencyMs:Date\.now\(\)-requestStartedAt/);
+ const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(dashboard,/veri RTT/);
 });
 
 test("engine exposes trend and range parameter variants", () => {
