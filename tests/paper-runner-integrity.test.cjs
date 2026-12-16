@@ -138,3 +138,16 @@ test("funding credits increase equity and are credited once on close", () => {
   assert.ok(Math.abs(state.futures - expectedWallet) < 1e-9);
   assert.equal(closed.fundingPaid, -1.25);
 });
+
+test("accounting reconciliation accepts consistent closed history and audit records",()=>{
+ const s=Paper.fresh(),p=samplePosition();s.positions.push(p);Paper.recordClose(s,p,102,"test");
+ const r=Paper.reconcileAccounting(s);assert.equal(r.valid,true,r.issues.join("; "));assert.equal(r.history.closed,1);assert.equal(r.audit.valid,true);
+});
+test("accounting reconciliation detects altered history",()=>{
+ const s=Paper.fresh(),p=samplePosition();s.positions.push(p);Paper.recordClose(s,p,102,"test");s.history[0].net+=0.5;
+ const r=Paper.reconcileAccounting(s);assert.equal(r.valid,false);assert.ok(r.issues.some(x=>/Net P&L formula mismatch|History\/audit mismatch/.test(x)));
+});
+test("accounting reconciliation detects malformed open positions without mutation",()=>{
+ const s=Paper.fresh(),p={...samplePosition(),kind:"futures"};s.positions.push(p);p.qty=NaN;const before=structuredClone(s);
+ const r=Paper.reconcileAccounting(s);assert.equal(r.valid,false);assert.ok(r.issues.some(x=>/Invalid qty/.test(x)));assert.deepEqual(s,before);
+});
