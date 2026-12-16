@@ -50,6 +50,31 @@
   return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
    volatility,turnover24h:liquidity,spreadPct,reason};
  }
+ function counterThesisAgent(closes,side){
+  const name="Karşı-tez araştırmacısı";
+  if(!Array.isArray(closes)||closes.length<20||!["LONG","SHORT"].includes(side))
+   return {name,ok:false,reason:"Karşı-tez için yeterli ve geçerli fiyat verisi yok"};
+  const recent=closes.slice(-13);
+  let adverse=0,observed=0,adverseMagnitude=0,totalMagnitude=0;
+  for(let i=1;i<recent.length;i++){
+   const before=recent[i-1],after=recent[i];
+   if(!Number.isFinite(before)||!Number.isFinite(after)||before<=0||after<=0)
+    return {name,ok:false,reason:"Karşı-tez verisinde geçersiz fiyat bulundu"};
+   const move=Math.log(after/before);
+   if(Math.abs(move)<0.00001)continue;
+   observed++;totalMagnitude+=Math.abs(move);
+   const against=side==="LONG"?move<0:move>0;
+   if(against){adverse++;adverseMagnitude+=Math.abs(move);}
+  }
+  if(observed<8)return {name,ok:false,reason:"Son 12 mumda karşı-tez için en az 8 anlamlı fiyat hareketi yok",observed};
+  const adverseRatio=adverse/observed;
+  const adverseMagnitudeRatio=totalMagnitude?adverseMagnitude/totalMagnitude:0;
+  const blocked=adverseRatio>=0.75&&adverseMagnitudeRatio>=0.65;
+  return {name,ok:!blocked,adverseMoves:adverse,observedMoves:observed,
+   adverseRatio,adverseMagnitudeRatio,
+   reason:blocked?"Son fiyat hareketlerinin sıklığı ve büyüklüğü işlem yönüne güçlü biçimde karşı; sinyal veto edildi":
+    "Son fiyat hareketleri sinyale karşı yeterince güçlü bir kanıt oluşturmuyor"};
+ }
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
   if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
@@ -132,6 +157,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,skepticAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
