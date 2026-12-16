@@ -88,6 +88,7 @@ test("position sizing shrinks with higher costs and respects remaining portfolio
   const capped=engine.calculatePositionSize({...base,openRiskCash:9.5,roundTripCostRate:0.001});
   assert.ok(capped);
   assert.ok(capped.riskBudgetCash<=1.0000001);
+  assert.ok(capped.riskBudgetCash<=0.5000001);
   assert.equal(engine.calculatePositionSize({...base,openRiskCash:10,roundTripCostRate:0.001}),null);
 });
 test("position sizing fails closed on invalid prices, stops, and costs", () => {
