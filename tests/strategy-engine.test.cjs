@@ -1056,7 +1056,7 @@ test("agent review includes the coin scanner as a required entry gate", () => {
   const marketBars=rising.map((close,i)=>({time:i*300000,open:close,high:close*1.001,low:close*0.999,close,volume:1000}));
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500},closes:rising,
     kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
-    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001,orderBook:{timestamp:Date.now(),spreadPct:0.0005,depthQuote:5000}},executionFill:{accepted:true,fillRatio:1},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001,orderBook:{timestamp:Date.now(),spreadPct:0.0005,depthQuote:5000,requestLatencyMs:100}},executionFill:{accepted:true,fillRatio:1},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
   assert.equal(review.total,12);
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
