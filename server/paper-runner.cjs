@@ -128,6 +128,7 @@ async function fetchOlderCandles(kind, symbol, beforeTime) {
 }
 
 async function fetchOrderBook(kind, symbol) {
+  const requestStartedAt=Date.now();
   const instId=symbol.replace(/USDT$/,"-USDT")+(kind==="futures"?"-SWAP":"");
   let contractValue=1,contractValueCurrency=symbol.replace(/USDT$/,"");
   if(kind==="futures"){
@@ -168,7 +169,8 @@ async function fetchOrderBook(kind, symbol) {
   const bidDepthQuote=bids.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
   const askDepthQuote=asks.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
   return {valid:true,instId,timestamp,bids,asks,midPrice,spreadPct,bidDepthQuote,askDepthQuote,
-    depthQuote:Math.min(bidDepthQuote,askDepthQuote),contractValue,contractValueCurrency};
+    depthQuote:Math.min(bidDepthQuote,askDepthQuote),contractValue,contractValueCurrency,
+    requestLatencyMs:Date.now()-requestStartedAt};
 }
 
 function correlation(a,b){
@@ -508,10 +510,11 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           crossExchange:{valid:marketQuality.crossExchangeValid===true,divergencePct:marketQuality.crossExchangeDivergencePct,
             referenceSource:marketQuality.referenceSource||null,referenceAgeMs:marketQuality.referenceAgeMs},
           orderBook:orderBook?{valid:true,spreadPct:orderBook.spreadPct,
-            depthQuote:orderBook.depthQuote,snapshotAgeMs:Date.now()-orderBook.timestamp}:null,
+            depthQuote:orderBook.depthQuote,snapshotAgeMs:Date.now()-orderBook.timestamp,
+            requestLatencyMs:orderBook.requestLatencyMs}:null,
           executionFill:executionFill?{accepted:executionFill.accepted,fillRatio:executionFill.fillRatio,
             filledNotional:executionFill.filledNotional,cancelledNotional:executionFill.cancelledNotional,
-            averagePrice:executionFill.averagePrice,reason:executionFill.reason}:null,
+            averagePrice:executionFill.averagePrice,requestLatencyMs:orderBook.requestLatencyMs,reason:executionFill.reason}:null,
           historicalLearning:decision.historicalLearning||null, regimePerformance:decision.regimePerformance||null };
         s.strategyLearning = s.strategyLearning || {};
         s.strategyLearning[key] = { at:new Date().toISOString(), kind, symbol, strategyId:decision.id,
