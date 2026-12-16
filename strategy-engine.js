@@ -312,6 +312,55 @@
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, configs: CONFIGS.map(x => ({...x})) };
+
+  function walkForwardResearch(input, kind, options = {}) {
+    const bars = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
+    const trainSize = Number.isInteger(options.trainSize) ? options.trainSize : 600;
+    const testSize = Number.isInteger(options.testSize) ? options.testSize : 200;
+    const stepSize = Number.isInteger(options.stepSize) ? options.stepSize : testSize;
+    const minFolds = Number.isInteger(options.minFolds) ? options.minFolds : 3;
+    if (trainSize < 300 || testSize < 100 || stepSize < testSize || minFolds < 3 ||
+        bars.length < trainSize + testSize * minFolds) {
+      return {ready:false,passed:false,reason:"Walk-forward için yeterli, sıralı ve ayrık dönem verisi yok",
+        sampleSize:bars.length,requiredSample:trainSize+testSize*minFolds,folds:[]};
+    }
+    const folds = [];
+    for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
+      const training = bars.slice(testStart-trainSize,testStart);
+      const ranked = CONFIGS.map(cfg => {
+        const stats = backtest(training,cfg,kind,cfg.slow+16,[]);
+        return {cfg,stats};
+      }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
+        .sort((a,b)=>b.stats.score-a.stats.score);
+      const best = ranked[0];
+      if (!best) {
+        folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
+          selectedStrategy:null,trainingTrades:0,validationTrades:0,passed:false,
+          reason:"Eğitim penceresinde yeterli işlem kanıtı yok"});
+        continue;
+      }
+      const warmup = best.cfg.slow+16;
+      const validationInput = bars.slice(Math.max(0,testStart-warmup),testStart+testSize);
+      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),[]);
+      const passed = validation.trades>=5 && validation.netReturn>0 &&
+        validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
+      folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
+        selectedStrategy:best.cfg.id,trainingTrades:best.stats.trades,trainingReturn:best.stats.netReturn,
+        validationTrades:validation.trades,validationReturn:validation.netReturn,
+        validationProfitFactor:validation.profitFactor,validationDrawdown:validation.maxDrawdown,
+        passed,reason:passed?"Bağımsız ileri dönem penceresi geçti":"İleri dönem penceresi kalite eşiklerini geçmedi"});
+    }
+    const validFolds=folds.filter(f=>f.selectedStrategy);
+    const totalTrades=validFolds.reduce((sum,f)=>sum+f.validationTrades,0);
+    const compoundedReturn=validFolds.reduce((value,f)=>value*(1+f.validationReturn),1)-1;
+    const wins=validFolds.filter(f=>f.passed).length;
+    const maxDrawdown=validFolds.reduce((value,f)=>Math.max(value,f.validationDrawdown||0),0);
+    const passed=validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
+      compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04;
+    return {ready:true,passed,reason:passed?"En az üç ayrık ileri dönem penceresinde tutarlı sonuç":"Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi",
+      sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
+      validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
+  }
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
