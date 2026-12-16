@@ -11,6 +11,7 @@ const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_HISTORY_CANDLES = 1800;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -185,7 +186,7 @@ async function fetchFundingHistory(symbol) {
   return payload.data.map(x => ({ time:Number(x.fundingTime), rate:Number(x.realizedRate ?? x.fundingRate) }))
     .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
 }
-async function processMarket(s, kind, symbol) {
+async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
   const [rows, fundingEvents] = await Promise.all([
     fetchCandles(kind, symbol), kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([])
   ]);
@@ -193,7 +194,7 @@ async function processMarket(s, kind, symbol) {
   s.ohlc = s.ohlc || {};
   const storedBars = Array.isArray(s.ohlc[key]) ? s.ohlc[key] : [];
   let olderRows = [];
-  if (storedBars.length < MAX_HISTORY_CANDLES && rows.length) {
+  if (allowHistoryBackfill && storedBars.length < MAX_HISTORY_CANDLES && rows.length) {
     const beforeTime = storedBars.length ? storedBars[0].time : rows[0].time;
     try { olderRows = await fetchOlderCandles(kind, symbol, beforeTime); }
     catch (error) { s.errors.push("history " + key + ": " + error.message); }
@@ -290,9 +291,16 @@ async function main() {
   const errors = [];
   const markets = [];
   for (const kind of ["spot", "futures"]) for (const symbol of SYMBOLS) markets.push({ kind, symbol });
+  const backfillStart = Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
+  const backfillKeys = new Set();
+  for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, markets.length); i++) {
+    const market = markets[(backfillStart + i) % markets.length];
+    backfillKeys.add(market.kind + ":" + market.symbol);
+  }
+  s.historyBackfillCursor = (backfillStart + backfillKeys.size) % markets.length;
   await Promise.all(markets.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
-    try { await processMarket(s, kind, symbol); }
+    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol)); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
