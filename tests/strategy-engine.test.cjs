@@ -57,10 +57,11 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(dashboard,/veri RTT/);
 });
 
-test("engine exposes trend and range parameter variants", () => {
-  assert.equal(engine.configs.length, 12);
+test("engine exposes trend, range and volatility-breakout research variants", () => {
+  assert.equal(engine.configs.length, 15);
   assert.equal(engine.configs.filter(x => !x.mode || x.mode === "trend").length, 9);
   assert.equal(engine.configs.filter(x => x.mode === "range").length, 3);
+  assert.equal(engine.configs.filter(x => x.mode === "breakout").length, 3);
   assert.ok(engine.configs.every(x => x.fast < x.slow));
 });
 
@@ -109,6 +110,23 @@ test("order book simulator rejects future snapshots and malformed order sizes",(
  assert.equal(engine.simulateBookFill(book,"LONG",50,now).accepted,false);
  assert.equal(engine.simulateBookFill(book,"LONG",0,now).accepted,false);
  assert.equal(engine.simulateBookFill(book,"BUY",50,now).accepted,false);
+});
+
+test("range breakout candidates use only the prior range and require a confirmed compression regime",()=>{
+ const config=engine.configs.find(x=>x.mode==="breakout");
+ assert.ok(config);
+ const prior=Array.from({length:120},(_,i)=>100+(i%2?0.1:-0.1));
+ assert.equal(engine.classifyMarketRegime(prior),"range");
+ const long=[...prior,100.6];
+ assert.equal(engine.signalAt(long,long.length-1,config,"spot"),"LONG");
+ const short=[...prior,99.4];
+ assert.equal(engine.signalAt(short,short.length-1,config,"futures"),"SHORT");
+ const noBreakout=[...prior,100.15];
+ assert.equal(engine.signalAt(noBreakout,noBreakout.length-1,config,"futures"),null);
+ const trending=Array.from({length:120},(_,i)=>100+i*0.1);
+ const falseBreakout=[...trending,trending[trending.length-1]+1];
+ assert.notEqual(engine.classifyMarketRegime(trending),"range");
+ assert.equal(engine.signalAt(falseBreakout,falseBreakout.length-1,config,"futures"),null);
 });
 
 test("analysis waits for sufficient history", () => {
