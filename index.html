@@ -4,77 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<meta name="description" content="Ücretsiz, yerel kayıtlı kripto paper trading simülatörü.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Crypto Beast tek hesaplı, ücretsiz sanal kripto işlem botu.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Crypto Beast — Paper Trading</title>
+<title>Crypto Beast — Tek Bot, Tek Hesap</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1118;--panel:#121d28;--panel2:#1b2a38;--line:#293b4b;--muted:#9db0c0;--text:#edf5fb;--green:#36d399;--red:#fb7185;--yellow:#fbbf24;--blue:#60a5fa}
+:root{color-scheme:dark;--bg:#0b1118;--panel:#121d28;--line:#293b4b;--muted:#9db0c0;--text:#edf5fb;--green:#36d399;--red:#fb7185;--blue:#60a5fa}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#101a25,#091018 55%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom));max-width:900px;margin-inline:auto}
-header{display:flex;justify-content:space-between;align-items:center;padding:16px 2px 12px;gap:10px}h1{font-size:20px;margin:0;letter-spacing:.5px}h2{font-size:15px;margin:0 0 12px}.sub{color:var(--muted);font-size:12px;margin-top:3px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:11px;color:var(--green);white-space:nowrap}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{background:linear-gradient(145deg,var(--panel),#101923);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:22px;margin-top:5px;font-variant-numeric:tabular-nums}.green{color:var(--green)}.red{color:var(--red)}.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{background:#23384a;color:var(--text);border:1px solid #36516a;border-radius:11px;padding:10px 13px;font-weight:650;font-size:13px}.btn.primary{background:#087f5b;border-color:#0c9b70}.btn.warn{background:#48212b;border-color:#793241}.btn:disabled{opacity:.5}.tag{font-size:10px;padding:4px 7px;border-radius:6px;background:#223545;color:#b9d8ed}.list{display:grid;gap:8px}.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{font-size:13px}.item small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.price{font-variant-numeric:tabular-nums;text-align:right}.log{max-height:220px;overflow:auto;font-size:11px;color:var(--muted);line-height:1.55}.log div{border-bottom:1px solid #1c2b38;padding:5px 0}.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:5px}.statusdot.on{background:var(--green)}.statusdot.off{background:var(--red)}.note{font-size:11px;line-height:1.5;color:var(--muted)}.bar{height:7px;background:#263746;border-radius:99px;overflow:hidden}.bar span{display:block;height:100%;background:linear-gradient(90deg,#0c9b70,#67e8b5);width:0}
-.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.detail{background:#0d1721;border:1px solid var(--line);border-radius:10px;padding:9px;min-width:0}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{display:block;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.trade-card{display:block;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;margin:8px 0}.trade-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.trade-card .note{margin:6px 0 0}.section-label{margin:12px 0 5px;color:#b9d8ed;font-size:12px;font-weight:700}.empty-state{padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12px}footer{text-align:center;color:#718597;font-size:10px;padding:10px}
-@media(min-width:650px){.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 14px;gap:10px}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub,.note{color:var(--muted);font-size:12px;line-height:1.55}.pill,.tag{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:11px;color:var(--green);white-space:nowrap}.card{background:linear-gradient(145deg,var(--panel),#101923);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:22px;margin-top:5px;font-variant-numeric:tabular-nums}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.green{color:var(--green)}.red{color:var(--red)}.muted{color:var(--muted)}.statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fbbf24;margin-right:5px}.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.detail{background:#0d1721;border:1px solid var(--line);border-radius:10px;padding:9px;min-width:0}.detail small{display:block;color:var(--muted);font-size:10px}.detail b{display:block;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.trade-card{padding:12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;margin:8px 0}.trade-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.trade-head small{display:block;font-size:10px;margin-top:3px}.empty-state{padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12px}.section-label{margin:12px 0 5px;color:#b9d8ed;font-size:12px;font-weight:700}footer{text-align:center;color:#718597;font-size:10px;padding:10px}
+@media(min-width:650px){.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<header><div><h1>⚡ CRYPTO BEAST</h1><div class="sub">Automated strategy engine · PAPER ONLY · 0 API keys</div></div><div class="pill"><span id="connDot" class="statusdot"></span><span id="connText">Bağlanıyor</span></div></header>
+<header><div><h1>CRYPTO BEAST</h1><div class="sub">Tek bot · Tek sanal hesap · PAPER ONLY</div></div><div class="pill"><span id="statusDot" class="statusdot"></span><span id="remoteBotStatus">Sunucuya bağlanıyor</span></div></header>
 <div class="card">
- <div class="row"><div><b>Bot kontrolü</b><div class="sub">Sanal işlem motoru otomatik tarar</div></div><span class="tag">GERÇEK EMİR YOK</span></div>
- <div class="actions" style="margin-top:12px"><button class="btn primary" id="toggle">Botu durdur</button><button class="btn" id="reset">Sanal hesabı sıfırla</button></div>
- <div class="note" style="margin-top:10px">Başlangıç sermayesi: 100 USD · Spot 50 USD + Futures 50 USD · Futures simülasyonu 1x.</div>
-</div>
-<div class="card">
- <div class="row"><h2>Arka plan sanal botu</h2><span class="tag">ÜCRETSİZ SUNUCU ÇALIŞMASI</span></div>
- <p id="remoteBotStatus" class="note">Sunucu botunun ilk çalışması bekleniyor…</p>
+ <div class="row"><h2>Botun durumu</h2><span class="tag">ÜCRETSİZ · GERÇEK EMİR YOK</span></div>
+ <p class="note">Bot tek merkezde çalışır. Telefon uygulaması bu botun aynı hesabını gösterir; telefonda ikinci bir işlem motoru veya ayrı bakiye tutulmaz.</p>
  <div class="grid four">
   <div class="metric"><small>SON ÇALIŞMA</small><strong id="remoteBotUpdated" style="font-size:13px">—</strong></div>
-  <div class="metric"><small>SUNUCU SERMAYESİ</small><strong id="remoteBotEquity">$100.00</strong></div>
-  <div class="metric"><small>SUNUCU K/Z</small><strong id="remoteBotPnl">$0.00</strong></div>
-  <div class="metric"><small>KAPANAN / AÇIK</small><strong id="remoteBotTrades">0</strong><div class="sub">Açık: <span id="remoteBotOpen">0</span></div></div>
+  <div class="metric"><small>TOPLAM SERMAYE</small><strong id="remoteBotEquity">$100.00</strong></div>
+  <div class="metric"><small>TOPLAM NET K/Z</small><strong id="remoteBotPnl">$0.00</strong></div>
+  <div class="metric"><small>KAPANAN / AÇIK</small><strong><span id="remoteBotTrades">0</span> / <span id="remoteBotOpen">0</span></strong></div>
  </div>
- <p id="remoteBotErrors" class="note">Durum bilgisi yükleniyor.</p>
- <p class="note">Bu ayrı sanal hesap, telefon kapalıyken GitHub Actions tarafından yaklaşık 5 dakikada bir risk/pozisyon kontrolü yapar; yeni giriş sinyalleri 15 dakikalık mum kapanışlarında değerlendirilir. Ücretsiz altyapıda gecikme/kesinti olabilir; gerçek zamanlı veya kesintisiz 7/24 garantisi yoktur. Bu ekrandaki sıfırlama yalnızca bu cihazın hesabını etkiler; arka plan sunucu hesabı ayrı tutulur.</p>
+ <div class="grid" style="margin-top:12px">
+  <div class="metric"><small>SPOT CÜZDANI</small><strong id="spotBalance">$50.00</strong></div>
+  <div class="metric"><small>FUTURES CÜZDANI</small><strong id="futuresBalance">$50.00</strong></div>
+ </div>
+ <p id="remoteBotErrors" class="note">Hesap verisi yükleniyor.</p>
 </div>
-<div class="grid four">
- <div class="card metric"><small>TOPLAM SERMAYE</small><strong id="equity">$100.00</strong></div>
- <div class="card metric"><small>TOPLAM K/Z</small><strong id="pnl">$0.00</strong></div>
- <div class="card metric"><small>KAPANAN İŞLEM</small><strong id="trades">0</strong></div>
- <div class="card metric"><small>KAZANMA ORANI</small><strong id="winrate">—</strong></div>
-</div>
-<div class="grid two">
- <div class="card metric"><small>SPOT BAKİYE</small><strong id="spotBal">$50.00</strong><div class="sub">Long-only simülasyon</div></div>
- <div class="card metric"><small>FUTURES BAKİYE</small><strong id="futBal">$50.00</strong><div class="sub">Long / Short · 1x</div></div>
-</div>
-<div class="card"><div class="row"><h2>Akıllı strateji motoru</h2><span class="tag">AYRI DOĞRULAMA</span></div><div class="grid two"><div><b>Spot stratejisi</b><p id="spotStrategyStatus" class="note">Veri bekleniyor</p><p id="spotStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div><div><b>Futures stratejisi</b><p id="futuresStrategyStatus" class="note">Veri bekleniyor</p><p id="futuresStrategyMetrics" class="note">Geçmiş mumlarla doğrulanıyor.</p></div></div><p class="note">Parametreler ilk %60 geçmiş bölümde hazırlanır; son %40 ayrı doğrulama bölümünde puanlanır. Komisyon ve kayma varsayımları dahildir. Geçmiş sonuçlar gelecek kârını garanti etmez.</p></div>
-<div class="card"><div class="row"><h2>Çok ajanlı karar merkezi</h2><span class="tag">15 DK SİNYAL · CANLI RİSK TAKİBİ</span></div><p id="agentSummary" class="note">Ajanlar piyasa verisini bekliyor…</p><div id="agentDetails" class="list"><div class="muted">Piyasa verisi geldiğinde ajan kararları burada görünecek.</div></div><p class="note">Piyasa rejimi, sinyal analizi, risk koruması ve işlem eleştirmeni birlikte karar verir. Yeni işlem sinyalleri yalnızca tamamlanan 15 dakikalık mumlarda değerlendirilir. Saniyelik canlı fiyat akışı sadece açık pozisyonların stop, hedef ve risk takibi içindir.</p></div>
 <div class="card">
- <div class="row"><h2>Canlı piyasa tarayıcı</h2><span class="tag">15 COIN · 30 PİYASA</span></div>
- <p class="note">BTC, ETH, BNB, SOL, XRP, ADA, DOGE, AVAX, DOT, LINK, LTC, TRX, BCH, SUI ve NEAR. Spot ve Futures ayrı taranır; düşük kaliteli sinyaller elenir. Sabit pozisyon veya günlük işlem adedi sınırı yoktur; toplam açık risk bütçesi korunur.</p>
- <div id="markets" class="list"><div class="muted">Piyasa verisi bekleniyor…</div></div>
+ <div class="row"><h2>Nasıl çalışıyor?</h2><span class="tag">5 DAKİKALIK MUM</span></div>
+ <p class="note">Bot her tamamlanan 5 dakikalık mumda 15 coin'in Spot ve Futures piyasalarını inceler. Dört karar ajanı ve risk kuralları onaylamadan yeni sanal işlem açılmaz. Açık işlemler de her arka plan çalışmasında yeniden kontrol edilir.</p>
+ <p id="remotePositionUpdated" class="note">Son hesap güncellemesi bekleniyor.</p>
+ <p class="note">Ücretsiz arka plan görevi yaklaşık 5 dakikada bir çalışır. GitHub zamanlaması gecikebilir; bu nedenle saniyelik veya kesintisiz 7/24 takip garantisi yoktur. İşlemler tamamen sanaldır, kâr garantisi yoktur.</p>
 </div>
-<div class="grid two">
- <div class="card"><div class="row"><h2>Açık pozisyonlar</h2><span id="openCount" class="tag" data-local-count="0">Cihaz: 0 · Sunucu: —</span></div><div class="section-label">Bu cihazdaki sanal hesap</div><div id="positions" class="list"><div class="empty-state">Açık pozisyon yok.</div></div><div class="section-label">Arka plan botunun sanal hesabı</div><div id="remotePositions" class="list"><div class="empty-state">Sunucu pozisyonları yükleniyor…</div></div><p id="remotePositionUpdated" class="note">Sunucu güncellemesi bekleniyor.</p></div>
- <div class="card"><h2>Risk motoru</h2>
-  <div class="row"><span class="muted">Durum</span><b id="riskStatus">Kontroller aktif</b></div>
-  <p id="riskMetrics" class="note">Bugünkü zarar: 0.00% · Bugünkü işlem: 0 · Açık risk: 0.00% / 1,05%</p>
-  <div class="row"><span class="muted">İşlem başına risk</span><b>%0,35</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:0.35%"></span></div>
-  <div class="row"><span class="muted">Günlük zarar limiti</span><b>%1,5</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:1.5%"></span></div>
-  <div class="row"><span class="muted">Günlük işlem adedi</span><b>Sınırsız</b></div>
-  <div class="row"><span class="muted">Açık pozisyon adedi</span><b>Sabit sınır yok</b></div>
-  <div class="row"><span class="muted">Toplam açık risk bütçesi</span><b>%1,05</b></div>
-  <div class="row"><span class="muted">Stop-loss / Take-profit</span><b>Dinamik · 1.8x</b></div>
-  <div class="row" style="margin-top:10px"><span class="muted">Tahmini işlem maliyeti</span><b>%0.13 / taraf</b></div>
-  <p class="note">Limitler sanal işlem motoruna uygulanır. Maliyet; varsayımsal %0,10 komisyon + %0,03 kaymadır.</p>
- </div>
-</div>
-<div class="card"><h2>Performans raporu</h2><div class="section-label">Bu cihazdaki sanal hesap</div><p id="dailyReport" class="note">Bugün —</p><p id="weeklyReport" class="note">Son 7 gün —</p><div id="localPerformance" class="detail-grid"></div><div class="section-label">Arka plan botunun sanal hesabı</div><div id="remotePerformance" class="detail-grid"><div class="empty-state">Sunucu raporu yükleniyor…</div></div></div>
-<div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">Detaylı kayıt</span></div><div class="section-label">Bu cihazdaki sanal hesap</div><div id="history" class="list"><div class="empty-state">Henüz kapanmış işlem yok.</div></div><div class="section-label">Arka plan botunun sanal hesabı</div><div id="remoteHistory" class="list"><div class="empty-state">Sunucu işlem geçmişi yükleniyor…</div></div></div>
-<div class="card"><h2>Sistem günlüğü</h2><div id="logs" class="log"></div></div>
-<footer>Crypto Beast Paper · Yalnızca sanal işlemler. Sunucu botu ücretsiz zamanlanmış çalışır; çalışma aralıkları gecikebilir veya kesilebilir. Kâr garantisi yoktur.</footer>
-<script src="strategy-engine.js"></script>
-<script src="agent-system.js"></script>
-<script src="app.js"></script>
-<script src="server-status.js"></script>
+<div class="card"><div class="row"><h2>Açık pozisyonlar</h2><span class="tag">TEK HESAP</span></div><div id="remotePositions"><div class="empty-state">Açık pozisyonlar yükleniyor…</div></div></div>
+<div class="card"><h2>Performans raporu</h2><div id="remotePerformance" class="detail-grid"><div class="empty-state">Rapor yükleniyor…</div></div></div>
+<div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">SON 100 İŞLEM</span></div><div id="remoteHistory"><div class="empty-state">İşlem geçmişi yükleniyor…</div></div></div>
+<div class="card"><h2>Son karar</h2><p id="agentSummary" class="note">Botun son piyasa değerlendirmesi bekleniyor.</p></div>
+<footer>Crypto Beast · Tek merkezî sanal hesap · $100 başlangıç · Spot $50 + Futures $50 · Gerçek para kullanılmaz.</footer>
+<script src="./server-status.js"></script>
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body></html>
