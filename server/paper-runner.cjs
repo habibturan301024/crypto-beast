@@ -356,13 +356,13 @@ async function main() {
       if (!markets.some(m=>m.kind===kind&&m.symbol===position.symbol)) markets.push({kind,symbol:position.symbol});
     }
   }
-  const backfillStart = Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
+  const backfillStart = markets.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
   const backfillKeys = new Set();
   for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, markets.length); i++) {
     const market = markets[(backfillStart + i) % markets.length];
     backfillKeys.add(market.kind + ":" + market.symbol);
   }
-  s.historyBackfillCursor = (backfillStart + backfillKeys.size) % markets.length;
+  s.historyBackfillCursor = markets.length ? (backfillStart + backfillKeys.size) % markets.length : 0;
   await Promise.all(markets.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
     try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
