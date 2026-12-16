@@ -224,6 +224,39 @@
     }).sort((a,b)=>(Number(b.sampleReady)-Number(a.sampleReady))||
       (b.net-a.net)||b.trades-a.trades);
   }
+  function evaluateForwardEvidence(trades, startedAt, now = Date.now(), options = {}) {
+    const minimumTrades = Number.isInteger(options.minimumTrades) ? options.minimumTrades : 100;
+    const minimumDays = Number.isFinite(options.minimumDays) ? options.minimumDays : 90;
+    const minimumProfitFactor = Number.isFinite(options.minimumProfitFactor) ? options.minimumProfitFactor : 1.2;
+    const maximumDrawdown = Number.isFinite(options.maximumDrawdown) ? options.maximumDrawdown : 0.10;
+    const start = Date.parse(startedAt || "");
+    const elapsedDays = Number.isFinite(start) ? Math.max(0,(now-start)/86400000) : 0;
+    const markets = {};
+    for (const kind of ["spot","futures"]) {
+      const rows=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&
+        Number.isFinite(Number(t.net))&&Number.isFinite(Date.parse(t.closed||""))&&Date.parse(t.closed)>=start)
+        .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
+      let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
+      for(const trade of rows){
+        const value=Number(trade.net);net+=value;
+        if(value>0)gains+=value;else if(value<0)losses+=Math.abs(value);
+        const pct=Number(trade.returnPct);
+        if(Number.isFinite(pct)&&pct>-1){curve*=1+pct;peak=Math.max(peak,curve);drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);}
+      }
+      const profitFactor=losses?gains/losses:(gains?Infinity:0);
+      const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
+      const passed=enough&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
+      markets[kind]={trades:rows.length,net,profitFactor,drawdown,sampleReady:enough,passed};
+    }
+    const ready=Number.isFinite(start)&&elapsedDays>=minimumDays&&
+      markets.spot.trades>=minimumTrades&&markets.futures.trades>=minimumTrades;
+    const passed=ready&&markets.spot.passed&&markets.futures.passed;
+    return {status:passed?"passed":ready?"failed":"insufficient_data",passed,ready,
+      elapsedDays,minimumDays,minimumTrades,minimumProfitFactor,maximumDrawdown,markets,
+      reason:passed?"Her iki piyasa türü de ileri dönem net performans eşiklerini geçti":
+        ready?"Yeterli ileri dönem örneklemi var ancak en az bir piyasa türü kârlılık/risk eşiklerini geçemedi":
+        "Gerçek piyasa kârlılığı henüz kanıtlanamaz: en az 90 gün ve hem Spot hem Futures için 100 kapanmış işlem gerekli"};
+  }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
@@ -552,6 +585,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
