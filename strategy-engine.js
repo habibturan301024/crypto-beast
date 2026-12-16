@@ -528,7 +528,7 @@
   }
   function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
-    if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES };
+    if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
@@ -587,6 +587,14 @@
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
       tested:ranked.length, adaptive:true, qualityPass:qualityPass && patternPass,
+      researchCandidates:ranked.slice(0,8).map(candidate=>({id:candidate.cfg.id,
+        score:Number.isFinite(candidate.score)?candidate.score:null,
+        trainingTrades:candidate.trainingStats.trades,
+        trainingReturn:candidate.trainingStats.netReturn,
+        trainingProfitFactor:Number.isFinite(candidate.trainingStats.profitFactor)?candidate.trainingStats.profitFactor:null,
+        trainingDrawdown:candidate.trainingStats.maxDrawdown,
+        learningTrades:candidate.learningTrades,learningAvgReturn:candidate.learningAvgReturn,
+        blockedPatterns:candidate.historicalLearning.blockedPatterns.length,selected:candidate.cfg.id===cfg.id})),
       historicalLearning:{trainingTrades:historicalLearning.trades, trainingLosses:historicalLearning.losses,
         patternCount:historicalLearning.patterns.length, blockedPatternCount:historicalLearning.blockedPatterns.length,
         matchingPattern:matchingLossPattern ? {key:matchingLossPattern.key,trades:matchingLossPattern.trades,
