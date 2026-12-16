@@ -707,7 +707,7 @@ test("dashboard drawdown is measured against account equity, not accumulated pro
 test("Futures funding refreshes are concurrency-limited and isolated per position", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  const start = runner.indexOf("async function processFunding(s)");
+  const start = runner.indexOf("async function processFunding(s, errors = [])");
   const end = runner.indexOf("\nasync function main()", start);
   const source = runner.slice(start, end);
   assert.match(source, /await Promise\.all\(positions\.map/);
