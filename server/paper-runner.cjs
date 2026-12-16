@@ -259,7 +259,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   if (balance < margin) return;
   const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
   const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
-  const qty = notional / price, fee = notional * FEE;
+  const fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
