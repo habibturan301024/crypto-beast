@@ -10,6 +10,7 @@ const Agents = require("../agent-system.js");
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
+const MAX_HISTORY_CANDLES = 1800;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -53,14 +54,24 @@ async function getJson(url) {
   if (!response.ok) throw new Error("Market data HTTP " + response.status);
   return response.json();
 }
-async function fetchCandles(kind, symbol) {
-  const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
-  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=5m&limit=300");
-  if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code));
+function parseCandleRows(payload, symbol) {
+  if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code) + " " + symbol);
   return payload.data.filter(r => r[8] === "1").map(r => ({
     time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
   })).filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite) && c.close > 0)
     .sort((a,b) => a.time - b.time);
+}
+async function fetchCandles(kind, symbol) {
+  const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
+  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=5m&limit=300");
+  return parseCandleRows(payload, symbol);
+}
+async function fetchOlderCandles(kind, symbol, beforeTime) {
+  if (!Number.isFinite(beforeTime) || beforeTime <= 0) return [];
+  const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
+  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair +
+    "&bar=5m&after=" + encodeURIComponent(String(beforeTime)) + "&limit=300");
+  return parseCandleRows(payload, symbol).filter(c => c.time < beforeTime);
 }
 function equity(s) {
   return s.spot + s.futures + s.positions.reduce((sum, p) => sum + p.margin + (p.unrealized || 0), 0);
@@ -180,20 +191,29 @@ async function processMarket(s, kind, symbol) {
   ]);
   const key = kind + ":" + symbol;
   s.ohlc = s.ohlc || {};
-  s.ohlc[key] = rows.slice(-300);
-  const stored = Array.isArray(s.candles[key]) ? s.candles[key] : [];
-  let history = stored.map(x => typeof x === "number" ? x : Number(x && x.close))
-    .filter(x => Number.isFinite(x) && x > 0).slice(-300);
+  const storedBars = Array.isArray(s.ohlc[key]) ? s.ohlc[key] : [];
+  let olderRows = [];
+  if (storedBars.length < MAX_HISTORY_CANDLES && rows.length) {
+    const beforeTime = storedBars.length ? storedBars[0].time : rows[0].time;
+    try { olderRows = await fetchOlderCandles(kind, symbol, beforeTime); }
+    catch (error) { s.errors.push("history " + key + ": " + error.message); }
+  }
+  const merged = new Map();
+  for (const candle of [...olderRows, ...storedBars, ...rows]) {
+    if (candle && Number.isFinite(candle.time)) merged.set(candle.time, candle);
+  }
+  const allBars = [...merged.values()].sort((a,b)=>a.time-b.time).slice(-MAX_HISTORY_CANDLES);
+  s.ohlc[key] = allBars;
+  let history = allBars.map(c => c.close).filter(x => Number.isFinite(x) && x > 0);
   if (!s.lastProcessed[key]) {
-    s.candles[key] = rows.slice(-300).map(c => c.close);
-    s.ohlc[key] = rows.slice(-300);
+    s.candles[key] = history;
     s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
     return;
   }
   const freshRows = rows.filter(c => c.time > s.lastProcessed[key]).sort((a,b)=>a.time-b.time);
   for (const candle of freshRows) {
     history.push(candle.close);
-    if (history.length > 300) history.shift();
+    if (history.length > MAX_HISTORY_CANDLES) history.shift();
     for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
     const closes = history;
     const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
@@ -211,7 +231,7 @@ async function processMarket(s, kind, symbol) {
     }
     s.lastProcessed[key] = candle.time;
   }
-  s.candles[key] = history;
+  s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
 async function processFunding(s) {
   const now = Date.now();
