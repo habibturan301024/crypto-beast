@@ -232,7 +232,15 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
-          approved:review.approved, total:review.total, reason:review.reason, agents:review.agents };
+          approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
+          strategyId:decision.id, qualityPass:decision.qualityPass,
+          historicalLearning:decision.historicalLearning||null };
+        s.strategyLearning = s.strategyLearning || {};
+        s.strategyLearning[key] = { at:new Date().toISOString(), kind, symbol, strategyId:decision.id,
+          qualityPass:decision.qualityPass, reason:decision.reason,
+          historicalLearning:decision.historicalLearning||null };
+        const learningKeys = Object.keys(s.strategyLearning);
+        if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
         if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile));
       }
     }

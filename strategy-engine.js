@@ -172,6 +172,56 @@
       netReturn, profitFactor, maxDrawdown:maxDD, score, tradeDetails:trades };
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
+  function entryContextAt(bars, index, side) {
+    const closes = bars.slice(0, index).map(x => x.close);
+    const fast = ema(closes.slice(-80), 20), slow = ema(closes.slice(-100), 50);
+    const trendStrength = fast && slow ? (fast - slow) / slow : 0;
+    const profile = riskProfile(closes);
+    const rv = rsi(closes);
+    const volatilityPct = profile.volatility || 0;
+    return {
+      side,
+      trendBucket:Math.abs(trendStrength) < 0.0005 ? "flat" : Math.abs(trendStrength) < 0.002 ? "weak" : "strong",
+      volatilityBucket:volatilityPct < 0.001 ? "low" : volatilityPct < 0.003 ? "normal" : "high",
+      rsiBucket:rv < 40 ? "low" : rv > 60 ? "high" : "mid"
+    };
+  }
+  function patternKey(context) {
+    return [context.side, context.trendBucket, context.volatilityBucket, context.rsiBucket].join("|");
+  }
+  function buildLossPatterns(trades, bars) {
+    const normalized = normalizeBars(bars);
+    const indexByTime = new Map(normalized.map((bar, index) => [bar.time, index]));
+    const groups = new Map();
+    for (const trade of Array.isArray(trades) ? trades : []) {
+      const index = indexByTime.get(trade.openedAt);
+      if (!Number.isInteger(index) || index < 100) continue;
+      const context = entryContextAt(normalized, index, trade.side);
+      const key = patternKey(context);
+      if (!groups.has(key)) groups.set(key, { key, context, trades:0, losses:0, wins:0, netReturn:0 });
+      const group = groups.get(key);
+      group.trades++;
+      group.netReturn += trade.netReturn;
+      if (trade.netReturn < 0) group.losses++; else group.wins++;
+    }
+    return [...groups.values()].map(group => ({
+      ...group,
+      lossRate:group.trades ? group.losses / group.trades : 0,
+      averageReturn:group.trades ? group.netReturn / group.trades : 0,
+      blocked:group.trades >= 4 && group.losses / group.trades >= 0.6
+    })).sort((a,b) => b.lossRate - a.lossRate || b.trades - a.trades);
+  }
+  function historicalLossResearch(bars, cfg, kind, fundingEvents = []) {
+    const normalized = normalizeBars(bars);
+    const split = Math.floor(normalized.length * 0.6);
+    const training = normalized.slice(0, split);
+    const stats = backtest(training, cfg, kind, cfg.slow + 16, fundingEvents);
+    const patterns = buildLossPatterns(stats.tradeDetails, training);
+    return {
+      trades:stats.trades, losses:stats.trades - stats.wins, netReturn:stats.netReturn,
+      patterns, blockedPatterns:patterns.filter(x => x.blocked)
+    };
+  }
   function analyze(input, kind, tradeHistory = [], fundingEvents = []) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES };
@@ -179,6 +229,9 @@
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
       const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents);
+      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
+      const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
+        netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
         .slice(0, 20) : [];
@@ -186,8 +239,9 @@
         ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100)) : 0;
-      return { cfg, trainingStats, learningTrades:outcomes.length, learningAvgReturn, learningAdjustment,
-        score:trainingStats.score + learningAdjustment };
+      const lossPatternPenalty = historicalLearning.blockedPatterns.length * 2;
+      return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningAdjustment,
+        lossPatternPenalty, score:trainingStats.score + learningAdjustment - lossPatternPenalty };
     }).sort((a,b)=>b.score-a.score);
     const best = ranked[0];
     const hasTrainingEvidence = Number.isFinite(best.score) && best.trainingStats.trades >= MIN_TRAINING_TRADES &&
@@ -204,23 +258,36 @@
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
       validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass;
     const signalProfile = riskProfile(closes);
-    return { ready:true, id:cfg.id, side:qualityPass && !signalProfile.tooVolatile
-        ? signalAt(closes, closes.length - 1, cfg, kind) : null,
+    const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
+    const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
+    const historicalLearning = chosen.historicalLearning;
+    const matchingLossPattern = currentContext ? historicalLearning.blockedPatterns.find(p => p.key === patternKey(currentContext)) : null;
+    const patternPass = !matchingLossPattern;
+    return { ready:true, id:cfg.id, side:qualityPass && patternPass && !signalProfile.tooVolatile
+        ? proposedSide : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
-      tested:ranked.length, adaptive:true, qualityPass, learningTrades:chosen.learningTrades,
+      tested:ranked.length, adaptive:true, qualityPass:qualityPass && patternPass,
+      historicalLearning:{trainingTrades:historicalLearning.trades, trainingLosses:historicalLearning.losses,
+        patternCount:historicalLearning.patterns.length, blockedPatternCount:historicalLearning.blockedPatterns.length,
+        matchingPattern:matchingLossPattern ? {key:matchingLossPattern.key,trades:matchingLossPattern.trades,
+          losses:matchingLossPattern.losses,lossRate:matchingLossPattern.lossRate,averageReturn:matchingLossPattern.averageReturn} : null,
+        patterns:historicalLearning.patterns.slice(0,8).map(p=>({key:p.key,trades:p.trades,losses:p.losses,
+          lossRate:p.lossRate,averageReturn:p.averageReturn,blocked:p.blocked}))},
+      learningTrades:chosen.learningTrades,
       learningAvgReturn:chosen.learningAvgReturn, learningAdjustment:chosen.learningAdjustment,
       fallback:!hasTrainingEvidence,
       reason:!hasTrainingEvidence ? "Eğitim verisinde yeterli kanıt yok" :
         !hasTrainingEvidence ? "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı" :
         validationStats.trades < MIN_VALIDATION_TRADES ? "Bağımsız doğrulama döneminde en az 15 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
+        !patternPass ? "Geçmiş mumlarda aynı piyasa koşulunda tekrarlayan zarar örüntüsü bulundu" :
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
