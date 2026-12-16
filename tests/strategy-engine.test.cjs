@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v28/);
+  assert.match(sw, /crypto-beast-v29/);
 });
 
 
@@ -407,7 +407,7 @@ test("PWA shows one canonical account and does not load a second device trading 
   assert.match(html, /agentSummary/);
   assert.doesNotMatch(html, /app\.js/);
   assert.match(html, /Tek bot/);
-  assert.match(sw, /crypto-beast-v28/);
+  assert.match(sw, /crypto-beast-v29/);
 });
 
 test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
@@ -515,4 +515,16 @@ test("dashboard reads only the shared server account and handles failed reads wi
   assert.ok(remote.includes("Array.isArray(candidate.history)"));
   assert.match(remote, /Hesap verisi alınamadı/);
   assert.doesNotMatch(html, /Cihaz hesabı|Arka plan botunun sanal hesabı/);
+});
+
+
+test("background runner applies a 12-candle 60-minute time exit only at estimated breakeven or profit", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner, /const CANDLE_MS = 5 \* 60 \* 1000, MAX_HOLD_MS = 12 \* CANDLE_MS/);
+  assert.match(runner, /candleCloseTime - openedAt >= MAX_HOLD_MS/);
+  assert.match(runner, /estimatedNet >= 0/);
+  assert.match(runner, /12 mum \/ 60 dakika süre sınırı/);
+  assert.match(runner, /openedAt = Date\.now\(\)/);
+  assert.match(runner, /candle\.time \+ CANDLE_MS/);
 });
