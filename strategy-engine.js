@@ -88,7 +88,7 @@
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = []) {
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
-    let grossWin = 0, grossLoss = 0;
+    let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
       const direction = position.side === "LONG" ? 1 : -1;
       const exit = exitRaw * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
@@ -99,6 +99,7 @@
         openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct });
       if (netReturn > 0) grossWin += netReturn; else grossLoss += Math.abs(netReturn);
       position = null;
+      lastClosedAt = exitTime;
     }
     const start = Math.max(cfg.slow + 16, tradeStartIndex);
     for (let i = start; i < bars.length; i++) {
@@ -133,7 +134,7 @@
           }
         }
       }
-      if (!position && !closedThisBar && i > 0) {
+      if (!position && !closedThisBar && i > 0 && bar.time - lastClosedAt > CANDLE_MS_FOR_TEST) {
         const knownCloses = closes.slice(0, i);
         const profile = riskProfile(knownCloses);
         const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
