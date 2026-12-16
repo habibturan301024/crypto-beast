@@ -240,7 +240,7 @@
     const base=results[0], moderate=results[1];
     const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05;
     return {ready:bars.length>=300,passed,reason:passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı",
-      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0},scenarios:results};
+      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided:bars.some(bar=>Number.isFinite(bar.bidAskSpreadRate))||Number.isFinite(options.spreadRate),quoteVolumeCoverage:bars.length?bars.filter(bar=>Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0).length/bars.length:0,marketImpactTested:Number.isFinite(options.orderNotionalQuote)&&options.orderNotionalQuote>0&&Number.isFinite(options.impactCoefficientBps)&&bars.some(bar=>Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0)},scenarios:results};
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function entryContextAt(bars, index, side) {
