@@ -1101,3 +1101,16 @@ test("futures cost stress adds a doubled-funding scenario when observations exis
  assert.equal(result.assumptions.fundingDataPass,true);
  assert.ok(result.scenarios.some(x=>x.id==="funding_2x"));
 });
+
+
+test("negative spread inputs are not accepted as execution evidence",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:-0.001,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.assumptions.spreadDataProvided,false);
+ assert.equal(result.passed,false);
+});
