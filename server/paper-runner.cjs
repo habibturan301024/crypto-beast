@@ -257,47 +257,54 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
 }
 async function processFunding(s) {
   const now = Date.now();
-  for (const p of [...s.positions]) {
-    if (p.kind !== "futures") continue;
-    const instId = p.symbol.replace(/USDT$/, "-USDT-SWAP");
-    const [markPayload, fundingPayload, historyPayload] = await Promise.all([
-      getJson("https://www.okx.com/api/v5/public/mark-price?instType=SWAP&instId=" + instId),
-      getJson("https://www.okx.com/api/v5/public/funding-rate?instId=" + instId),
-      getJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=" + instId + "&limit=20")
-    ]);
-    const markData = markPayload.data && markPayload.data[0];
-    const fundingData = fundingPayload.data && fundingPayload.data[0];
-    if (markPayload.code !== "0" || fundingPayload.code !== "0" || historyPayload.code !== "0" ||
-        !markData || !fundingData || !Array.isArray(historyPayload.data)) {
-      throw new Error("OKX Futures mark/funding feed unavailable for " + instId);
+  const positions = s.positions.filter(p => p.kind === "futures");
+  await Promise.all(positions.map(async p => {
+    await acquireMarketSlot();
+    try {
+      const instId = p.symbol.replace(/USDT$/, "-USDT-SWAP");
+      const [markPayload, fundingPayload, historyPayload] = await Promise.all([
+        getJson("https://www.okx.com/api/v5/public/mark-price?instType=SWAP&instId=" + instId),
+        getJson("https://www.okx.com/api/v5/public/funding-rate?instId=" + instId),
+        getJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=" + instId + "&limit=20")
+      ]);
+      const markData = markPayload.data && markPayload.data[0];
+      const fundingData = fundingPayload.data && fundingPayload.data[0];
+      if (markPayload.code !== "0" || fundingPayload.code !== "0" || historyPayload.code !== "0" ||
+          !markData || !fundingData || !Array.isArray(historyPayload.data)) {
+        throw new Error("OKX Futures mark/funding feed unavailable for " + instId);
+      }
+      const mark = Number(markData.markPx);
+      const rate = Number(fundingData.fundingRate);
+      if (!(mark > 0) || !Number.isFinite(rate)) throw new Error("Invalid mark/funding values for " + instId);
+      const lastSeen = Number.isFinite(p.lastFundingTime) ? p.lastFundingTime : Date.parse(p.opened);
+      const settlements = historyPayload.data
+        .filter(x => Number(x.fundingTime) > lastSeen && Number(x.fundingTime) <= now)
+        .sort((a,b) => Number(a.fundingTime) - Number(b.fundingTime));
+      for (const settlement of settlements) {
+        const realizedRate = Number(settlement.realizedRate ?? settlement.fundingRate);
+        if (!Number.isFinite(realizedRate)) continue;
+        const rawPayment = Strategy.fundingPayment(p, mark, realizedRate);
+        const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
+        p.margin = Math.max(0, p.margin - payment);
+        p.fundingPaid = (p.fundingPaid || 0) + payment;
+        p.lastFundingTime = Number(settlement.fundingTime);
+      }
+      p.markPrice = mark;
+      p.fundingRate = rate;
+      p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
+      p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
+      const direction = p.side === "LONG" ? 1 : -1;
+      p.unrealized = (mark - p.entry) * p.qty * direction;
+      if (Strategy.liquidationTriggered(p, mark, FEE, 0.005)) {
+        const fee = Math.min(p.notional * 0.005, p.margin);
+        recordClose(s, p, mark, "Tahmini likidasyon", fee);
+      }
+    } catch (error) {
+      s.errors.push("funding " + p.symbol + ": " + error.message);
+    } finally {
+      releaseMarketSlot();
     }
-    const mark = Number(markData.markPx);
-    const rate = Number(fundingData.fundingRate);
-    if (!(mark > 0) || !Number.isFinite(rate)) continue;
-    const lastSeen = Number.isFinite(p.lastFundingTime) ? p.lastFundingTime : Date.parse(p.opened);
-    const settlements = historyPayload.data
-      .filter(x => Number(x.fundingTime) > lastSeen && Number(x.fundingTime) <= now)
-      .sort((a,b) => Number(a.fundingTime) - Number(b.fundingTime));
-    for (const settlement of settlements) {
-      const realizedRate = Number(settlement.realizedRate ?? settlement.fundingRate);
-      if (!Number.isFinite(realizedRate)) continue;
-      const rawPayment = Strategy.fundingPayment(p, mark, realizedRate);
-      const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
-      p.margin = Math.max(0, p.margin - payment);
-      p.fundingPaid = (p.fundingPaid || 0) + payment;
-      p.lastFundingTime = Number(settlement.fundingTime);
-    }
-    p.markPrice = mark;
-    p.fundingRate = rate;
-    p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
-    p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
-    const direction = p.side === "LONG" ? 1 : -1;
-    p.unrealized = (mark - p.entry) * p.qty * direction;
-    if (Strategy.liquidationTriggered(p, mark, FEE, 0.005)) {
-      const fee = Math.min(p.notional * 0.005, p.margin);
-      recordClose(s, p, mark, "Tahmini likidasyon", fee);
-    }
-  }
+  }));
 }
 async function main() {
   const s = loadState();
