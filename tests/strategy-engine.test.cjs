@@ -607,3 +607,41 @@ test("strategy backtest mirrors the runner's same and next candle re-entry coold
   assert.match(source, /lastClosedAt = exitTime/);
   assert.match(source, /bar\.time - lastClosedAt > CANDLE_MS_FOR_TEST/);
 });
+
+test("historical loss patterns identify repeated losses in matching entry conditions", () => {
+  const bars = Array.from({length:180}, (_,i) => {
+    const close = 100 + i * 0.015 + Math.sin(i * 0.7) * 0.025;
+    return {time:i*300000,open:close,high:close+0.04,low:close-0.04,close};
+  });
+  const trades = [110,120,130,140].map((index) => ({
+    side:"LONG", openedAt:bars[index].time, netReturn:-0.006
+  }));
+  const patterns = engine.buildLossPatterns(trades,bars);
+  assert.equal(patterns.length,1);
+  assert.equal(patterns[0].trades,4);
+  assert.equal(patterns[0].losses,4);
+  assert.equal(patterns[0].blocked,true);
+});
+
+test("historical pattern grouping keeps long and short losses separate", () => {
+  const bars = Array.from({length:180}, (_,i) => {
+    const close = 100 + i * 0.015 + Math.sin(i * 0.7) * 0.025;
+    return {time:i*300000,open:close,high:close+0.04,low:close-0.04,close};
+  });
+  const trades = [110,120,130,140].map((index) => ({
+    side:index===140?"SHORT":"LONG", openedAt:bars[index].time, netReturn:-0.006
+  }));
+  const patterns = engine.buildLossPatterns(trades,bars);
+  assert.equal(patterns.length,2);
+  assert.ok(patterns.every(x=>x.trades<4 || x.blocked));
+});
+
+test("historical entry context uses only candles available before the entry", () => {
+  const bars = Array.from({length:180}, (_,i) => {
+    const close = 100 + i * 0.015 + Math.sin(i * 0.7) * 0.025;
+    return {time:i*300000,open:close,high:close+0.04,low:close-0.04,close};
+  });
+  const trades = [{side:"LONG",openedAt:bars[120].time,netReturn:-0.01}];
+  const changedFuture = bars.map((bar,i)=>i>120?{...bar,open:bar.open*3,high:bar.high*3,low:bar.low*3,close:bar.close*3}:bar);
+  assert.equal(engine.buildLossPatterns(trades,bars)[0].key,engine.buildLossPatterns(trades,changedFuture)[0].key);
+});
