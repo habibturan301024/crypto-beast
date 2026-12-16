@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-16T21:26:14.880Z",
-  "lastRunAt": "2026-12-16T21:26:14.880Z",
+  "updatedAt": "2026-12-16T21:28:56.194Z",
+  "lastRunAt": "2026-12-16T21:28:56.194Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -384298,7 +384298,7 @@
     "historicalLearning": null,
     "regimePerformance": null
   },
-  "historyBackfillCursor": 0,
+  "historyBackfillCursor": 4,
   "strategyLearning": {
     "futures:BCHUSDT": {
       "at": "2026-12-16T21:26:14.187Z",
@@ -390132,7 +390132,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 0.045570902777777776,
+    "elapsedDays": 0.04743796296296296,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
