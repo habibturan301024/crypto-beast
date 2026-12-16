@@ -100,6 +100,21 @@ test("historical critic uses recent positive outcomes without false regime match
   assert.equal(result.similarSamples, 0);
 });
 
+test("independent exchange agent fails closed on missing or stale price evidence",()=>{
+ const missing=agents.crossExchangeAgent(null);
+ assert.equal(missing.ok,false);
+ assert.match(missing.reason,/Bağımsız borsa/);
+ const stale=agents.crossExchangeAgent({crossExchangeValid:false,crossExchangeDivergencePct:0.001});
+ assert.equal(stale.ok,false);
+});
+
+test("independent exchange agent accepts only verified divergence within 0.5 percent",()=>{
+ const valid=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.0049});
+ assert.equal(valid.ok,true);
+ const excessive=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.0051});
+ assert.equal(excessive.ok,false);
+});
+
 test("agent review exposes a complete and internally consistent decision count", () => {
   const result = agents.review({
     decision:null, closes:[], kind:"spot", history:[], profile:null, context:{}
