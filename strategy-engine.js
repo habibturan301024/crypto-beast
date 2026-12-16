@@ -179,7 +179,8 @@
       }
       const marked = position
         ? cash * (1 + (bar.close - position.entry) / position.entry *
-            (position.side === "LONG" ? 1 : -1) - FEE - position.fundingCostPct)
+            (position.side === "LONG" ? 1 : -1) - FEE - (bar.close / position.entry) * FEE -
+            position.fundingCostPct)
         : cash;
       peak = Math.max(peak, marked);
       maxDD = Math.max(maxDD, peak > 0 ? (peak - marked) / peak : 0);
