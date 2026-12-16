@@ -693,8 +693,9 @@ test("paper account equity includes estimated exit fees for open positions", () 
   const end = runner.indexOf("\nfunction tradeCount", start);
   const equitySource = runner.slice(start, end);
   assert.match(equitySource, /estimatedExitFee/);
-  assert.match(equitySource, /p\.qty \* mark \* FEE/);
-  assert.match(equitySource, /p\.margin \+ \(p\.unrealized \|\| 0\) - estimatedExitFee/);
+  assert.match(equitySource, /p\.qty \* executableExit \* FEE/);
+  assert.match(equitySource, /p\.margin \+ executableUnrealized - estimatedExitFee/);
+  assert.match(equitySource, /SLIP \+ MAX_SPREAD_PCT \/ 2/);
 });
 
 
