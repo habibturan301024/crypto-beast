@@ -207,7 +207,7 @@
       {id:"base",feeMultiplier:1,slippageMultiplier:1,fundingMultiplier:1},
       {id:"moderate_cost",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:1},
       {id:"severe_cost",feeMultiplier:2,slippageMultiplier:2,fundingMultiplier:1},
-      ...(kind === "futures" && fundingEvents.length ? [{id:"adverse_funding",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:2}] : [])
+      ...(kind === "futures" && fundingEvents.length ? [{id:"funding_2x",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:2}] : [])
     ];
     const results = scenarios.map(scenario => {
       const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
@@ -217,7 +217,7 @@
         profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
     });
     const base=results[0], moderate=results[1];
-    const passed=base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05;
+    const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05;
     return {ready:bars.length>=300,passed,reason:passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı",
       assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0},scenarios:results};
   }
