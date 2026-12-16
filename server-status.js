@@ -77,13 +77,16 @@
     const s=stats(history,Number(data.initial)||100),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
     const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
     const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history);
+    const proof=data.profitabilityEvidence||{status:"insufficient_data",reason:"İleri dönem kanıtı henüz oluşturulmadı",markets:{}};
+    const marketProof=["spot","futures"].map(kind=>{const m=proof.markets&&proof.markets[kind]||{};return kind.toUpperCase()+": "+(m.trades||0)+" işlem · net "+money(m.net||0)+" · PF "+(Number.isFinite(m.profitFactor)?m.profitFactor.toFixed(2):m.profitFactor===Infinity?"∞":"—")+" · DD "+((m.drawdown||0)*100).toFixed(2)+"%";}).join("<br>");
+    const proofHtml='<div class="detail" style="grid-column:1/-1"><small>İleri dönem kârlılık kanıtı · '+esc(proof.status||"bilinmiyor")+' · denetim zinciri '+(proof.audit&&proof.audit.valid?"geçerli":"doğrulanmadı")+'</small><b>'+esc(proof.reason||"")+'<br>'+marketProof+'<br>Denetlenen kayıt: '+((proof.audit&&proof.audit.records)||0)+'</b></div>';
     const strategyHtml=strategyRows.length?'<div class="detail" style="grid-column:1/-1"><small>Strateji karşılaştırması · piyasa türü bazında</small><b>'+strategyRows.map(x=>{
       const status=x.sampleReady?(x.passed?"Örneklem yeterli · eşikler geçti":"Örneklem yeterli · performans eşiği geçmedi"):"Örneklem yetersiz · en az 10 işlem gerekli";
       const pfValue=Number.isFinite(x.profitFactor)?x.profitFactor.toFixed(2):x.profitFactor===Infinity?"∞":"—";
       const regimes=x.regimes.map(r=>r.regime+":"+r.trades+" işlem").join(", ");
       return esc(x.strategyId)+" / "+esc(x.kind.toUpperCase())+" — "+x.trades+" işlem · net "+money(x.net)+" · kazanma "+(x.winRate*100).toFixed(1)+"% · PF "+pfValue+" · işlem DD "+(x.maxDrawdown*100).toFixed(2)+"% · maliyet "+x.costDragBps.toFixed(1)+" bp · "+status+" · rejimler: "+esc(regimes||"veri yok");
     }).join("<br>")+'</b></div>':'';
-    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+strategyHtml;
+    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+proofHtml+strategyHtml;
   }
   async function refresh() {
     let data=null,lastError=null;
