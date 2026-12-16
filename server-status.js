@@ -2,7 +2,38 @@
   "use strict";
   const endpoint = "https://raw.githubusercontent.com/habibturan301024/crypto-beast/bot-state/bot-state.json";
   const $ = id => document.getElementById(id);
-  const money = n => (n < 0 ? "-$" : "$") + Math.abs(Number(n) || 0).toFixed(2);
+  const money = n => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n) || 0).toFixed(2);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const price = n => Number.isFinite(Number(n)) ? "$" + Number(n).toLocaleString("en-US",{maximumFractionDigits:8}) : "—";
+  const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("tr-TR") : "—";
+  function stats(items){
+    const rows=(Array.isArray(items)?items:[]).filter(t=>Number.isFinite(Number(t.net)));
+    const wins=rows.filter(t=>t.net>0),losses=rows.filter(t=>t.net<0),net=rows.reduce((s,t)=>s+t.net,0);
+    const winSum=wins.reduce((s,t)=>s+t.net,0),lossSum=Math.abs(losses.reduce((s,t)=>s+t.net,0));
+    let curve=0,peak=0,dd=0;for(const t of [...rows].reverse()){curve+=t.net;peak=Math.max(peak,curve);if(peak>0)dd=Math.max(dd,(peak-curve)/peak);}
+    return {count:rows.length,wins:wins.length,losses:losses.length,rate:rows.length?wins.length/rows.length:0,net,fees:rows.reduce((s,t)=>s+(Number(t.fees)||0),0),avgWin:wins.length?winSum/wins.length:0,avgLoss:losses.length?lossSum/losses.length:0,pf:lossSum?winSum/lossSum:(winSum?Infinity:0),dd,best:rows.length?Math.max(...rows.map(t=>t.net)):0,worst:rows.length?Math.min(...rows.map(t=>t.net)):0};
+  }
+  function statMarkup(s){const pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";return [["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["İşlem ücretleri",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");}
+  function renderRemoteDetails(data){
+    const positions=Array.isArray(data.positions)?data.positions:[];
+    const history=Array.isArray(data.history)?data.history:[];
+    const positionNode=$("remotePositions");
+    if(positionNode)positionNode.innerHTML=positions.length?positions.map(p=>{
+      const dir=p.side==="LONG"?1:-1;
+      const current=Number.isFinite(Number(p.markPrice))?Number(p.markPrice):(Number(p.entry)+(Number(p.unrealized||0)/Math.max(Number(p.qty)||1,1e-12))*dir);
+      const floating=(current-Number(p.entry))*Number(p.qty||0)*dir-(Number(p.fundingPaid)||0);
+      const pct=Number(p.notional)>0?floating/Number(p.notional)*100:0;
+      return '<div class="trade-card"><div class="trade-head"><div><b>'+esc(p.symbol)+' · '+esc(p.side)+' · '+esc(String(p.kind||"").toUpperCase())+'</b><div class="note">'+esc(p.leverage||1)+'x · Açılış '+date(p.opened)+'</div></div><b class="'+(floating>=0?"green":"red")+'">'+money(floating)+'<small>'+pct.toFixed(2)+'%</small></b></div><div class="detail-grid">'+[
+        ["Giriş fiyatı",price(p.entry)],["Son fiyat",price(current)],["Miktar",Number(p.qty||0).toPrecision(7)],["Nominal tutar",money(p.notional)],["Kullanılan teminat",money(p.margin)],["İşlem ücreti",money(p.fee)],["Stop-loss",price(p.stop)],["Take-profit",price(p.take)],["Fonlama",money(p.fundingPaid||0)],["Tahmini tasfiye",p.liquidationPrice?price(p.liquidationPrice):"—"]
+      ].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">Strateji: '+esc(p.strategyId||"Belirtilmemiş")+'</p></div>';
+    }).join(""):'<div class="empty-state">Arka plan hesabında açık pozisyon yok.</div>';
+    const historyNode=$("remoteHistory");
+    if(historyNode)historyNode.innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(t.net>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[
+      ["Giriş fiyatı",price(t.entry)],["Çıkış fiyatı",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal tutar",money(t.notional)],["Brüt K/Z",money(t.gross)],["Toplam ücret",money(t.fees)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]
+    ].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış sunucu işlemi yok.</div>';
+    const performance=$("remotePerformance");if(performance)performance.innerHTML=statMarkup(stats(history));
+    const updated=$("remotePositionUpdated");if(updated)updated.textContent="Sunucu pozisyon ve işlem verisi · Son güncelleme: "+date(data.lastRunAt)+" · Yaklaşık 5 dakikalık arka plan döngüsü.";
+  }
   function showError(message) {
     const status = $("remoteBotStatus");
     if (status) status.textContent = message;
@@ -13,6 +44,7 @@
       if (!response.ok) throw new Error("Sunucu durumu henüz yayımlanmadı.");
       const data = await response.json();
       const metrics = data.metrics || {};
+      renderRemoteDetails(data);
       const lastRunMs = Date.parse(data.lastRunAt || "");
       const hasRun = Number.isFinite(lastRunMs);
       const fresh = hasRun && Date.now() - lastRunMs <= 15 * 60 * 1000;
