@@ -24,7 +24,8 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.equal(finalTrade.positionClosed,true);
  assert.equal(finalTrade.qty,10);
  assert.equal(finalTrade.notional,1000);
- assert.ok(Math.abs(finalTrade.net-(trade.net+(finalTrade.net-trade.net)))<1e-9);
+ assert.equal(finalTrade.positionId,position.id);
+ assert.ok(Math.abs(finalTrade.returnPct-finalTrade.net/finalTrade.notional)<1e-12);
  assert.equal(state.positions.length,0);
  assert.equal(state.history.length,1);
  assert.equal(state.auditTrail.length,2);
