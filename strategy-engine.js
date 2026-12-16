@@ -175,7 +175,7 @@
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
-      const trainingStats = backtest(sample.slice(0, split), cfg, kind);
+      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents);
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
         .slice(0, 20) : [];
