@@ -53,9 +53,15 @@
     const historicalTrades=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingTrades||0),0);
     const historicalLosses=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingLosses||0),0);
     const blockedPatterns=trainedRows.reduce((n,x)=>n+(x.historicalLearning.blockedPatternCount||0),0);
-    const learningSummary=trainedRows.length
+    const regimeRows=learningRows.filter(x=>x&&x.regimePerformance);
+    const regimeReady=regimeRows.filter(x=>x.regimePerformance.ready);
+    const regimePassed=regimeReady.filter(x=>x.regimePerformance.passed).length;
+    const regimeSummary=regimeRows.length
+      ? " · Rejim doğrulaması: "+regimeReady.length+"/"+regimeRows.length+" hazır, "+regimePassed+" geçti"
+      : " · Rejim bazlı performans verisi bekleniyor";
+    const learningSummary=(trainedRows.length
       ? " · Geçmiş eğitim: "+trainedRows.length+" pazar, "+historicalTrades+" sanal işlem, "+historicalLosses+" zarar, "+blockedPatterns+" tekrarlayan zarar örüntüsü"
-      : " · Geçmiş eğitim için yeterli mum verisi bekleniyor";
+      : " · Geçmiş eğitim için yeterli mum verisi bekleniyor")+regimeSummary;
     $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||9)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+learningSummary;
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
