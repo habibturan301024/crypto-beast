@@ -324,7 +324,7 @@ test("validation warmup candles are excluded from strategy scoring", () => {
   assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
   assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
   assert.match(source, /const validationStart = Math\.max\(0, split - warmup\)/);
-  assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents\)/);
+  assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions\)/);
 });
 
 test("manual pause survives reload and a new local day resets only automatic risk pause", () => {
@@ -628,8 +628,8 @@ test("background runner pauses new entries after two consecutive daily losses", 
 test("strategy training selects parameters before an untouched holdout is scored", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents\)/);
-  assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents\)/);
+  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents, costOptions\)/);
+  assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions\)/);
   assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
 });
