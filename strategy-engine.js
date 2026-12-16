@@ -322,7 +322,8 @@
     return { ready:true, id:cfg.id, side:qualityPass && patternPass && !signalProfile.tooVolatile
         ? proposedSide : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
-      maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,\n      costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
+      maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
+      costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
