@@ -18,6 +18,34 @@
   const ok=Number.isFinite(spread)&&spread>=0.00015&&decision.qualityPass===true;
   return {name:"Sinyal analisti",ok,reason:ok?"Sinyal ve doğrulama kalitesi yeterli":"Sinyal gücü veya doğrulama puanı yetersiz"};
  }
+ function scanCandidate(closes,side){
+  const a=Array.isArray(closes)?closes:[];
+  if(a.length<60||!["LONG","SHORT"].includes(side))
+   return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
+  const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
+  if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
+   return {name:"Coin tarayıcı",ok:false,score:0,reason:"Trend verisi geçersiz"};
+  const spread=(fast-slow)/slow;
+  const aligned=side==="LONG"?spread>0.00025:spread< -0.00025;
+  const recent=a.slice(-13);
+  let alignedMoves=0,totalMoves=0;
+  for(let i=1;i<recent.length;i++){
+   const move=recent[i]-recent[i-1];
+   if(move!==0){totalMoves++;if((side==="LONG"&&move>0)||(side==="SHORT"&&move<0))alignedMoves++;}
+  }
+  const consistency=totalMoves?alignedMoves/totalMoves:0;
+  const returns=[];
+  for(let i=Math.max(1,a.length-20);i<a.length;i++)returns.push(Math.log(a[i]/a[i-1]));
+  const mean=returns.reduce((sum,x)=>sum+x,0)/(returns.length||1);
+  const volatility=Math.sqrt(returns.reduce((sum,x)=>sum+(x-mean)**2,0)/(returns.length||1));
+  const trendScore=aligned?35:0;
+  const momentumScore=35*consistency;
+  const stabilityScore=Number.isFinite(volatility)?30*Math.max(0,1-volatility/0.008):0;
+  const score=Math.round(Math.max(0,Math.min(100,trendScore+momentumScore+stabilityScore)));
+  const ok=aligned&&score>=55;
+  return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
+   volatility,reason:ok?"Trend, momentum ve volatilite tarama eşiğini geçti":"Coin tarama puanı düşük; trend/momentum uyumu veya volatilite uygun değil"};
+ }
  function riskAgent(profile,context){
   if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
   if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
@@ -65,6 +93,7 @@
  function review(input){
   const {decision,closes,kind,history,profile,context={}}=input||{};
   const agents=[
+   scanCandidate(closes,decision&&decision.side),
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
@@ -82,6 +111,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
