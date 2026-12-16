@@ -12,7 +12,10 @@
     { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 },
     { id: "EMA 14/35 · RSI 44–64", fast: 14, slow: 35, longMin: 44, longMax: 64, shortMin: 36, shortMax: 56 },
     { id: "EMA 6/28 · RSI 50–70", fast: 6, slow: 28, longMin: 50, longMax: 70, shortMin: 30, shortMax: 50 },
-    { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 }
+    { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 },
+    { id: "Range MR · BB20 z1.4 RSI≤48", mode:"range", fast:5, slow:20, rangeWindow:20, entryZ:1.4, longRsiMax:48, shortRsiMin:52 },
+    { id: "Range MR · BB24 z1.6 RSI≤45", mode:"range", fast:6, slow:24, rangeWindow:24, entryZ:1.6, longRsiMax:45, shortRsiMin:55 },
+    { id: "Range MR · BB30 z1.8 RSI≤42", mode:"range", fast:8, slow:30, rangeWindow:30, entryZ:1.8, longRsiMax:42, shortRsiMin:58 }
   ];
   const FEE = 0.001, SLIP = 0.0003;
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
@@ -110,6 +113,20 @@
     const fast = ema(now, cfg.fast), slow = ema(now, cfg.slow);
     const pf = ema(prev, cfg.fast), ps = ema(prev, cfg.slow), rv = rsi(now);
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
+    if (cfg.mode === "range") {
+      // Mean-reversion candidates are eligible only in a range regime known at this candle.
+      if (classifyMarketRegime(now) !== "range") return null;
+      const window = now.slice(-cfg.rangeWindow);
+      if (window.length < cfg.rangeWindow) return null;
+      const mean = window.reduce((sum,value)=>sum+value,0)/window.length;
+      const variance = window.reduce((sum,value)=>sum+(value-mean)**2,0)/window.length;
+      const deviation = Math.sqrt(variance);
+      if (!(deviation > 0) || !Number.isFinite(deviation)) return null;
+      const zScore = (window[window.length-1]-mean)/deviation;
+      if (zScore <= -cfg.entryZ && rv <= cfg.longRsiMax) return "LONG";
+      if (kind === "futures" && zScore >= cfg.entryZ && rv >= cfg.shortRsiMin) return "SHORT";
+      return null;
+    }
     // Trend-continuation entries are more frequent than crossover-only entries.
     // Price must remain on the trend side of the fast EMA; RSI bounds still filter extremes.
     if (fast > slow && now[now.length - 1] >= fast && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
@@ -597,6 +614,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
