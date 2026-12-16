@@ -1547,3 +1547,21 @@ test("funding mark-price liquidation is queued for a fresh order-book-backed exi
  assert.doesNotMatch(funding,/recordClose\(s,\s*p,\s*mark,\s*"Tahmini likidasyon"/);
  assert.match(runner,/if\(p\.pendingExit\)[\s\S]*executePaperExit\(s,p,pending\.referencePrice/);
 });
+
+
+test("paper runner derives floating PnL from spread and quote-volume impact costs",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const now=Date.now();
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  stop:90,take:110,entryCostBreakdown:{slippage:0,spread:0,impact:0},riskBudgetCash:10,
+  opened:new Date(now-1000).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const candle={time:now-300000,open:100,high:101,low:99,close:100,quoteVolume:1000};
+ Paper.updatePosition(state,position,candle,{spreadPct:0.02});
+ const expectedExitCostRate=0.0003+0.01+0.0012;
+ assert.ok(Math.abs(position.estimatedExitCostRate-expectedExitCostRate)<1e-12);
+ const expectedExecutableExit=100*(1-expectedExitCostRate);
+ assert.ok(Math.abs(position.unrealized-(expectedExecutableExit-100)*10)<1e-9);
+ assert.equal(state.history.length,0);
+});
