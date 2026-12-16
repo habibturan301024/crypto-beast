@@ -679,15 +679,18 @@ async function main() {
     backfillKeys.add(market.kind + ":" + market.symbol);
   }
   s.historyBackfillCursor = markets.length ? (backfillStart + backfillKeys.size) % markets.length : 0;
+  // Refresh mark/funding state first so a liquidation trigger is queued before
+  // this run obtains fresh books and processes the next completed candle.
+  const fundingErrors = [];
+  try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
+  errors.push(...fundingErrors);
   await Promise.all(markets.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
     try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
-  const fundingErrors = [];
-  try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
-  errors.push(...fundingErrors,...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
+  errors.push(...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
