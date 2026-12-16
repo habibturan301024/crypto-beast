@@ -32,6 +32,29 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
 });
 
+test("paper runner defers stop execution when no fresh executable order book exists",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  stop:95,take:110,entryCostBreakdown:{slippage:0,spread:0,impact:0},riskBudgetCash:10,
+  opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const candle={time:Date.now()-300000,open:100,high:102,low:94,close:96,quoteVolume:100000};
+ Paper.updatePosition(state,position,candle,null);
+ assert.equal(state.history.length,0);
+ assert.equal(state.positions.length,1);
+ assert.equal(position.qty,10);
+ assert.equal(position.pendingExit.reason,"Stop-loss");
+ const now=Date.now();
+ const book={timestamp:now,midPrice:100,spreadPct:0.02,
+  bids:[{price:99,quoteNotional:400}],asks:[{price:101,quoteNotional:1000}]};
+ Paper.updatePosition(state,position,{...candle,time:now-300000},{orderBook:book,spreadPct:0.02});
+ assert.equal(state.history.length,1);
+ assert.ok(state.history[0].qty>3.9&&state.history[0].qty<4.1);
+ assert.ok(position.qty>5.9&&position.qty<6.1);
+ assert.equal(position.pendingExit.reason,"Stop-loss");
+});
+
 test("paper runner executes only available order book depth on partial position exits",()=>{
  const Paper=require("../server/paper-runner.cjs");
  const now=Date.now();
