@@ -737,3 +737,23 @@ test("backtest mark-to-market equity includes entry and estimated exit fees", ()
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /- FEE - \(bar\.close \/ position\.entry\) \* FEE -\s*position\.fundingCostPct/);
 });
+
+
+test("risk agent blocks stacking a second position in the same market and symbol", () => {
+  const Agents = require("../agent-system.js");
+  const result = Agents.review({
+    decision:null, closes:Array(100).fill(100), kind:"spot",
+    history:[], profile:{ready:true,tooVolatile:false},
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:true,
+      openRiskPct:0,maxOpenRiskPct:0.01}
+  });
+  const risk = result.agents.find(agent => agent.name === "Risk koruyucusu");
+  assert.equal(risk.ok,false);
+  assert.match(risk.reason,/zaten açık sanal pozisyon/);
+});
+
+test("runner passes same-symbol open-position state into the risk agents", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner,/sameMarketPosition:s\.positions\.some\(p=>p\.kind===kind&&p\.symbol===symbol\)/);
+});
