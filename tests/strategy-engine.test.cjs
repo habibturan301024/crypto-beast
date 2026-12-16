@@ -979,3 +979,23 @@ test("strategy approval requires passing validation-window cost stress",()=>{
  assert.match(source,/learningPass && costStress\.passed/);
  assert.match(source,/costStress:\{passed:costStress\.passed/);
 });
+
+
+test("cost stress fails closed for a flat market without a minimum trade sample",()=>{
+ const flat=Array.from({length:500},(_,i)=>({time:i*300000,open:100,high:100,low:100,close:100}));
+ const result=engine.costStressTest(flat,engine.configs[0],"spot");
+ assert.equal(result.ready,true);
+ assert.equal(result.passed,false);
+ assert.ok(result.scenarios.every(x=>x.trades===0));
+});
+test("doubled funding scenario is explicitly separated from execution-cost multipliers",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{fundingEvents:[{time:200*300000,rate:0.0002}]});
+ const funding=result.scenarios.find(x=>x.id==="funding_2x");
+ assert.equal(funding.fundingMultiplier,2);
+ assert.equal(funding.feeRate,result.scenarios[1].feeRate);
+ assert.equal(funding.slippageRate,result.scenarios[1].slippageRate);
+});
