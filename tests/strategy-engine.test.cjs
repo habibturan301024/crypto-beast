@@ -245,7 +245,7 @@ test("background runner stores compact close-only candle history and migrates ol
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /typeof x === "number" \? x : Number\(x && x\.close\)/);
-  assert.match(runner, /s\.ohlc\[key\] = rows\.slice\(-300\)/);
+  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);\n  assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);\n  assert.match(runner, /s\.ohlc\[key\] = allBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
 });
 
@@ -326,9 +326,9 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const CONFIGS = \[/);
   assert.match(source, /EMA 14\/35/);
-  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
-  assert.match(source, /validationStats\.profitFactor >= 1\.2/);
+  assert.match(source, /validationStats\.profitFactor >= 1\.25/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
   assert.match(source, /qualityPass && !signalProfile\.tooVolatile/);
   assert.match(source, /Bağımsız doğrulama döneminde en az 5 işlem oluşmadı/);
@@ -429,7 +429,7 @@ test("background runner fetches 5-minute candles and scheduled workflow runs eve
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
-  assert.match(runner, /&bar=5m&limit=300/);
+  assert.match(runner, /&bar=5m&limit=300/);\n  assert.match(runner, /&bar=5m&after=/);
   assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
 
@@ -460,7 +460,7 @@ test("defensive risk profile reduces exposure and tightens daily loss controls",
 test("optimizer demands stronger out-of-sample evidence before a new entry", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /validationStats\.trades >= 5/);
+  assert.match(source, /MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15/);\n  assert.match(source, /validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
   assert.match(source, /validationStats\.profitFactor >= 1\.2/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
