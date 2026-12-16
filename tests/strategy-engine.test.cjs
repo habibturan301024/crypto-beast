@@ -2,8 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
-test("engine exposes multiple parameter variants", () => {
-  assert.equal(engine.configs.length, 9);
+test("engine exposes trend and range parameter variants", () => {
+  assert.equal(engine.configs.length, 12);
+  assert.equal(engine.configs.filter(x => !x.mode || x.mode === "trend").length, 9);
+  assert.equal(engine.configs.filter(x => x.mode === "range").length, 3);
   assert.ok(engine.configs.every(x => x.fast < x.slow));
 });
 
