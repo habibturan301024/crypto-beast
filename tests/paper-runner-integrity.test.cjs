@@ -40,6 +40,21 @@ test("audit chain verifies valid records and rejects modified trade data", () =>
   assert.match(invalid.reason, /hash/);
 });
 
+test("audit verification rejects malformed trade payloads even when their hash is recomputed", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "schema test");
+  const tampered = structuredClone(state.auditTrail);
+  tampered[0].trade.kind = "margin";
+  const payload = {sequence:tampered[0].sequence,previousHash:tampered[0].previousHash,trade:tampered[0].trade};
+  tampered[0].hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  const result = Paper.verifyAuditTrail(tampered);
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /schema/i);
+});
+
 test("partial exits stay out of closed-trade history until the position is fully closed", () => {
   const state = Paper.fresh();
   const position = samplePosition();
