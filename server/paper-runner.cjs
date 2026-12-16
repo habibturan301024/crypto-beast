@@ -400,6 +400,9 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const exitCostRates = {spreadRate:spreadRate/2,impactRate:executionImpactRate(candle,p.notional)};
   const extraExecutionCostRate = exitCostRates.spreadRate + exitCostRates.impactRate;
   p.estimatedExitCostRate = SLIP + extraExecutionCostRate;
+  const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
+  p.markPrice = candle.close;
+  p.unrealized = (executableMark - p.entry) * p.qty * direction;
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
@@ -422,9 +425,6 @@ function updatePosition(s, p, candle, marketQuality = null) {
     executePaperExit(s,p,p.take,"Take-profit",candle,marketQuality,exitCostRates);
     return;
   }
-  const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
-  p.markPrice = candle.close;
-  p.unrealized = (executableMark - p.entry) * p.qty * direction;
   const openedAt = Number.isFinite(p.openedAt) ? p.openedAt : Date.parse(p.opened);
   const candleCloseTime = candle.time + CANDLE_MS;
   if (Number.isFinite(openedAt) && candleCloseTime - openedAt >= MAX_HOLD_MS) {
