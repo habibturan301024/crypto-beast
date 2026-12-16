@@ -581,3 +581,12 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
 });
+
+
+test("strategy backtest mirrors the runner's same and next candle re-entry cooldown", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity/);
+  assert.match(source, /lastClosedAt = exitTime/);
+  assert.match(source, /bar\.time - lastClosedAt > CANDLE_MS_FOR_TEST/);
+});
