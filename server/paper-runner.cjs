@@ -330,6 +330,18 @@ function verifyAuditTrail(records) {
   return {valid:true,records:records.length,head:previousHash};
 }
 function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}, closeQty = p.qty) {
+  // Reject malformed accounting inputs before changing cooldowns, balances, positions or audit history.
+  if (!s || !p || !Number.isFinite(price) || price <= 0 ||
+      !Number.isFinite(p.qty) || p.qty <= 0 ||
+      !Number.isFinite(p.notional) || p.notional <= 0 ||
+      !Number.isFinite(p.margin) || p.margin < 0 ||
+      !Number.isFinite(p.fee) || p.fee < 0 ||
+      !Number.isFinite(forcedFee) || forcedFee < 0 ||
+      !Number.isFinite(closeQty) || closeQty <= 0 || closeQty > p.qty + 1e-9 ||
+      !exitCostRates || typeof exitCostRates !== "object" ||
+      (exitCostRates.spreadRate !== undefined && (!Number.isFinite(exitCostRates.spreadRate) || exitCostRates.spreadRate < 0)) ||
+      (exitCostRates.impactRate !== undefined && (!Number.isFinite(exitCostRates.impactRate) || exitCostRates.impactRate < 0)) ||
+      (p.fundingPaid !== undefined && (!Number.isFinite(p.fundingPaid) || p.fundingPaid < 0))) return null;
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
