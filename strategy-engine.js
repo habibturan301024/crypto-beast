@@ -606,8 +606,7 @@
       learningTrades:chosen.learningTrades,
       learningAvgReturn:chosen.learningAvgReturn, learningAdjustment:chosen.learningAdjustment,
       fallback:!hasTrainingEvidence,
-      reason:!hasTrainingEvidence ? "Eğitim verisinde yeterli kanıt yok" :
-        !hasTrainingEvidence ? "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı" :
+      reason:!hasTrainingEvidence ? "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı" :
         validationStats.trades < MIN_VALIDATION_TRADES ? "Bağımsız doğrulama döneminde en az 15 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
         !patternPass ? "Geçmiş mumlarda aynı piyasa koşulunda tekrarlayan zarar örüntüsü bulundu" :
