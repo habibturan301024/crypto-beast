@@ -38,11 +38,11 @@ Cihazdaki canlı WebSocket taraması uygulama açıkken çalışır. Arka plan b
 
 
 ## Strateji araştırma motoru
-Motor son 300 kapanmış mumu kullanarak üç EMA/RSI varyantını karşılaştırır. Sinyaller, testte sonraki mum fiyatından değerlendirilir; komisyon, kayma, stop-loss ve take-profit varsayımları dahildir. En az üç tamamlanmış test işlemi yoksa sistem varsayılan EMA 9/21 varyantına döner. Bu basit araştırma/backtest modülüdür; makine öğrenmesi veya kâr garantisi değildir.
+Motor en fazla 1.800 kapanmış mumu kullanarak 12 deterministik araştırma adayını karşılaştırır: dokuz EMA/RSI trend devam varyantı ve üç Bollinger-z-skoru/RSI ortalamaya dönüş varyantı. Ortalamaya dönüş adayları yalnızca girişten önceki kapanmış mumlarla yatay rejim doğrulandığında sinyal üretebilir; Spot uzun yönle, Futures uzun/kısa yönlerle test edilir. Sinyaller sonraki mum açılışında değerlendirilir; komisyon, kayma, spread, kotasyon hacmine bağlı tahmini piyasa etkisi, stop-loss, take-profit ve mevcutsa fonlama maliyeti testlere dahil edilir. Bu parametre araması deterministik araştırmadır; makine öğrenmesi veya kâr garantisi değildir.
 
 
 ### Ayrı doğrulama penceresi
-Strateji varyantları, son 300 mumun ilk %60'ı dışında kalan son %40'lık bölümde (indikatör ısınma geçmişi korunarak) puanlanır. Spot ve Futures için ayrı mum serileri ve ayrı strateji panelleri kullanılır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş fill varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
+Strateji seçimi, en az 1.200 mumluk örneklemde ilk %60 eğitim ve sonraki %40 doğrulama pencerelerini ayırır; ayrıca 600 mum eğitim / 200 mum ileri test / 200 mum adım varsayılanlarıyla en az üç ayrık walk-forward katı aranır. Her katmanda parametreler yalnızca geçmiş eğitim penceresinde seçilir; daha sonraki test penceresi bağımsız değerlendirilir. Spot ve Futures ayrı araştırılır. Üretim adayı onayı ayrıca maliyet stresini, en az iki yeterli örnekli piyasa rejimini ve çok ajanlı risk/kanıt denetimini geçmek zorundadır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş dolum varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
 
 
 ## Risk and performance controls
