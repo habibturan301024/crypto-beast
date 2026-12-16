@@ -952,6 +952,18 @@ test("cost stress research reports base, moderate and severe execution-cost scen
  assert.ok(result.scenarios[1].feeRate>result.scenarios[0].feeRate);
  assert.ok(result.scenarios[2].slippageRate>result.scenarios[1].slippageRate);
 });
+test("snapshot spread is multiplied exactly once in execution-cost stress",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:0.001,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.scenarios[0].spreadRate,0.001);
+ assert.equal(result.scenarios[1].spreadRate,0.0015);
+ assert.equal(result.scenarios[2].spreadRate,0.002);
+});
 test("futures cost stress only claims funding stress when historical funding events are supplied",()=>{
  const bars=Array.from({length:500},(_,i)=>{
   const close=100+i*0.025+Math.sin(i/4)*0.35;
