@@ -693,3 +693,12 @@ test("paper account equity includes estimated exit fees for open positions", () 
   assert.match(equitySource, /p\.qty \* mark \* FEE/);
   assert.match(equitySource, /p\.margin \+ \(p\.unrealized \|\| 0\) - estimatedExitFee/);
 });
+
+
+test("dashboard drawdown is measured against account equity, not accumulated profit", () => {
+  const fs = require("node:fs");
+  const dashboard = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  assert.match(dashboard, /function stats\(items, initialCapital = 100\)/);
+  assert.match(dashboard, /curve=Number\.isFinite\(initialCapital\)&&initialCapital>0\?initialCapital:100,peak=curve,dd=0/);
+  assert.match(dashboard, /stats\(history,Number\(data\.initial\)\|\|100\)/);
+});
