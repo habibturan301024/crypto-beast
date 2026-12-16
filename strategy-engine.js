@@ -618,6 +618,26 @@
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
 
+  function aggregateWalkForwardMetrics(folds) {
+    let equity = 1, peak = 1, maxDrawdown = 0;
+    for (const fold of Array.isArray(folds) ? folds : []) {
+      if (!fold || !Number.isFinite(fold.validationReturn) || fold.validationReturn <= -1 ||
+          !Number.isFinite(fold.validationDrawdown) || fold.validationDrawdown < 0 || fold.validationDrawdown >= 1) {
+        return { valid:false, compoundedReturn:null, maxDrawdown:null };
+      }
+      // The fold's local peak is at least its starting equity. Using the
+      // starting equity as that peak gives a conservative cross-fold drawdown bound.
+      const worstCaseTrough = equity * (1 - fold.validationDrawdown);
+      maxDrawdown = Math.max(maxDrawdown, peak > 0 ? (peak - worstCaseTrough) / peak : 0);
+      equity *= 1 + fold.validationReturn;
+      if (!Number.isFinite(equity) || equity <= 0) {
+        return { valid:false, compoundedReturn:null, maxDrawdown:null };
+      }
+      peak = Math.max(peak, equity);
+      maxDrawdown = Math.max(maxDrawdown, peak > 0 ? (peak - equity) / peak : 0);
+    }
+    return { valid:true, compoundedReturn:equity - 1, maxDrawdown };
+  }
   function walkForwardResearch(input, kind, options = {}) {
     const bars = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     const trainSize = Number.isInteger(options.trainSize) ? options.trainSize : 600;
@@ -662,15 +682,16 @@
     }
     const validFolds=folds.filter(f=>f.selectedStrategy);
     const totalTrades=validFolds.reduce((sum,f)=>sum+f.validationTrades,0);
-    const compoundedReturn=validFolds.reduce((value,f)=>value*(1+f.validationReturn),1)-1;
+    const aggregate=aggregateWalkForwardMetrics(validFolds);
+    const compoundedReturn=aggregate.compoundedReturn;
     const wins=validFolds.filter(f=>f.passed).length;
-    const maxDrawdown=validFolds.reduce((value,f)=>Math.max(value,f.validationDrawdown||0),0);
-    const passed=validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
+    const maxDrawdown=aggregate.maxDrawdown;
+    const passed=aggregate.valid&&validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
       compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04;
-    return {ready:true,passed,reason:passed?"En az üç ayrık ileri dönem penceresinde tutarlı sonuç":"Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi",
+    return {ready:true,passed,reason:!aggregate.valid?"Walk-forward dönem getirisi veya düşüş verisi geçersiz":(passed?"En az üç ayrık ileri dönem penceresinde tutarlı sonuç":"Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi"),
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
