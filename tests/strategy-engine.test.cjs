@@ -61,6 +61,8 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(engineSource,/researchCandidates:researchRankings\.map/);
  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
  assert.match(dashboard,/veri RTT/);
+ assert.match(dashboard,/referans yaş/);
+ assert.match(dashboard,/Emir defteri/);
  assert.match(dashboard,/topResearchCandidates/);
  assert.match(dashboard,/selectedResearchCandidate/);
 });
