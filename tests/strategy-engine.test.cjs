@@ -775,10 +775,11 @@ test("coin scanner ranks aligned momentum and rejects flat or counter-trend cand
 test("agent review includes the coin scanner as a required entry gate", () => {
   const Agents = require("../agent-system.js");
   const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const marketBars=rising.map((close,i)=>({time:i*300000,open:close,high:close*1.001,low:close*0.999,close,volume:1000}));
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500},closes:rising,
     kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
-    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,7);
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,9);
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
 });
@@ -830,7 +831,7 @@ test("multi-agent review includes an independent skeptical auditor as a required
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
       sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,7);
+  assert.equal(review.total,9);
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
   assert.equal(review.agents.at(-1).ok,true);
 });
@@ -846,7 +847,7 @@ test("counter-thesis agent vetoes strong adverse movement and fails closed on we
   assert.equal(Agents.counterThesisAgent(adverseLong,"SIDEWAYS").ok,false);
 });
 
-test("counter-thesis agent is a mandatory seventh review gate", () => {
+test("counter-thesis agent remains mandatory alongside portfolio and anomaly gates", () => {
   const Agents = require("../agent-system.js");
   const closes = Array.from({length:120},(_,i)=>100+i*0.08+Math.sin(i/5)*0.2);
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,
@@ -855,7 +856,7 @@ test("counter-thesis agent is a mandatory seventh review gate", () => {
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
       sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,7);
+  assert.equal(review.total,9);
   assert.ok(review.agents.some(agent=>agent.name==="Karşı-tez araştırmacısı"));
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
 });
