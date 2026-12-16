@@ -53,7 +53,7 @@ test("paper risk protections and equity accounting remain explicit", () => {
   assert.match(app, /today>=4/);
   assert.match(app, /function dailyTradeCount\(\)/);
   assert.match(app, /localDayOf\(t\.closed\)!==state\.day/);
-  assert.match(app, /lossStreak\(\)>=3/);
+  assert.match(app, /lossStreak\(\)>=2/);
   assert.match(app, /DAILY_STOP/);
   assert.match(app, /p\.margin\+p\.unrealized,0/);
   assert.match(app, /dailyReport/);
