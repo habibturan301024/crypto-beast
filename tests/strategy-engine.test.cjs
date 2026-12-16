@@ -49,8 +49,9 @@ test("paper runner defers stop execution when no fresh executable order book exi
  const book={timestamp:now,midPrice:100,spreadPct:0.02,
   bids:[{price:99,quoteNotional:400}],asks:[{price:101,quoteNotional:1000}]};
  Paper.updatePosition(state,position,{...candle,time:now-300000},{orderBook:book,spreadPct:0.02});
- assert.equal(state.history.length,1);
- assert.ok(state.history[0].qty>3.9&&state.history[0].qty<4.1);
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
+ assert.ok(state.auditTrail[0].trade.qty>3.9&&state.auditTrail[0].trade.qty<4.1);
  assert.ok(position.qty>5.9&&position.qty<6.1);
  assert.equal(position.pendingExit.reason,"Stop-loss");
 });
