@@ -905,3 +905,28 @@ test("OKX ticker liquidity uses quote turnover for spot and marked base volume f
  assert.match(runner,/const volumeCcy24h = Number\(row\.volCcy24h\), snapshotAt = Number\(row\.ts\)/);
  assert.match(runner,/snapshotAgeMs < 0 \|\| snapshotAgeMs > 90000/);
 });
+
+test("walk-forward research fails closed when there are too few independent periods",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const result=Strategy.walkForwardResearch(Array.from({length:1000},(_,i)=>100+i*0.01),"spot");
+ assert.equal(result.ready,false);
+ assert.equal(result.passed,false);
+ assert.ok(result.requiredSample>=1200);
+});
+test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const bars=Array.from({length:1800},(_,i)=>({
+  time:i*300000,open:100+Math.sin(i/11)*2+i*0.001,
+  high:102+Math.sin(i/11)*2+i*0.001,low:98+Math.sin(i/11)*2+i*0.001,
+  close:100+Math.sin(i/11)*2+i*0.001
+ }));
+ const result=Strategy.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3});
+ assert.equal(result.ready,true);
+ assert.ok(result.folds.length>=3);
+ for(const fold of result.folds){
+  assert.equal(fold.trainEnd,fold.testStart);
+  assert.ok(fold.trainStart<fold.trainEnd);
+  assert.ok(fold.testEnd>fold.testStart);
+ }
+ for(let i=1;i<result.folds.length;i++)assert.ok(result.folds[i].testStart>=result.folds[i-1].testEnd);
+});
