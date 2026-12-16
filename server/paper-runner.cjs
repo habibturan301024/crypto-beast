@@ -428,18 +428,18 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
       if (!profile.tooVolatile) {
         const walletBalance = s[kind === "spot" ? "spot" : "futures"];
         const openRiskCash = s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
-        const spreadReserve = marketQuality && Number.isFinite(marketQuality.spreadPct) ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+        const spreadReserve = candleMarketQuality && Number.isFinite(candleMarketQuality.spreadPct) ? candleMarketQuality.spreadPct : MAX_SPREAD_PCT;
         const impactReserve = executionImpactRate(candle,walletBalance*(kind==="futures"?1:0.25));
         const sizingEstimate = Strategy.calculatePositionSize({equity:equity(s),balance:walletBalance,price:candle.close,
           stopPct:profile.stopPct,openRiskCash,riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,
           walletCapFraction:kind==="futures"?1:0.25,roundTripCostRate:2*(FEE+SLIP)+spreadReserve+2*impactReserve,minNotional:5});
         const estimatedOrderNotional = sizingEstimate ? sizingEstimate.notional : 0;
-        const executionAssumptions = {spreadRate:marketQuality && Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:undefined,
+        const executionAssumptions = {spreadRate:candleMarketQuality && Number.isFinite(candleMarketQuality.spreadPct)?candleMarketQuality.spreadPct:undefined,
           orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12,requireLiquidityImpact:true,requireFundingData:kind==="futures"};
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents, executionAssumptions);
         const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality:candleMarketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
         const executionFill=decision.side&&orderBook?
           Strategy.simulateBookFill(orderBook,decision.side,estimatedOrderNotional,Date.now(),0.8,candle.time+CANDLE_MS,60000):null;
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
@@ -458,7 +458,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
         if (decision.side && review.allowed && executionFill && executionFill.accepted) {
           const entryRegime = Strategy.classifyMarketRegime(workingBars.slice(0,-1).map(bar=>bar.close));
-          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle, entryRegime, executionFill);
+          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), candleMarketQuality, candle, entryRegime, executionFill);
         }
       }
     }
