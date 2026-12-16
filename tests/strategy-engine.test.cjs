@@ -1031,3 +1031,10 @@ test("cost stress does not claim liquidity impact was tested without order size 
  assert.equal(result.assumptions.marketImpactTested,false);
  assert.equal(result.assumptions.quoteVolumeCoverage,0);
 });
+
+
+test("strategy analysis forwards measured execution-cost inputs into holdout stress",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
+ assert.match(source,/\.\.\.costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents/);
+});
