@@ -138,9 +138,13 @@ test("execution auditor accepts fresh, narrow, sufficiently deep partial fills",
 
 test("performance analyst waits for ten closed strategy-specific paper trades",()=>{
  const decision={id:"mean-revert-A"};
- const result=agents.performanceAnalyst(decision,Array.from({length:9},(_,i)=>({
-  kind:"spot",strategyId:decision.id,net:1,returnPct:0.01,closed:new Date(i*1000).toISOString()
- })),"spot");
+ const completed=Array.from({length:9},(_,i)=>({
+  kind:"spot",strategyId:decision.id,positionClosed:true,net:1,returnPct:0.01,closed:new Date(i*1000).toISOString()
+ }));
+ const partials=Array.from({length:20},(_,i)=>({
+  kind:"spot",strategyId:decision.id,positionClosed:false,net:1,returnPct:0.01,closed:new Date((i+10)*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,[...completed,...partials],"spot");
  assert.equal(result.ok,true);
  assert.equal(result.ready,false);
  assert.equal(result.samples,9);
