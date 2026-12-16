@@ -133,6 +133,45 @@ test("execution auditor accepts fresh, narrow, sufficiently deep partial fills",
  assert.equal(result.fillRatio,0.82);
 });
 
+test("performance analyst waits for ten closed strategy-specific paper trades",()=>{
+ const decision={id:"mean-revert-A"};
+ const result=agents.performanceAnalyst(decision,Array.from({length:9},(_,i)=>({
+  kind:"spot",strategyId:decision.id,net:1,returnPct:0.01,closed:new Date(i*1000).toISOString()
+ })),"spot");
+ assert.equal(result.ok,true);
+ assert.equal(result.ready,false);
+ assert.equal(result.samples,9);
+});
+
+test("performance analyst vetoes mature negative, high-drawdown, and malformed strategy records",()=>{
+ const decision={id:"trend-A"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"spot",strategyId:decision.id,net:i<5?1:-2,returnPct:i<5?0.01:-0.02,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const poor=agents.performanceAnalyst(decision,trades,"spot");
+ assert.equal(poor.ok,false);
+ assert.equal(poor.ready,true);
+ const malformed=trades.map((trade,i)=>i===0?({...trade,returnPct:null}):trade);
+ const invalid=agents.performanceAnalyst(decision,malformed,"spot");
+ assert.equal(invalid.ok,false);
+ assert.equal(invalid.invalidRecords,1);
+});
+
+test("performance analyst accepts mature positive paper outcomes within risk limits",()=>{
+ const decision={id:"trend-B"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"futures",strategyId:decision.id,net:i<8?2:-1,returnPct:i<8?0.01:-0.005,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,trades,"futures");
+ assert.equal(result.ok,true);
+ assert.equal(result.ready,true);
+ assert.equal(result.samples,10);
+ assert.ok(result.profitFactor>=1.1);
+ assert.ok(result.maxDrawdown<=0.05);
+});
+
 test("agent review exposes a complete and internally consistent decision count", () => {
   const result = agents.review({
     decision:null, closes:[], kind:"spot", history:[], profile:null, context:{}
