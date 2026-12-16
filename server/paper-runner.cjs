@@ -313,7 +313,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
         const estimatedRiskCash = Math.min(equity(s) * RISK, Math.max(0,equity(s) * MAX_OPEN_RISK - s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)));
         const estimatedOrderNotional = Math.min(profile.stopPct > 0 ? estimatedRiskCash / profile.stopPct : 0, walletBalance * (kind === "futures" ? 1 : 0.25));
         const executionAssumptions = {spreadRate:marketQuality && Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:undefined,
-          orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12,requireLiquidityImpact:true};
+          orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12,requireLiquidityImpact:true,requireFundingData:kind==="futures"};
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents, executionAssumptions);
         const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
