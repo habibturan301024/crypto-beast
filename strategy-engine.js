@@ -111,8 +111,8 @@
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
-    const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : feeRate;
-    const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : slippageRate;
+    const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
+    const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
