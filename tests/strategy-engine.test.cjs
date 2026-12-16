@@ -999,3 +999,35 @@ test("doubled funding scenario is explicitly separated from execution-cost multi
  assert.equal(funding.feeRate,result.scenarios[1].feeRate);
  assert.equal(funding.slippageRate,result.scenarios[1].slippageRate);
 });
+
+
+test("OHLCV normalization preserves spread and quote-volume microstructure fields",()=>{
+ const bars=engine.normalizeBars([{time:1,open:10,high:11,low:9,close:10.5,volume:120,quoteVolume:1260,bidAskSpreadRate:0.001}]);
+ assert.equal(bars[0].volume,120);
+ assert.equal(bars[0].quoteVolume,1260);
+ assert.equal(bars[0].bidAskSpreadRate,0.001);
+});
+test("execution cost stress reports spread and liquidity impact assumptions",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,
+    quoteVolume:250000,bidAskSpreadRate:0.0008};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  orderNotionalQuote:1000,impactCoefficientBps:12
+ });
+ assert.equal(result.assumptions.spreadDataProvided,true);
+ assert.equal(result.assumptions.quoteVolumeCoverage,1);
+ assert.equal(result.assumptions.marketImpactTested,true);
+ assert.ok(result.scenarios[1].spreadRate>result.scenarios[0].spreadRate);
+ assert.ok(result.scenarios[2].impactCoefficientBps>result.scenarios[1].impactCoefficientBps);
+});
+test("cost stress does not claim liquidity impact was tested without order size and quote volume",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{impactCoefficientBps:12});
+ assert.equal(result.assumptions.marketImpactTested,false);
+ assert.equal(result.assumptions.quoteVolumeCoverage,0);
+});
