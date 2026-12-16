@@ -46,6 +46,8 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(source,/\/api\/v5\/public\/instruments\?instType=SWAP/);
  assert.match(source,/api\.binance\.com\/api\/v3\/aggTrades/);
  assert.match(source,/fapi\.binance\.com\/fapi\/v1\/aggTrades/);
+ assert.match(source,/Number\(trade\.T\)/);
+ assert.match(source,/Number\(trade\.p\)/);
  assert.match(source,/crossExchangeDivergencePct<=0\.005/);
  assert.match(source,/marketQuality\.crossExchangeValid===true/);
  assert.match(source,/Strategy\.simulateBookFill\(orderBook,decision\.side,estimatedOrderNotional,Date\.now\(\),0\.8,candle\.time\+CANDLE_MS,60000\)/);
