@@ -2,6 +2,43 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
+test("paper runner allocates a partial exit proportionally and preserves the open remainder",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:99,
+  entryCostBreakdown:{slippage:0.3,spread:0.5,impact:0.2},riskBudgetCash:10,opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const trade=Paper.recordClose(state,position,105,"Partial stop",0,123,{spreadRate:0.001,impactRate:0.001},4);
+ assert.equal(trade.qty,4);
+ assert.equal(trade.notional,400);
+ assert.equal(position.qty,6);
+ assert.equal(position.notional,600);
+ assert.equal(position.margin,600);
+ assert.equal(position.initialMargin,600);
+ assert.ok(Math.abs(position.fee-0.6)<1e-9);
+ assert.ok(Math.abs(position.riskBudgetCash-6)<1e-9);
+ assert.equal(state.positions.length,1);
+ assert.equal(state.history.length,1);
+ assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
+});
+
+test("paper runner executes only available order book depth on partial position exits",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const now=Date.now();
+ const position={id:"spot-ETHUSDT",kind:"spot",symbol:"ETHUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  entryCostBreakdown:{slippage:0.3,spread:0.5,impact:0.2},riskBudgetCash:10,opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const book={timestamp:now,midPrice:100,spreadPct:0.02,
+  bids:[{price:99,quoteNotional:400}],asks:[{price:101,quoteNotional:1000}]};
+ const candle={time:now-300000,close:95};
+ const trade=Paper.executePaperExit(state,position,95,"Stop-loss",candle,{orderBook:book},{spreadRate:0.01,impactRate:0.001});
+ assert.ok(trade.qty>3.9&&trade.qty<4.2);
+ assert.ok(position.qty>5.8&&position.qty<6.1);
+ assert.equal(state.positions.length,1);
+ assert.equal(state.history.length,1);
+});
+
 test("paper runner uses timestamped order book depth and cancels unfilled entry remainder",()=>{
  const fs=require("node:fs");
  const source=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
@@ -1262,7 +1299,7 @@ test("paper runner parses quote-currency candle turnover for liquidity impact es
 test("paper runner includes spread and market impact in entry, exit and open-position marks",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
  assert.match(runner,/const entryExecutionCostRate = SLIP \+ bookSpreadRate \+ bookImpactRate/);
- assert.match(runner,/recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time, exitCostRates\)/);
+ assert.match(runner,/executePaperExit\(s,p,p\.take,"Take-profit",candle,marketQuality,exitCostRates\)/);
  assert.match(runner,/const estimatedExit = candle\.close/);
  assert.match(runner,/const executableMark = candle\.close/);
  assert.match(runner,/updatePosition\(s, p, candle, candleMarketQuality\)/);
