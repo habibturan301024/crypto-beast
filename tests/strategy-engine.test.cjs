@@ -180,8 +180,8 @@ test("open-position equity does not double-charge entry fee", () => {
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.ok(app.includes("p.unrealized=raw-(p.qty*price*FEE)"));
   assert.ok(!app.includes("p.unrealized=raw-p.fee-"));
-  assert.ok(app.includes("Math.max(0,p.margin+gross-exitFee-liquidationFee)"));
-  assert.ok(app.includes("gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0)"));
+  assert.ok(app.includes("Math.max(0,p.margin+realizedGross-exitFee-liquidationFee)"));
+  assert.ok(app.includes("gross-fees-executionCosts-fundingPaid"));
 });
 
 test("funding payments debit longs and credit shorts at mark notional", () => {
@@ -206,7 +206,7 @@ test("paper app subscribes to public funding stream and tracks settlements", () 
 test("closed paper PnL includes funding and caps isolated-margin loss", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
-  assert.match(app, /gross-p\.fee-exitFee-liquidationFee-\(p\.fundingPaid\|\|0\)/);
+  assert.match(app, /gross-fees-executionCosts-fundingPaid/);
   assert.match(app, /Math\.max\(-\(p\.initialMargin\?\?p\.margin\)-p\.fee/);
   assert.match(app, /Math\.min\(Math\.max\(0,p\.margin\),p\.notional\*0\.005\)/);
 });
