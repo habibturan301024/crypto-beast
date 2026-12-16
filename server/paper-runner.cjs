@@ -203,6 +203,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
     ? marketQuality.spreadPct : MAX_SPREAD_PCT;
   const extraExecutionCostRate = spreadRate / 2 + executionImpactRate(candle,p.notional);
+  p.estimatedExitCostRate = SLIP + extraExecutionCostRate;
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
