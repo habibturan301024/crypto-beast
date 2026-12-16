@@ -438,6 +438,23 @@ test("adaptive strategy diagnostics are exposed for the app to explain why entri
 });
 
 
+test("strategy outcome comparison separates market types, regimes and sample confidence",()=>{
+ const summarize=engine.summarizeStrategyOutcomes;
+ const history=[];
+ for(let i=0;i<12;i++)history.push({strategyId:"trend-a",kind:"spot",net:0.4,gross:0.6,fees:0.1,executionCosts:0.05,fundingPaid:0.05,notional:100,returnPct:0.004,regime:i<6?"bull_trend":"range",closed:new Date(1700000000000+i*1000).toISOString()});
+ for(let i=0;i<3;i++)history.push({strategyId:"trend-a",kind:"futures",net:-0.2,gross:0.1,fees:0.1,executionCosts:0.1,fundingPaid:0.1,notional:100,returnPct:-0.002,regime:"bear_trend"});
+ const result=summarize(history);
+ const spot=result.find(x=>x.kind==="spot");
+ const futures=result.find(x=>x.kind==="futures");
+ assert.equal(spot.trades,12);
+ assert.equal(spot.sampleReady,true);
+ assert.equal(spot.passed,true);
+ assert.equal(spot.regimes.find(x=>x.regime==="bull_trend").trades,6);
+ assert.equal(spot.costDragBps,20);
+ assert.equal(futures.sampleReady,false);
+ assert.equal(futures.passed,false);
+});
+
 test("strategy learner consumes only matching attributed paper outcomes after enough samples", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
