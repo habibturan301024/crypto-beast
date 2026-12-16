@@ -22,12 +22,11 @@ test("flat market produces finite, non-trading backtest metrics", () => {
   assert.ok(Number.isFinite(stats.score) || stats.score === -Infinity);
 });
 
-test("flat-market selection safely falls back without inventing a signal", () => {
+test("flat-market strategy remains blocked until the deep research window is available", () => {
   const result = engine.analyze(Array.from({length: 180}, () => 100), "futures");
-  assert.equal(result.ready, true);
+  assert.equal(result.ready, false);
   assert.equal(result.side, null);
-  assert.equal(result.fallback, true);
-  assert.equal(result.id, engine.configs.find(x => x.fast === 9).id);
+  assert.equal(result.requiredSample, 1200);
 });
 
 test("trend continuation signal logic does not require a fresh EMA crossover", () => {
@@ -37,13 +36,13 @@ test("trend continuation signal logic does not require a fresh EMA crossover", (
   assert.doesNotMatch(source, /pf <= ps && fast > slow/);
 });
 
-test("analysis reports a separate out-of-sample validation window", () => {
-  const closes = Array.from({length: 180}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+test("analysis reports a large independent out-of-sample validation window", () => {
+  const closes = Array.from({length: 1800}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const result = engine.analyze(closes, "futures");
   assert.equal(result.ready, true);
-  assert.equal(result.validationSize, 72);
-  assert.equal(result.validationStart, 108);
-  assert.equal(result.sampleSize, 180);
+  assert.equal(result.validationSize, 720);
+  assert.equal(result.validationStart, 1080);
+  assert.equal(result.sampleSize, 1800);
 });
 
 test("paper risk protections and equity accounting remain explicit", () => {
