@@ -302,11 +302,17 @@
     const warmup = cfg.slow + 16;
     const validation = sample.slice(Math.max(0, split - warmup));
     const validationStart = Math.max(0, split - warmup);
-    const validationStats = backtest(validation, cfg, kind, split - validationStart, fundingEvents);
+    const validationStartTime = sample[split].time;
+    const validationEndTime = sample[sample.length-1].time + CANDLE_MS_FOR_TEST;
+    const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
+    const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents);
+    const costStress = costStressTest(validation, cfg, kind, {
+      tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents
+    });
     const hasEvidence = hasTrainingEvidence && validationStats.trades >= MIN_VALIDATION_TRADES;
     const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
-      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass;
+      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass && costStress.passed;
     const signalProfile = riskProfile(closes);
     const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
     const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
@@ -316,7 +322,7 @@
     return { ready:true, id:cfg.id, side:qualityPass && patternPass && !signalProfile.tooVolatile
         ? proposedSide : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
-      maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
+      maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,\n      costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
