@@ -702,3 +702,16 @@ test("dashboard drawdown is measured against account equity, not accumulated pro
   assert.match(dashboard, /curve=Number\.isFinite\(initialCapital\)&&initialCapital>0\?initialCapital:100,peak=curve,dd=0/);
   assert.match(dashboard, /stats\(history,Number\(data\.initial\)\|\|100\)/);
 });
+
+
+test("Futures funding refreshes are concurrency-limited and isolated per position", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("async function processFunding(s)");
+  const end = runner.indexOf("\nasync function main()", start);
+  const source = runner.slice(start, end);
+  assert.match(source, /await Promise\.all\(positions\.map/);
+  assert.match(source, /await acquireMarketSlot\(\)/);
+  assert.match(source, /finally \{\s*releaseMarketSlot\(\)/);
+  assert.match(source, /catch \(error\) \{\s*s\.errors\.push\("funding "/);
+});
