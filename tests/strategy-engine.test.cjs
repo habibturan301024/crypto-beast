@@ -1058,3 +1058,18 @@ test("cost research labels current spread as a proxy rather than historical spre
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/spreadSource:bars\.some\(bar=>Number\.isFinite\(bar\.bidAskSpreadRate\)\)\?"historical_candle_data":\(Number\.isFinite\(options\.spreadRate\)\?"current_snapshot_proxy":"not_provided"\)/);
 });
+
+
+test("production cost approval fails closed when quote-volume coverage is insufficient",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.assumptions.spreadDataProvided,true);
+ assert.equal(result.assumptions.marketImpactTested,false);
+ assert.equal(result.passed,false);
+ assert.match(result.reason,/kotasyon hacmi/);
+});
