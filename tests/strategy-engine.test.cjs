@@ -365,14 +365,15 @@ test("strategy learner consumes only matching attributed paper outcomes after en
 });
 
 
-test("multi-agent coordinator requires trend, signal, risk, and learning approval", () => {
+test("multi-agent coordinator requires scanner, trend, signal, risk, and learning approval", () => {
   const agents = require("../agent-system.js");
   const closes = Array.from({length:120}, (_, i) => 100 + i * 0.08 + Math.sin(i / 5) * 0.2);
   const decision = {side:"LONG",id:engine.configs[0].id,qualityPass:true};
   const profile = engine.riskProfile(closes);
   const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
     context:{feedFresh:true,dailyStopped:false,openPositions:0}});
-  assert.equal(allowed.total,4);
+  assert.equal(allowed.total,5);
+  assert.ok(allowed.agents.some(x=>x.name==="Coin tarayıcı"));
   assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
   assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
   assert.ok(allowed.agents.some(x=>x.name==="Risk koruyucusu"));
