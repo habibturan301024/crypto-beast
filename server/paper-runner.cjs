@@ -17,7 +17,7 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, candleInterval: "15m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, lastProcessed: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
@@ -26,8 +26,8 @@ function loadState() {
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
     const state = { ...fresh(), ...x, candles: x.candles || {}, lastProcessed: x.lastProcessed || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
-    // Do not mix the previous 1-minute close history with the new 15-minute strategy series.
-    if (x.candleInterval !== "15m") {
+    // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
+    if (x.candleInterval !== "5m") {
       state.candles = {};
       state.lastProcessed = {};
       state.candleInterval = "15m";
@@ -53,7 +53,7 @@ async function getJson(url) {
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
-  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=15m&limit=300");
+  const payload = await getJson("https://www.okx.com/api/v5/market/candles?instId=" + pair + "&bar=5m&limit=300");
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code));
   return payload.data.filter(r => r[8] === "1").map(r => ({
     time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
@@ -85,7 +85,7 @@ function rollDay(s) {
 function riskReason(s) {
   rollDay(s);
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
-  if (loss >= DAILY_STOP) return "Günlük %3 sanal zarar sınırı";
+  if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
   return null;
 }
 function recordClose(s, p, price, reason, forcedFee = 0) {
