@@ -104,9 +104,12 @@
  function performanceAnalyst(decision,history,kind){
   const name="Performans analisti";
   if(!decision||!decision.id)return {name,ok:false,reason:"Performans için strateji kimliği yok"};
-  const rows=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&
-    Number.isFinite(t.net)&&Number.isFinite(t.returnPct)&&t.returnPct>-1)
-    .sort((a,b)=>Date.parse(a.closed||"")-Date.parse(b.closed||"")).slice(-30);
+  const candidates=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id);
+  const invalidRecords=candidates.filter(t=>!Number.isFinite(t.net)||!Number.isFinite(t.returnPct)||
+    t.returnPct<=-1||!Number.isFinite(Date.parse(t.closed||""))).length;
+  if(invalidRecords>0)return {name,ok:false,ready:false,samples:candidates.length,invalidRecords,
+    reason:"Strateji paper geçmişinde eksik veya geçersiz işlem kaydı var; performans onayı reddedildi"};
+  const rows=candidates.sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)).slice(-30);
   if(rows.length<10)return {name,ok:true,ready:false,samples:rows.length,
     reason:"Gerçek paper işlem geçmişinde en az 10 örnek bekleniyor; bu kapı henüz veto üretmiyor"};
   let wins=0,losses=0,net=0,equity=1,peak=1,maxDrawdown=0;
