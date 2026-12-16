@@ -239,6 +239,9 @@
         profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
     });
     const base=results[0], moderate=results[1];
+    const fundingStress=results.find(result=>result.id==="funding_2x")||null;
+    const fundingStressPass=kind!=="futures"||!options.requireFundingData||
+      (!!fundingStress&&fundingStress.trades>=5&&fundingStress.netReturn>0&&fundingStress.profitFactor>=1.05&&fundingStress.maxDrawdown<=0.05);
     const quoteVolumeCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0).length/bars.length:0;
     const historicalSpreadCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.bidAskSpreadRate)).length/bars.length:0;
     const spreadDataProvided=historicalSpreadCoverage>0||(Number.isFinite(options.spreadRate)&&options.spreadRate>=0);
@@ -247,9 +250,9 @@
     const fundingDataPass=kind!=="futures"||!options.requireFundingData||fundingEvents.length>=2;
     const liquidityDataPass=!options.requireLiquidityImpact||(marketImpactTested&&spreadDataProvided);
     const executionDataPass=liquidityDataPass&&fundingDataPass;
-    const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05&&moderate.profitFactor>=1.05&&executionDataPass;
-    return {ready:bars.length>=300,passed,reason:!fundingDataPass?"Vadeli işlem fonlama geçmişi yetersiz":(!liquidityDataPass?"Spread veya kotasyon hacmi kapsamı gerçekçi yürütme maliyeti doğrulaması için yetersiz":(passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı")),
-      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided,quoteVolumeCoverage,marketImpactTested,historicalSpreadCoverage,spreadSource,requireLiquidityImpact:!!options.requireLiquidityImpact,requireFundingData:!!options.requireFundingData,fundingDataPass},scenarios:results};
+    const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05&&moderate.profitFactor>=1.05&&executionDataPass&&fundingStressPass;
+    return {ready:bars.length>=300,passed,reason:!fundingDataPass?"Vadeli işlem fonlama geçmişi yetersiz":(!fundingStressPass?"İki kat fonlama maliyeti stresinde strateji yeterli sonucu koruyamadı":(!liquidityDataPass?"Spread veya kotasyon hacmi kapsamı gerçekçi yürütme maliyeti doğrulaması için yetersiz":(passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı"))),
+      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided,quoteVolumeCoverage,marketImpactTested,historicalSpreadCoverage,spreadSource,requireLiquidityImpact:!!options.requireLiquidityImpact,requireFundingData:!!options.requireFundingData,fundingDataPass,fundingStressPass},scenarios:results};
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function entryContextAt(bars, index, side) {
