@@ -830,7 +830,7 @@ test("multi-agent review includes an independent skeptical auditor as a required
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
       sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,6);
+  assert.equal(review.total,7);
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
   assert.equal(review.agents.at(-1).ok,true);
 });
