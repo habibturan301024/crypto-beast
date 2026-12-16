@@ -118,11 +118,12 @@
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
     const configuredSpreadRate = Number.isFinite(costOptions.spreadRate) && costOptions.spreadRate >= 0 ? costOptions.spreadRate : 0;
+    const spreadMultiplier = Number.isFinite(costOptions.spreadMultiplier) && costOptions.spreadMultiplier >= 0 ? costOptions.spreadMultiplier : 1;
     const impactCoefficient = Number.isFinite(costOptions.impactCoefficientBps) && costOptions.impactCoefficientBps >= 0 ? costOptions.impactCoefficientBps / 10000 : 0;
     const orderNotionalQuote = Number.isFinite(costOptions.orderNotionalQuote) && costOptions.orderNotionalQuote > 0 ? costOptions.orderNotionalQuote : 0;
     const maxImpactRate = Number.isFinite(costOptions.maxImpactRate) && costOptions.maxImpactRate >= 0 ? costOptions.maxImpactRate : 0.02;
     const executionCostRate = bar => {
-      const spread = Number.isFinite(bar.bidAskSpreadRate) ? bar.bidAskSpreadRate : configuredSpreadRate;
+      const spread = (Number.isFinite(bar.bidAskSpreadRate) ? bar.bidAskSpreadRate : configuredSpreadRate) * spreadMultiplier;
       const participation = orderNotionalQuote > 0 && Number.isFinite(bar.quoteVolume) && bar.quoteVolume > 0
         ? Math.min(1, orderNotionalQuote / bar.quoteVolume) : 0;
       const impact = Math.min(maxImpactRate, impactCoefficient * Math.sqrt(participation));
@@ -232,9 +233,9 @@
       const spreadRate = (Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0)*scenario.spreadMultiplier;
       const impactCoefficientBps = (Number.isFinite(options.impactCoefficientBps)&&options.impactCoefficientBps>=0?options.impactCoefficientBps:0)*scenario.impactMultiplier;
       const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
-        spreadRate,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
+        spreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
       return {id:scenario.id,feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
-        spreadRate,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
+        spreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
         profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
     });
     const base=results[0], moderate=results[1];
