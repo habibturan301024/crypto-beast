@@ -103,7 +103,11 @@
         const { open, high, low, close } = x;
         if ([open,high,low,close].some(value => value <= 0) ||
             high < Math.max(open, close) || low > Math.min(open, close) || high < low) return;
-        bar = { time:Number.isFinite(x.time) ? x.time : i, open, high, low, close };
+        bar = { time:Number.isFinite(x.time) ? x.time : i, open, high, low, close,
+          volume:Number.isFinite(x.volume)&&x.volume>=0?x.volume:undefined,
+          quoteVolume:Number.isFinite(x.quoteVolume)&&x.quoteVolume>=0?x.quoteVolume:
+            (Number.isFinite(x.volCcy)&&x.volCcy>=0?x.volCcy:undefined),
+          bidAskSpreadRate:Number.isFinite(x.bidAskSpreadRate)&&x.bidAskSpreadRate>=0?x.bidAskSpreadRate:undefined };
       }
       // Duplicate candle timestamps are replaced by the latest valid observation.
       byTime.set(bar.time, bar);
@@ -113,12 +117,25 @@
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
+    const configuredSpreadRate = Number.isFinite(costOptions.spreadRate) && costOptions.spreadRate >= 0 ? costOptions.spreadRate : 0;
+    const impactCoefficient = Number.isFinite(costOptions.impactCoefficientBps) && costOptions.impactCoefficientBps >= 0 ? costOptions.impactCoefficientBps / 10000 : 0;
+    const orderNotionalQuote = Number.isFinite(costOptions.orderNotionalQuote) && costOptions.orderNotionalQuote > 0 ? costOptions.orderNotionalQuote : 0;
+    const maxImpactRate = Number.isFinite(costOptions.maxImpactRate) && costOptions.maxImpactRate >= 0 ? costOptions.maxImpactRate : 0.02;
+    const executionCostRate = bar => {
+      const spread = Number.isFinite(bar.bidAskSpreadRate) ? bar.bidAskSpreadRate : configuredSpreadRate;
+      const participation = orderNotionalQuote > 0 && Number.isFinite(bar.quoteVolume) && bar.quoteVolume > 0
+        ? Math.min(1, orderNotionalQuote / bar.quoteVolume) : 0;
+      const impact = Math.min(maxImpactRate, impactCoefficient * Math.sqrt(participation));
+      return Math.max(0, spread / 2 + impact);
+    };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
       const direction = position.side === "LONG" ? 1 : -1;
-      const exit = exitRaw * (position.side === "LONG" ? 1 - slippageRate : 1 + slippageRate);
+      const exitBar = bars.find(bar=>bar.time===exitTime) || {bidAskSpreadRate:undefined,quoteVolume:undefined};
+      const exitCost = slippageRate + executionCostRate(exitBar);
+      const exit = exitRaw * (position.side === "LONG" ? 1 - exitCost : 1 + exitCost);
       const netReturn = (exit - position.entry) / position.entry * direction -
         feeRate - (exit / position.entry) * feeRate - position.fundingCostPct;
       cash *= 1 + netReturn;
@@ -152,7 +169,7 @@
           finish(position.take, "take", bar.time);
           closedThisBar = true;
         } else if (i - position.openIndex >= 12) {
-          const estimate = (bar.close * (long ? 1 - slippageRate : 1 + slippageRate) - position.entry) /
+          const estimate = (bar.close * (long ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) /
             position.entry * (long ? 1 : -1) - feeRate - feeRate * bar.close / position.entry -
             position.fundingCostPct;
           if (estimate >= 0) {
@@ -167,7 +184,8 @@
         const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
-          const entry = rawEntry * (side === "LONG" ? 1 + slippageRate : 1 - slippageRate);
+          const entryCost = slippageRate + executionCostRate(bar);
+          const entry = rawEntry * (side === "LONG" ? 1 + entryCost : 1 - entryCost);
           const stopPct = profile.stopPct, takePct = profile.takePct;
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
             take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
@@ -180,7 +198,7 @@
         }
       }
       const marked = position
-        ? cash * (1 + (bar.close - position.entry) / position.entry *
+        ? cash * (1 + (bar.close * (position.side === "LONG" ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) / position.entry *
             (position.side === "LONG" ? 1 : -1) - feeRate - (bar.close / position.entry) * feeRate -
             position.fundingCostPct)
         : cash;
@@ -204,16 +222,19 @@
     const baseSlip = Number.isFinite(options.slippageRate) && options.slippageRate >= 0 ? options.slippageRate : SLIP;
     const start = Number.isInteger(options.tradeStartIndex) ? options.tradeStartIndex : cfg.slow + 16;
     const scenarios = [
-      {id:"base",feeMultiplier:1,slippageMultiplier:1,fundingMultiplier:1},
-      {id:"moderate_cost",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:1},
-      {id:"severe_cost",feeMultiplier:2,slippageMultiplier:2,fundingMultiplier:1},
-      ...(kind === "futures" && fundingEvents.length ? [{id:"funding_2x",feeMultiplier:1.5,slippageMultiplier:1.5,fundingMultiplier:2}] : [])
+      {id:"base",feeMultiplier:1,slippageMultiplier:1,spreadMultiplier:1,impactMultiplier:1,fundingMultiplier:1},
+      {id:"moderate_cost",feeMultiplier:1.5,slippageMultiplier:1.5,spreadMultiplier:1.5,impactMultiplier:1.5,fundingMultiplier:1},
+      {id:"severe_cost",feeMultiplier:2,slippageMultiplier:2,spreadMultiplier:2,impactMultiplier:2,fundingMultiplier:1},
+      ...(kind === "futures" && fundingEvents.length ? [{id:"funding_2x",feeMultiplier:1.5,slippageMultiplier:1.5,spreadMultiplier:1.5,impactMultiplier:1.5,fundingMultiplier:2}] : [])
     ];
     const results = scenarios.map(scenario => {
       const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
-      const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier});
+      const spreadRate = (Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0)*scenario.spreadMultiplier;
+      const impactCoefficientBps = (Number.isFinite(options.impactCoefficientBps)&&options.impactCoefficientBps>=0?options.impactCoefficientBps:0)*scenario.impactMultiplier;
+      const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
+        spreadRate,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
       return {id:scenario.id,feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
-        fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
+        spreadRate,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
         profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
     });
     const base=results[0], moderate=results[1];
