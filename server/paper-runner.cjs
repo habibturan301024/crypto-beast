@@ -255,8 +255,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
   s.ohlc[key] = workingBars;
   s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
-async function processFunding(s) {
-  s.errors = Array.isArray(s.errors) ? s.errors : [];
+async function processFunding(s, errors = []) {
   const now = Date.now();
   const positions = s.positions.filter(p => p.kind === "futures");
   await Promise.all(positions.map(async p => {
@@ -301,7 +300,7 @@ async function processFunding(s) {
         recordClose(s, p, mark, "Tahmini likidasyon", fee);
       }
     } catch (error) {
-      s.errors.push("funding " + p.symbol + ": " + error.message);
+      errors.push("funding " + p.symbol + ": " + error.message);
     } finally {
       releaseMarketSlot();
     }
@@ -326,7 +325,9 @@ async function main() {
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
-  try { await processFunding(s); } catch (e) { errors.push("funding: " + e.message); }
+  const fundingErrors = [];
+  try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
+  errors.push(...fundingErrors);
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
