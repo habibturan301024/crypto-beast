@@ -39,6 +39,31 @@
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
     return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.008 };
   }
+  function calculatePositionSize(options = {}) {
+    const equity = options.equity, balance = options.balance, price = options.price;
+    const stopPct = options.stopPct, openRiskCash = options.openRiskCash ?? 0;
+    const riskFraction = options.riskFraction ?? 0.0035;
+    const maxOpenRiskFraction = options.maxOpenRiskFraction ?? 0.0105;
+    const walletCapFraction = options.walletCapFraction ?? 1;
+    const roundTripCostRate = options.roundTripCostRate ?? 0;
+    const minNotional = options.minNotional ?? 5;
+    const values = [equity,balance,price,stopPct,openRiskCash,riskFraction,maxOpenRiskFraction,walletCapFraction,roundTripCostRate,minNotional];
+    if (values.some(value => !Number.isFinite(value)) || equity <= 0 || balance < 0 || price <= 0 ||
+        stopPct <= 0 || stopPct >= 1 || openRiskCash < 0 || riskFraction <= 0 ||
+        maxOpenRiskFraction <= 0 || walletCapFraction <= 0 || roundTripCostRate < 0 || minNotional < 0) return null;
+    const remainingRisk = Math.max(0, equity * maxOpenRiskFraction - openRiskCash);
+    const riskCash = Math.min(equity * riskFraction, remainingRisk);
+    const perUnitRiskRate = stopPct + roundTripCostRate;
+    if (!(riskCash > 0) || !(perUnitRiskRate > 0)) return null;
+    const riskLimitedNotional = riskCash / perUnitRiskRate;
+    const notional = Math.min(riskLimitedNotional, balance * walletCapFraction);
+    if (!Number.isFinite(notional) || notional < minNotional) return null;
+    const qty = notional / price;
+    const stopLossCash = notional * stopPct;
+    const estimatedCostsCash = notional * roundTripCostRate;
+    return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash:stopLossCash+estimatedCostsCash,
+      remainingRisk,roundTripCostRate};
+  }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !Number.isFinite(position.qty) || position.qty <= 0) return null;
     const maintenance = position.notional * maintenanceRate;
@@ -437,6 +462,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
