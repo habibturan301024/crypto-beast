@@ -25,6 +25,17 @@
     $("remoteBotOpen").textContent=String(positions.length);
     $("spotBalance").textContent=money(data.spot);
     $("futuresBalance").textContent=money(data.futures);
+    const lockedMargin=positions.reduce((sum,p)=>sum+(Number(p.margin)||0),0);
+    const floatingNet=positions.reduce((sum,p)=>{
+      const mark=Number(p.markPrice)||Number(p.entry),qty=Number(p.qty)||0;
+      const direction=p.side==="LONG"?1:-1;
+      const gross=(mark-Number(p.entry))*qty*direction;
+      const estimatedExitFee=qty*mark*0.001;
+      return sum+gross-(Number(p.fee)||0)-estimatedExitFee-(Number(p.fundingPaid)||0);
+    },0);
+    $("lockedMargin").textContent=money(lockedMargin);
+    $("floatingPnl").textContent=money(floatingNet);
+    $("floatingPnl").className=""+(floatingNet>=0?"green":"red");
     const lastRun=Date.parse(data.lastRunAt||"");
     const fresh=Number.isFinite(lastRun)&&Date.now()-lastRun<=15*60*1000;
     const status=!Number.isFinite(lastRun)?"İlk çalışma bekleniyor":!fresh?"Güncelleme gecikti":data.status==="active"?"Tek bot aktif":data.status==="degraded"?"Veri bağlantısı kısmi":"Bot beklemede";
@@ -36,14 +47,15 @@
     $("agentSummary").textContent=data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||4)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.";
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
-      const floating=(current-Number(p.entry))*qty*dir-(Number(p.fundingPaid)||0);
+      const grossFloating=(current-Number(p.entry))*qty*dir;
+      const floating=grossFloating-(Number(p.fee)||0)-qty*current*0.001-(Number(p.fundingPaid)||0);
       const pct=Number(p.notional)>0?floating/Number(p.notional)*100:0;
       const fields=[["Giriş",price(p.entry)],["Son fiyat",price(current)],["Miktar",qty.toPrecision(7)],["Nominal",money(p.notional)],["Teminat",money(p.margin)],["Ücret",money(p.fee)],["Stop-loss",price(p.stop)],["Take-profit",price(p.take)],["Fonlama",money(p.fundingPaid||0)],["Tahmini tasfiye",p.liquidationPrice?price(p.liquidationPrice):"—"]];
       return '<div class="trade-card"><div class="trade-head"><div><b>'+esc(p.symbol)+' · '+esc(p.side)+' · '+esc(String(p.kind||"").toUpperCase())+'</b><div class="note">'+esc(p.leverage||1)+'x · Açılış '+date(p.opened)+'</div></div><b class="'+(floating>=0?"green":"red")+'">'+money(floating)+'<small>'+pct.toFixed(2)+'%</small></b></div><div class="detail-grid">'+fields.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">Strateji: '+esc(p.strategyId||"Belirtilmemiş")+'</p></div>';
     }).join(""):'<div class="empty-state">Şu anda açık sanal pozisyon yok.</div>';
     $("remoteHistory").innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Giriş",price(t.entry)],["Çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt K/Z",money(t.gross)],["Ücret",money(t.fees)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
     const s=stats(history),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
-    const rows=[["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
+    const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
     $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");
   }
   async function refresh() {
