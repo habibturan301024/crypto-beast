@@ -143,6 +143,7 @@
    signalAgent(decision,closes),
    riskAgent(profile,context),
    criticAgent(decision,history,kind,context),
+   counterThesisAgent(closes,decision&&decision.side),
    skepticAgent(decision)
   ];
   const allowed=agents.every(a=>a.ok);
