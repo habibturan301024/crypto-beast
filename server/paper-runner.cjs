@@ -245,7 +245,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
-        s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
+        s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
           strategyId:decision.id, qualityPass:decision.qualityPass,
           historicalLearning:decision.historicalLearning||null };
