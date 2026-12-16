@@ -80,10 +80,39 @@ function releaseMarketSlot() {
   const next = marketRequestWaiters.shift();
   if (next) next();
 }
-async function getJson(url) {
-  const response = await fetch(url, { headers: { "User-Agent": "CryptoBeast-Paper/1.0" }, signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error("Market data HTTP " + response.status);
-  return response.json();
+function isRetryableMarketError(error) {
+  const status = Number(error && error.status);
+  if (Number.isFinite(status)) return status === 408 || status === 425 || status === 429 || status >= 500;
+  const name = String(error && error.name || "");
+  const code = String(error && error.cause && error.cause.code || error && error.code || "");
+  return error instanceof TypeError || name === "AbortError" || name === "TimeoutError" ||
+    /^(ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/.test(code);
+}
+async function getJson(url, retryOptions = {}) {
+  const fetchImpl = retryOptions.fetchImpl || fetch;
+  const sleep = retryOptions.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  const maxAttempts = Number.isInteger(retryOptions.maxAttempts) ? Math.max(1, Math.min(4, retryOptions.maxAttempts)) : 3;
+  const baseDelayMs = Number.isFinite(retryOptions.baseDelayMs) ? Math.max(0, retryOptions.baseDelayMs) : 250;
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const response = await fetchImpl(url, {
+        headers: { "User-Agent": "CryptoBeast-Paper/1.0" },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) {
+        const error = new Error("Market data HTTP " + response.status);
+        error.status = response.status;
+        throw error;
+      }
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 >= maxAttempts || !isRetryableMarketError(error)) throw error;
+      await sleep(Math.min(2000, baseDelayMs * (2 ** attempt)));
+    }
+  }
+  throw lastError;
 }
 function parseCandleRows(payload, symbol) {
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code) + " " + symbol);
@@ -737,4 +766,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook};
+module.exports={fresh,loadState,saveState,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
