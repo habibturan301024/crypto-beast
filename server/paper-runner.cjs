@@ -3,6 +3,7 @@
 
 // Scheduled, server-side paper trader. No exchange order endpoints or credentials.
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
@@ -20,14 +21,14 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], auditTrail: [], evidenceStartedAt: new Date().toISOString(), candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
   try {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    const state = { ...fresh(), ...x, candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
+    const state = { ...fresh(), ...x, auditTrail:Array.isArray(x.auditTrail)?x.auditTrail:[], evidenceStartedAt:x.evidenceStartedAt||new Date().toISOString(), candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
       positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
     // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
     if (x.candleInterval !== "5m") {
@@ -175,6 +176,30 @@ function riskReason(s) {
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
+function appendAuditRecord(s, trade) {
+  s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
+  const previousHash = s.auditTrail.length ? s.auditTrail[s.auditTrail.length-1].hash : "GENESIS";
+  const payload = {sequence:s.auditTrail.length+1,previousHash,trade:{
+    strategyId:trade.strategyId,kind:trade.kind,symbol:trade.symbol,side:trade.side,
+    opened:trade.opened,closed:trade.closed,net:trade.net,gross:trade.gross,fees:trade.fees,
+    executionCosts:trade.executionCosts,fundingPaid:trade.fundingPaid,returnPct:trade.returnPct,
+    regime:trade.regime,reason:trade.reason
+  }};
+  const hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  s.auditTrail.push({...payload,hash});
+}
+function verifyAuditTrail(records) {
+  let previousHash="GENESIS";
+  for(let i=0;i<records.length;i++){
+    const record=records[i];
+    if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
+    const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
+    const expected=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    if(expected!==record.hash)return {valid:false,records:i,reason:"Kayıt hash doğrulaması başarısız"};
+    previousHash=record.hash;
+  }
+  return {valid:true,records:records.length,head:previousHash};
+}
 function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}) {
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
@@ -218,6 +243,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
   s.history.unshift(closedTrade);
   s.history = s.history.slice(0, 100);
+  appendAuditRecord(s,closedTrade);
   s.positions = s.positions.filter(x => x.id !== p.id);
 }
 function executionImpactRate(candle, notional) {
@@ -470,6 +496,11 @@ async function main() {
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
   s.updatedAt = s.lastRunAt;
+  const audit = verifyAuditTrail(s.auditTrail);
+  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade) : [];
+  s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
+    {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
+  s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, closedTrades: s.history.length,
     winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
