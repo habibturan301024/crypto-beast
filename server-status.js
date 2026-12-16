@@ -60,7 +60,10 @@
       ? " · Rejim doğrulaması: "+regimeReady.length+"/"+regimeRows.length+" hazır, "+regimePassed+" geçti"
       : " · Rejim bazlı performans verisi bekleniyor";
     const activeResearchRow=learningRows.find(x=>x&&x.kind===data.agentDecisions?.kind&&x.symbol===data.agentDecisions?.symbol);
-    const topResearchCandidates=Array.isArray(activeResearchRow?.researchCandidates)?activeResearchRow.researchCandidates.slice(0,3):[];
+    const allResearchCandidates=Array.isArray(activeResearchRow?.researchCandidates)?activeResearchRow.researchCandidates:[];
+    const topResearchCandidates=allResearchCandidates.slice(0,3);
+    const selectedResearchCandidate=allResearchCandidates.find(x=>x&&x.selected);
+    if(selectedResearchCandidate&&!topResearchCandidates.some(x=>x.id===selectedResearchCandidate.id))topResearchCandidates.push(selectedResearchCandidate);
     const researchSummary=topResearchCandidates.length
       ? " · Araştırma adayları: "+topResearchCandidates.map((x,i)=>(i+1)+". "+x.id+
           (Number.isFinite(x.score)?" ["+x.score.toFixed(2)+"]":"")+(x.selected?" · seçili":"")).join(" / ")
