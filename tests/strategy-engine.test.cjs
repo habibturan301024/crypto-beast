@@ -930,3 +930,42 @@ test("walk-forward research uses non-overlapping forward test windows after each
  }
  for(let i=1;i<result.folds.length;i++)assert.ok(result.folds[i].testStart>=result.folds[i-1].testEnd);
 });
+
+
+test("backtest exposes explicit fee and slippage overrides while preserving defaults",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/costOptions\.feeRate/);
+ assert.match(source,/costOptions\.slippageRate/);
+ assert.match(source,/function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
+});
+test("cost stress research reports base, moderate and severe execution-cost scenarios",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot");
+ assert.equal(result.ready,true);
+ assert.deepEqual(result.scenarios.map(x=>x.id),["base","moderate_cost","severe_cost"]);
+ assert.ok(result.scenarios.every(x=>Number.isFinite(x.netReturn)));
+ assert.ok(result.scenarios[1].feeRate>result.scenarios[0].feeRate);
+ assert.ok(result.scenarios[2].slippageRate>result.scenarios[1].slippageRate);
+});
+test("futures cost stress only claims funding stress when historical funding events are supplied",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const without=engine.costStressTest(bars,engine.configs[0],"futures");
+ assert.equal(without.assumptions.fundingStressTested,false);
+ assert.equal(without.scenarios.some(x=>x.id==="adverse_funding"),false);
+ const withEvents=engine.costStressTest(bars,engine.configs[0],"futures",{
+  fundingEvents:[{time:200*300000,rate:0.0002}]
+ });
+ assert.equal(withEvents.assumptions.fundingStressTested,true);
+ assert.equal(withEvents.scenarios.at(-1).id,"adverse_funding");
+});
+test("walk-forward funding events are separated into their historical train and test windows",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/trainFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=trainStartTime&&event\.time<trainEndTime\)/);
+ assert.match(source,/testFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=testStartTime&&event\.time<testEndTime\)/);
+});
