@@ -50,10 +50,10 @@ test("paper risk protections and equity accounting remain explicit", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /function riskAllowsEntry\(\)/);
-  assert.match(app, /today>=4/);
+  assert.doesNotMatch(app, /today>=4/);
   assert.match(app, /function dailyTradeCount\(\)/);
   assert.match(app, /localDayOf\(t\.closed\)!==state\.day/);
-  assert.match(app, /lossStreak\(\)>=2/);
+  assert.doesNotMatch(app, /lossStreak\(\)>=2/);
   assert.match(app, /DAILY_STOP/);
   assert.match(app, /p\.margin\+p\.unrealized,0/);
   assert.match(app, /dailyReport/);
@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v24/);
+  assert.match(sw, /crypto-beast-v25/);
 });
 
 
@@ -315,9 +315,9 @@ test("background paper market polling runs concurrently without changing risk li
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /await Promise\.all\(markets\.map/);
-  assert.match(runner, /MAX_TRADES_PER_DAY = 4/);
+  assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY/);
   assert.match(runner, /DAILY_STOP = 0\.015/);
-  assert.match(runner, /MAX_POSITIONS = 1/);
+  assert.doesNotMatch(runner, /MAX_POSITIONS/);
 });
 
 
@@ -406,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v24/);
+  assert.match(sw, /crypto-beast-v25/);
 });
 
 
@@ -447,9 +447,9 @@ test("defensive risk profile reduces exposure and tightens daily loss controls",
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(app, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
   assert.match(app, /todayCount>=4/);
-  assert.match(app, /state\.positions\.length>=1/);
+  assert.doesNotMatch(app, /state\.positions\.length>=1/);
   assert.match(runner, /RISK = 0\.0035, DAILY_STOP = 0\.015/);
-  assert.match(runner, /MAX_TRADES_PER_DAY = 4, MAX_POSITIONS = 1/);
+  assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
   assert.match(runner, /kind === "futures" \? 1 : 0\.25/);
 });
 
@@ -472,4 +472,19 @@ test("manual account reset clears all local paper state and immediately redraws"
   assert.match(app, /lastSignal,lastEval,decisionCache,agentStatus,prices,candles/);
   assert.match(app, /addEventListener\("click",resetPaperAccount\)/);
   assert.doesNotMatch(app, /\$\("reset"\)\.onclick/);
+});
+
+
+test("entry count and simultaneous position caps are removed while aggregate open risk remains bounded", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const agents = fs.readFileSync(require("node:path").join(__dirname, "../agent-system.js"), "utf8");
+  assert.match(app, /MAX_OPEN_RISK = 0\.0105/);
+  assert.match(app, /remainingRisk=Math\.max\(0,equity\*MAX_OPEN_RISK/);
+  assert.doesNotMatch(app, /today>=4|state\.positions\.length>=1|lossStreak\(\)>=2/);
+  assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
+  assert.match(runner, /remainingRisk = Math\.max\(0, currentEquity \* MAX_OPEN_RISK/);
+  assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY|MAX_POSITIONS|lossStreak\(s\) >= 2/);
+  assert.match(agents, /context\.openRiskPct>=context\.maxOpenRiskPct/);
 });
