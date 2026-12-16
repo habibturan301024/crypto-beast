@@ -136,12 +136,17 @@ function correlatedRisk(s,kind,symbol,bars,side){
   },0);
 }
 function equity(s) {
-  // Mark open positions at estimated liquidation value, including the exit fee.
+  // Mark open positions at a conservative executable exit value, not the raw last price.
   // Entry fees and settled funding are already reflected in wallet/margin balances.
   return s.spot + s.futures + s.positions.reduce((sum, p) => {
     const mark = Number.isFinite(p.markPrice) && p.markPrice > 0 ? p.markPrice : p.entry;
-    const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * mark * FEE : 0;
-    return sum + p.margin + (p.unrealized || 0) - estimatedExitFee;
+    const exitCost = Number.isFinite(p.estimatedExitCostRate) && p.estimatedExitCostRate >= 0
+      ? p.estimatedExitCostRate : SLIP + MAX_SPREAD_PCT / 2;
+    const direction = p.side === "LONG" ? 1 : -1;
+    const executableExit = mark * (p.side === "LONG" ? 1 - exitCost : 1 + exitCost);
+    const executableUnrealized = (executableExit - p.entry) * p.qty * direction;
+    const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * executableExit * FEE : 0;
+    return sum + p.margin + executableUnrealized - estimatedExitFee;
   }, 0);
 }
 function tradeCount(s) {
