@@ -44,6 +44,8 @@ test("paper runner defers stop execution when no fresh executable order book exi
  assert.equal(state.history.length,0);
  assert.equal(state.positions.length,1);
  assert.equal(position.qty,10);
+ assert.equal(position.markPrice,96);
+ assert.ok(Number.isFinite(position.unrealized));
  assert.equal(position.pendingExit.reason,"Stop-loss");
  const now=Date.now();
  const book={timestamp:now,midPrice:100,spreadPct:0.02,
