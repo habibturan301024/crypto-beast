@@ -326,7 +326,7 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const CONFIGS = \[/);
   assert.match(source, /EMA 14\/35/);
-  assert.match(source, /const hasEvidence = Number\.isFinite\(best\.stats\.score\) && best\.stats\.trades >= 5/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\\.trades >= 5/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
   assert.match(source, /validationStats\.profitFactor >= 1\.2/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
@@ -337,8 +337,8 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
 test("adaptive strategy diagnostics are exposed for the app to explain why entries are blocked", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /adaptive: true, qualityPass/);
-  assert.match(source, /reason: !hasEvidence/);
+  assert.match(source, /adaptive:true, qualityPass/);
+  assert.match(source, /reason:!hasTrainingEvidence/);
 });
 
 
@@ -461,9 +461,9 @@ test("optimizer demands stronger out-of-sample evidence before a new entry", () 
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /validationStats\.trades >= 5/);
-  assert.match(source, /stats\.netReturn > 0\.001/);
-  assert.match(source, /stats\.profitFactor >= 1\.2/);
-  assert.match(source, /stats\.maxDrawdown <= 0\.035/);
+  assert.match(source, /validationStats\.netReturn > 0\.001/);
+  assert.match(source, /validationStats\.profitFactor >= 1\.2/);
+  assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
   assert.match(source, /volatility > 0\.008/);
 });
 
