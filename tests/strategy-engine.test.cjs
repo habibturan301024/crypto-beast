@@ -462,6 +462,12 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(malformed.markets.spot.passed,false);
  const impossibleReturn=trades.map((t,i)=>i===0?({...t,returnPct:-1.1}):t);
  assert.equal(engine.evaluateForwardEvidence(impossibleReturn,new Date(start).toISOString(),now).markets.spot.passed,false);
+ const nullNet=trades.map((t,i)=>i===0?({...t,net:null}):t);
+ assert.equal(engine.evaluateForwardEvidence(nullNet,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
+ const nullReturn=trades.map((t,i)=>i===0?({...t,returnPct:null}):t);
+ assert.equal(engine.evaluateForwardEvidence(nullReturn,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
+ const undated=trades.map((t,i)=>i===0?({...t,closed:"not-a-date"}):t);
+ assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
 test("strategy outcome comparison separates market types, regimes and sample confidence",()=>{
