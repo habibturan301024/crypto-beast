@@ -271,7 +271,8 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   if(!(fraction>0))return null;
   const closedNotional=p.notional*fraction;
   const releasedMargin=p.margin*fraction;
-  const allocatedInitialMargin=(p.initialMargin??p.margin)*fraction;
+  const originalInitialMargin=p.initialMargin??p.margin;
+  const allocatedInitialMargin=originalInitialMargin*fraction;
   const allocatedEntryFee=p.fee*fraction;
   const direction = p.side === "LONG" ? 1 : -1;
   const exitSlipRate = SLIP;
@@ -319,7 +320,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     p.qty=originalQty-quantity;
     p.notional=Math.max(0,p.notional-closedNotional);
     p.margin=Math.max(0,p.margin-releasedMargin);
-    p.initialMargin=Math.max(0,(p.initialMargin??p.margin)-allocatedInitialMargin);
+    p.initialMargin=Math.max(0,originalInitialMargin-allocatedInitialMargin);
     p.fee=Math.max(0,p.fee-allocatedEntryFee);
     p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
     p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
