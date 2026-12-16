@@ -1131,6 +1131,12 @@ test("negative spread inputs are not accepted as execution evidence",()=>{
 });
 
 
+test("paper account equity marks positions at conservative executable exit value",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/function equity\(s\)[\s\S]*const exitCost = Number\.isFinite\(p\.estimatedExitCostRate\)/);
+ assert.match(runner,/const executableUnrealized = \(executableExit - p\.entry\) \* p\.qty \* direction/);
+ assert.match(runner,/return sum \+ p\.margin \+ executableUnrealized - estimatedExitFee/);
+});
 test("paper runner persists executable exit cost and dashboard uses it in floating PnL",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
  const dashboard=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
