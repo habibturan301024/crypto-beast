@@ -1169,7 +1169,7 @@ test("paper runner includes spread and market impact in entry, exit and open-pos
  assert.match(runner,/const estimatedExit = candle\.close/);
  assert.match(runner,/const executableMark = candle\.close/);
  assert.match(runner,/updatePosition\(s, p, candle, marketQuality\)/);
- assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle\)/);
+ assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle, entryRegime\)/);
 });
 test("cost research labels current spread as a proxy rather than historical spread data",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
