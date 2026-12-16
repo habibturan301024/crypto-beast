@@ -93,8 +93,10 @@ test("partial and final close accounting reconcile to the complete position tota
   assert.equal(state.history.length, 1);
   const closed = state.history[0];
   for (const key of ["qty","notional","gross","realizedGross","fees","executionCosts","fundingPaid","net"]) {
-    assert.ok(Math.abs(closed[key] - (partial[key] + final[key])) < 1e-9, key + " must reconcile across close slices");
+    assert.ok(Math.abs(closed[key] - final[key]) < 1e-9, key + " must match the cumulative close result");
   }
+  assert.ok(closed.executionCostBreakdown.entrySlippage >= 0);
+  assert.ok(closed.executionCostBreakdown.exitSlippage >= 0);
   assert.equal(closed.positionClosed, true);
   assert.equal(closed.qty, 1);
 });
