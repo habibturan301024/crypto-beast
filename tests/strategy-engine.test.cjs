@@ -249,7 +249,10 @@ test("background runner stores compact close-only candle history and migrates ol
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /const storedBars = Array\.isArray\(s\.ohlc\[key\]\) \? s\.ohlc\[key\] : \[\]/);
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
+  assert.match(runner, /MAX_HISTORY_BACKFILLS_PER_RUN = 4/);
   assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
+  assert.match(runner, /s\.historyBackfillCursor = \(backfillStart \+ backfillKeys\.size\) % markets\.length/);
+  assert.match(runner, /backfillKeys\.has\(kind \+ ":" \+ symbol\)/);
   assert.match(runner, /s\.ohlc\[key\] = workingBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
 });
