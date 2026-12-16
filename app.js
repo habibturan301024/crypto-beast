@@ -130,7 +130,7 @@ function evaluateEntry(kind,sym,a,price){
   log("Ajan onayı: "+review.approved+"/"+review.total+" · "+decision.id+" · "+decision.trades+" test işlemi");
  }
 }
-function openRiskPct(){const equity=Math.max(totalEquity(),0.01);return state.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/equity;}
+function openRiskPct(){const equity=Math.max(totalEquity(),0.01);return state.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/equity;}
 function riskAllowsEntry(){
  dayCheck();
  const loss=state.dailyStart>0?(state.dailyStart-totalEquity())/state.dailyStart:0;
@@ -143,17 +143,19 @@ function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
  if(kind==="spot"&&side!=="LONG")return;
  let profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(candles[kind+":"+sym]||[]):null;
  let stopPct=profile&&profile.ready?profile.stopPct:0.01;
- let remainingRisk=Math.max(0,equity*MAX_OPEN_RISK-state.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0));
- let riskCash=Math.min(Math.max(0,equity*RISK),remainingRisk),stopDist=price*stopPct,qty=riskCash/stopDist;
- let maxNotional=bal*(kind==="futures"?1:0.25);
- let notional=Math.min(qty*price,maxNotional);
- if(notional<5||bal<notional/(kind==="futures"?1:1))return;
+ const openRiskCash=state.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
+ const sizing=window.CryptoBeastStrategy&&window.CryptoBeastStrategy.calculatePositionSize({
+  equity,balance:bal,price,stopPct,openRiskCash,riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,
+  walletCapFraction:kind==="futures"?1:0.25,roundTripCostRate:2*(FEE+SLIP),minNotional:5
+ });
+ if(!sizing)return;
+ let qty=sizing.qty,notional=sizing.notional;
  let leverage=1,margin=notional/leverage;
  let entry=price*(side==="LONG"?1+SLIP:1-SLIP);
  let fee=notional*FEE;
  if(bal<margin+fee)return;
  state[wallet]-=margin+fee;
- let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,strategyId,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,markPrice:price,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
+ let p={id:Date.now()+Math.random(),kind,symbol:sym.toUpperCase(),side,strategyId,entry,qty:notional/price,notional,margin,leverage,fee,initialMargin:margin,riskBudgetCash:sizing.riskBudgetCash,fundingRate:kind==="futures"?(fundingRates[sym]??null):null,nextFundingTime:kind==="futures"?(nextFundingTimes[sym]??null):null,fundingPaid:0,unrealized:0,markPrice:price,stopPct,takePct:stopPct*1.8,stop:entry*(side==="LONG"?1-stopPct:1+stopPct),take:entry*(side==="LONG"?1+stopPct*1.8:1-stopPct*1.8),opened:new Date().toISOString()};
  state.positions.push(p);save();log(`${kind.toUpperCase()} ${side} ${p.symbol} açıldı · ${money(notional)} nominal · RSI ${rv.toFixed(1)}`);
 }
 function processFundingUpdate(sym,mark,rate,nextTime){
