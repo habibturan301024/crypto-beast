@@ -247,7 +247,7 @@ test("background paper runner uses public OKX candles and funding data", () => {
 test("background runner stores compact close-only candle history and migrates older state", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(runner, /typeof x === "number" \? x : Number\(x && x\.close\)/);
+  assert.match(runner, /const storedBars = Array\.isArray\(s\.ohlc\[key\]\) \? s\.ohlc\[key\] : \[\]/);
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
   assert.match(runner, /s\.ohlc\[key\] = workingBars/);
