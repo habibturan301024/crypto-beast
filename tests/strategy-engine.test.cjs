@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v27/);
+  assert.match(sw, /crypto-beast-v28/);
 });
 
 
@@ -399,16 +399,16 @@ test("scheduled paper runner also uses multi-agent review and records postmortem
   assert.match(runner, /Agents\.reviewOutcome\(/);
 });
 
-test("PWA loads and caches the multi-agent coordinator", () => {
+test("PWA shows one canonical account and does not load a second device trading engine", () => {
   const fs = require("node:fs");
   const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(html, /agent-system\.js/);
+  assert.match(html, /server-status\.js/);
   assert.match(html, /agentSummary/);
-  assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v27/);
+  assert.doesNotMatch(html, /app\.js/);
+  assert.match(html, /Tek bot/);
+  assert.match(sw, /crypto-beast-v28/);
 });
-
 
 test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
   const fs = require("node:fs");
@@ -422,20 +422,20 @@ test("live entry signals use completed 15-minute candles while live ticks manage
   assert.doesNotMatch(handler, /evaluateEntry/);
 });
 
-test("background runner fetches 15-minute candles and scheduled workflow runs every 15 minutes", () => {
+test("background runner fetches 5-minute candles and scheduled workflow runs every 5 minutes", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
-  assert.match(runner, /&bar=15m&limit=300/);
+  assert.match(runner, /&bar=5m&limit=300/);
   assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
 
 
-test("background runner resets old candle history when migrating to 15-minute timeframe", () => {
+test("background runner resets old candle history when migrating to 5-minute timeframe", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(runner, /candleInterval: "15m"/);
-  assert.match(runner, /if \(x\.candleInterval !== "15m"\)/);
+  assert.match(runner, /candleInterval: "5m"/);
+  assert.match(runner, /if \(x\.candleInterval !== "5m"\)/);
   assert.match(runner, /state\.candles = \{\}/);
   assert.match(runner, /state\.lastProcessed = \{\}/);
 });
@@ -490,26 +490,31 @@ test("entry count and simultaneous position caps are removed while aggregate ope
 });
 
 
-test("dashboard renders detailed local and background positions, histories and performance", () => {
+test("dashboard renders detailed data from the single canonical paper account", () => {
   const fs = require("node:fs");
   const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
-  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  for (const id of ["remotePositions","remoteHistory","remotePerformance","localPerformance"]) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(app, /function performanceStats/);
-  assert.match(app, /Giriş fiyatı/);
-  assert.match(app, /Take-profit/);
-  assert.match(app, /Toplam ücret/);
-  assert.match(remote, /function renderRemoteDetails/);
+  for (const id of ["remotePositions","remoteHistory","remotePerformance"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.doesNotMatch(html, /localPerformance|Cihaz:|Sunucu:/);
+  assert.match(remote, /function render\(data\)/);
   assert.match(remote, /data\.positions/);
   assert.match(remote, /data\.history/);
   assert.match(runner, /qty:p\.qty/);
   assert.match(runner, /p\.markPrice = mark/);
 });
 
+test("dashboard reads only the shared server account and handles failed reads without showing a fake local balance", () => {
+  const fs = require("node:fs");
+  const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  assert.ok(remote.includes("cdn.jsdelivr.net/gh/habibturan301024/crypto-beast@bot-state/bot-state.json"));
+  assert.ok(remote.includes("Array.isArray(candidate.positions)"));
+  assert.ok(remote.includes("Array.isArray(candidate.history)"));
+  assert.match(remote, /Hesap verisi alınamadı/);
+  assert.doesNotMatch(html, /Cihaz hesabı|Arka plan botunun sanal hesabı/);
+});
 
-test("background dashboard falls back across public state mirrors and separates local/server position counts", () => {
   const fs = require("node:fs");
   const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
