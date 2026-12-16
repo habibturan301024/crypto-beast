@@ -957,12 +957,12 @@ test("futures cost stress only claims funding stress when historical funding eve
  });
  const without=engine.costStressTest(bars,engine.configs[0],"futures");
  assert.equal(without.assumptions.fundingStressTested,false);
- assert.equal(without.scenarios.some(x=>x.id==="adverse_funding"),false);
+ assert.equal(without.scenarios.some(x=>x.id==="funding_2x"),false);
  const withEvents=engine.costStressTest(bars,engine.configs[0],"futures",{
   fundingEvents:[{time:200*300000,rate:0.0002}]
  });
  assert.equal(withEvents.assumptions.fundingStressTested,true);
- assert.equal(withEvents.scenarios.at(-1).id,"adverse_funding");
+ assert.equal(withEvents.scenarios.at(-1).id,"funding_2x");
 });
 test("walk-forward funding events are separated into their historical train and test windows",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
