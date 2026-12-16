@@ -18,7 +18,7 @@
   const ok=Number.isFinite(spread)&&spread>=0.00015&&decision.qualityPass===true;
   return {name:"Sinyal analisti",ok,reason:ok?"Sinyal ve doğrulama kalitesi yeterli":"Sinyal gücü veya doğrulama puanı yetersiz"};
  }
- function scanCandidate(closes,side){
+ function scanCandidate(closes,side,marketQuality){
   const a=Array.isArray(closes)?closes:[];
   if(a.length<60||!["LONG","SHORT"].includes(side))
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
@@ -42,9 +42,13 @@
   const momentumScore=35*consistency;
   const stabilityScore=Number.isFinite(volatility)?30*Math.max(0,1-volatility/0.008):0;
   const score=Math.round(Math.max(0,Math.min(100,trendScore+momentumScore+stabilityScore)));
-  const ok=aligned&&score>=55;
+  const liquidity=marketQuality&&Number.isFinite(marketQuality.turnover24h)?marketQuality.turnover24h:0;
+  const spreadPct=marketQuality&&Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:null;
+  const liquidityOk=!!(marketQuality&&marketQuality.eligible===true&&liquidity>=2000000&&Number.isFinite(spreadPct)&&spreadPct<=0.002);
+  const ok=aligned&&score>=55&&liquidityOk;
+  const reason=!marketQuality?"Likidite verisi yok; yeni giriş engellendi":!liquidityOk?"24 saatlik hacim veya alış-satış makası uygun değil":ok?"Trend, momentum ve likidite tarama eşiklerini geçti":"Coin tarama puanı düşük; trend/momentum uyumu veya volatilite uygun değil";
   return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
-   volatility,reason:ok?"Trend, momentum ve volatilite tarama eşiğini geçti":"Coin tarama puanı düşük; trend/momentum uyumu veya volatilite uygun değil"};
+   volatility,turnover24h:liquidity,spreadPct,reason};
  }
  function riskAgent(profile,context){
   if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
@@ -93,7 +97,7 @@
  function review(input){
   const {decision,closes,kind,history,profile,context={}}=input||{};
   const agents=[
-   scanCandidate(closes,decision&&decision.side),
+   scanCandidate(closes,decision&&decision.side,context.marketQuality),
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
