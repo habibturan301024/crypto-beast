@@ -715,3 +715,18 @@ test("Futures funding refreshes are concurrency-limited and isolated per positio
   assert.match(source, /finally \{\s*releaseMarketSlot\(\)/);
   assert.match(source, /catch \(error\) \{\s*errors\.push\("funding "/);
 });
+
+
+test("exchange candle parser validates raw OHLC before runner stop/take processing", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("function parseCandleRows(payload, symbol)");
+  const end = runner.indexOf("\nasync function fetchCandles", start);
+  const source = runner.slice(start, end);
+  assert.match(source, /Array\.isArray\(row\)/);
+  assert.match(source, /prices\.some\(value => !Number\.isFinite\(value\) \|\| value <= 0\)/);
+  assert.match(source, /candle\.high < Math\.max\(candle\.open,candle\.close\)/);
+  assert.match(source, /candle\.low > Math\.min\(candle\.open,candle\.close\)/);
+  assert.match(source, /byTime\.set\(candle\.time,candle\)/);
+  assert.match(source, /\.sort\(\(a,b\) => a\.time - b\.time\)/);
+});
