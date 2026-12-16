@@ -645,3 +645,39 @@ test("historical entry context uses only candles available before the entry", ()
   const changedFuture = bars.map((bar,i)=>i>120?{...bar,open:bar.open*3,high:bar.high*3,low:bar.low*3,close:bar.close*3}:bar);
   assert.equal(engine.buildLossPatterns(trades,bars)[0].key,engine.buildLossPatterns(trades,changedFuture)[0].key);
 });
+
+
+test("risk profile fails closed when recent market prices are invalid", () => {
+  const invalidSamples = [
+    Array(20).fill(100).concat([0]),
+    Array(20).fill(100).concat([NaN]),
+    Array(20).fill(100).concat([-1])
+  ];
+  for (const sample of invalidSamples) {
+    const profile = engine.riskProfile(sample);
+    assert.equal(profile.ready, false);
+    assert.equal(profile.tooVolatile, true);
+    assert.ok(Number.isFinite(profile.stopPct));
+  }
+});
+
+test("bar normalization rejects impossible OHLC values and non-positive prices", () => {
+  const bars = engine.normalizeBars([
+    {time:1,open:100,high:102,low:99,close:101},
+    {time:2,open:100,high:99,low:98,close:101},
+    {time:3,open:100,high:102,low:101,close:99},
+    {time:4,open:0,high:2,low:0,close:1},
+    {time:5,open:100,high:103,low:98,close:102}
+  ]);
+  assert.deepEqual(bars.map(bar => bar.time), [1,5]);
+});
+
+test("bar normalization deduplicates timestamps and keeps chronological order", () => {
+  const bars = engine.normalizeBars([
+    {time:300,open:3,high:4,low:2,close:3},
+    {time:100,open:1,high:2,low:1,close:2},
+    {time:300,open:3,high:5,low:2,close:4}
+  ]);
+  assert.deepEqual(bars.map(bar => bar.time), [100,300]);
+  assert.equal(bars[1].close, 4);
+});
