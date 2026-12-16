@@ -359,7 +359,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time, exitCostRates);
+    executePaperExit(s,p,p.liquidationPrice||adverse,"Tahmini likidasyon",candle,marketQuality,exitCostRates,fee);
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
