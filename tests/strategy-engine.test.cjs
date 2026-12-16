@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v25/);
+  assert.match(sw, /crypto-beast-v26/);
 });
 
 
@@ -406,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v25/);
+  assert.match(sw, /crypto-beast-v26/);
 });
 
 
@@ -487,4 +487,23 @@ test("entry count and simultaneous position caps are removed while aggregate ope
   assert.match(runner, /remainingRisk = Math\.max\(0, currentEquity \* MAX_OPEN_RISK/);
   assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY|MAX_POSITIONS|lossStreak\(s\) >= 2/);
   assert.match(agents, /context\.openRiskPct>=context\.maxOpenRiskPct/);
+});
+
+
+test("dashboard renders detailed local and background positions, histories and performance", () => {
+  const fs = require("node:fs");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  for (const id of ["remotePositions","remoteHistory","remotePerformance","localPerformance"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(app, /function performanceStats/);
+  assert.match(app, /Giriş fiyatı/);
+  assert.match(app, /Take-profit/);
+  assert.match(app, /Toplam ücret/);
+  assert.match(remote, /function renderRemoteDetails/);
+  assert.match(remote, /data\.positions/);
+  assert.match(remote, /data\.history/);
+  assert.match(runner, /qty:p\.qty/);
+  assert.match(runner, /p\.markPrice = mark/);
 });
