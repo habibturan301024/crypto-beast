@@ -80,7 +80,7 @@
   }
   function normalizeBars(input) {
     return (Array.isArray(input) ? input : []).map((x, i) => {
-      if (typeof x === "number") return { time:i, open:x, high:x, low:x, close:x };
+      if (typeof x === "number") return { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
       if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return null;
       return { time:Number.isFinite(x.time) ? x.time : i, open:x.open, high:x.high, low:x.low, close:x.close };
     }).filter(Boolean);
