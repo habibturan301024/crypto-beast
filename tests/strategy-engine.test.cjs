@@ -1599,3 +1599,22 @@ test("paper runner atomically persists a valid paper state snapshot",()=>{
  assert.equal(fs.existsSync(file+".tmp"),false);
  fs.rmSync(dir,{recursive:true,force:true});
 });
+
+
+test("walk-forward drawdown compounds across consecutive validation folds", () => {
+  const result = engine.aggregateWalkForwardMetrics([
+    { validationReturn: -0.10, validationDrawdown: 0.02 },
+    { validationReturn: -0.10, validationDrawdown: 0.02 }
+  ]);
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.compoundedReturn - (-0.19)) < 1e-12);
+  // The second fold starts below the prior equity peak; its local drawdown
+  // must be measured against that earlier peak, not treated in isolation.
+  assert.ok(Math.abs(result.maxDrawdown - 0.118) < 1e-12);
+});
+
+test("walk-forward aggregate rejects impossible returns and drawdown inputs", () => {
+  assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:-1.1,validationDrawdown:0.1}]).valid, false);
+  assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:0.1,validationDrawdown:1}]).valid, false);
+  assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:NaN,validationDrawdown:0.1}]).valid, false);
+});
