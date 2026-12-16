@@ -125,10 +125,14 @@ test("closed paper PnL includes funding and caps isolated-margin loss", () => {
 });
 
 
-test("strategy engine uses at most the latest 300 candles", () => {
-  const closes = Array.from({length: 350}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
-  const result = engine.analyze(closes, "spot");
-  assert.equal(result.sampleSize, 300);
+test("strategy research requires 1200 candles and caps its sample at 1800", () => {
+  const short = engine.analyze(Array.from({length: 1199}, (_, i) => 100 + Math.sin(i / 8)), "futures");
+  assert.equal(short.ready, false);
+  assert.equal(short.sampleSize, 1199);
+  const full = engine.analyze(Array.from({length: 2000}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01), "futures");
+  assert.equal(full.sampleSize, 1800);
+  assert.equal(full.requiredSample, 1200);
+  assert.equal(full.validationSize, 720);
 });
 
 test("live app retains 300 closed candles for strategy research", () => {
@@ -245,7 +249,9 @@ test("background runner stores compact close-only candle history and migrates ol
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /typeof x === "number" \? x : Number\(x && x\.close\)/);
-  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);\n  assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);\n  assert.match(runner, /s\.ohlc\[key\] = allBars/);
+  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
+  assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
+  assert.match(runner, /s\.ohlc\[key\] = workingBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
 });
 
@@ -429,7 +435,8 @@ test("background runner fetches 5-minute candles and scheduled workflow runs eve
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const workflow = fs.readFileSync(require("node:path").join(__dirname, "../.github/workflows/background-paper-bot.yml"), "utf8");
-  assert.match(runner, /&bar=5m&limit=300/);\n  assert.match(runner, /&bar=5m&after=/);
+  assert.match(runner, /&bar=5m&limit=300/);
+  assert.match(runner, /&bar=5m&after=/);
   assert.ok(workflow.includes('cron: "*/5 * * * *"'));
 });
 
@@ -462,7 +469,7 @@ test("optimizer demands stronger out-of-sample evidence before a new entry", () 
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15/);\n  assert.match(source, /validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
-  assert.match(source, /validationStats\.profitFactor >= 1\.2/);
+  assert.match(source, /validationStats\.profitFactor >= 1\.25/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
   assert.match(source, /volatility > 0\.008/);
 });
@@ -558,7 +565,7 @@ test("strategy training selects parameters before an untouched holdout is scored
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents\)/);
   assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
-  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
 });
 
@@ -582,7 +589,7 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
-  assert.match(runner, /s\.ohlc\[key\] = rows\.slice\(-300\)/);
+  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);\n  assert.match(runner, /workingBars\.push\(candle\)/);
   assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
   assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
