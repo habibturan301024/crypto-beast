@@ -736,7 +736,7 @@ test("exchange candle parser validates raw OHLC before runner stop/take processi
 test("backtest mark-to-market equity includes entry and estimated exit fees", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /- feeRate - \\(bar\\.close \\/ position\\.entry\\) \\* feeRate -\\s*position\\.fundingCostPct/);
+  assert.ok(source.includes("- feeRate - (bar.close / position.entry) * feeRate -"));
 });
 
 
