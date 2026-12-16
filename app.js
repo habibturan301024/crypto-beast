@@ -2,7 +2,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const SYMBOLS = ["btcusdt","ethusdt","bnbusdt","solusdt","xrpusdt","adausdt","dogeusdt","avaxusdt","dotusdt","linkusdt","ltcusdt","trxusdt","bchusdt","suiusdt","nearusdt"];
-const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
+const START = 100, FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015;
 const KEY = "cryptoBeastPaperV1";
 let state = load(), running = !state.paused, sockets = [], prices = {}, candles = {}, reconnects = {}, reconnectTimers = {}; 
 for(const p of state.positions){if(Number.isFinite(p.nextFundingTime)&&p.nextFundingTime<=Date.now()&&p.lastFundingTime!==p.nextFundingTime)p.skipFundingSettlement=true;}
@@ -56,7 +56,7 @@ function dayCheck(){
  const equity=totalEquity(),loss=state.dailyStart>0?(state.dailyStart-equity)/state.dailyStart:0;
  const todayCount=dailyTradeCount();
  const streak=lossStreak();
- const reason=loss>=DAILY_STOP?"Günlük %3 zarar limiti":todayCount>=30?"Günlük 30 işlem limiti":streak>=3?"Arka arkaya 3 kayıp":null;
+ const reason=loss>=DAILY_STOP?"Günlük %1,5 zarar limiti":todayCount>=4?"Günlük 30 işlem limiti":streak>=2?"Arka arkaya 3 kayıp":null;
  if(reason&&running){running=false;$("toggle").textContent="Botu başlat";log(reason+": yeni işlemler durduruldu.");}
  updateRiskPanel(loss,todayCount,streak);
 }
@@ -64,8 +64,8 @@ function localDayOf(value){const d=new Date(value);return d.getFullYear()+"-"+St
 function dailyTradeCount(){return state.history.filter(x=>x.closed&&localDayOf(x.closed)===state.day).length+state.positions.filter(x=>x.opened&&localDayOf(x.opened)===state.day).length}
 function lossStreak(){let n=0;for(const t of state.history){if(!t.closed||localDayOf(t.closed)!==state.day)break;if(t.net<0)n++;else break;}return n}
 function updateRiskPanel(loss,trades,streak){
- const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=30?"Günlük işlem sınırı":streak>=3?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
- const detail=$("riskMetrics");if(detail)detail.textContent="Bugünkü zarar: "+(loss*100).toFixed(2)+"% · İşlem: "+trades+"/8 · Kayıp serisi: "+streak+"/3";
+ const el=$("riskStatus");if(el)el.textContent=!running?"Bot duraklatıldı":loss>=DAILY_STOP?"Günlük zarar sınırı":trades>=4?"Günlük 4 işlem sınırı":streak>=2?"Kayıp serisi sınırı":"Risk kontrolleri aktif";
+ const detail=$("riskMetrics");if(detail)detail.textContent="Bugünkü zarar: "+(loss*100).toFixed(2)+"% · İşlem: "+trades+"/8 · Kayıp serisi: "+streak+"/2";
 }
 function feedIsFresh(kind,sym,now=Date.now()){const seen=feedUpdated[kind+":"+sym]||0;if(!seen||now-seen>90000)return false;if(kind==="futures"){const mark=markUpdated[sym]||0;if(!mark||now-mark>5000)return false;}return true}
 function connect(kind){
@@ -126,21 +126,21 @@ function evaluateEntry(kind,sym,a,price){
 function riskAllowsEntry(){
  dayCheck();
  const today=dailyTradeCount();
- if(!running||state.paused||today>=30||lossStreak()>=3)return false;
+ if(!running||state.paused||today>=4||lossStreak()>=2)return false;
  return true;
 }
 function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
  if(!feedIsFresh(kind,sym)){const key=kind+":"+sym;if(!staleNotice[key]||Date.now()-staleNotice[key]>60000){log(sym.toUpperCase()+" için güncel fiyat akışı yok; yeni işlem engellendi.");staleNotice[key]=Date.now()}return}
  let wallet=kind==="spot"?"spot":"futures",bal=state[wallet],equity=totalEquity();
  if(!riskAllowsEntry())return;
- if(state.positions.length>=2)return;
+ if(state.positions.length>=1)return;
  if(kind==="spot"&&side!=="LONG")return;
  let profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(candles[kind+":"+sym]||[]):null;
  let stopPct=profile&&profile.ready?profile.stopPct:0.01;
  let riskCash=Math.max(0,equity*RISK),stopDist=price*stopPct,qty=riskCash/stopDist;
- let maxNotional=bal*(kind==="futures"?2:0.25);
+ let maxNotional=bal*(kind==="futures"?1:0.25);
  let notional=Math.min(qty*price,maxNotional);
- if(notional<5||bal<notional/(kind==="futures"?2:1))return;
+ if(notional<5||bal<notional/(kind==="futures"?1:1))return;
  let leverage=kind==="futures"?2:1,margin=notional/leverage;
  let entry=price*(side==="LONG"?1+SLIP:1-SLIP);
  let fee=notional*FEE;
