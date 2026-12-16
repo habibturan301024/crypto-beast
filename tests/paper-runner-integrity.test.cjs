@@ -1,0 +1,65 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Paper = require("../server/paper-runner.cjs");
+
+function samplePosition() {
+  return {
+    id: "spot-BTCUSDT-test",
+    kind: "spot",
+    symbol: "BTCUSDT",
+    side: "LONG",
+    strategyId: "test-strategy",
+    qty: 1,
+    notional: 100,
+    margin: 100,
+    initialMargin: 100,
+    fee: 0.1,
+    entry: 100.03,
+    referenceEntryPrice: 100,
+    entryCostBreakdown: { slippage: 0.03, spread: 0, impact: 0 },
+    fundingPaid: 0,
+    riskBudgetCash: 1,
+    opened: "2026-12-17T00:00:00.000Z",
+    openedAt: Date.parse("2026-12-17T00:00:00.000Z")
+  };
+}
+
+test("audit chain verifies valid records and rejects modified trade data", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "Take-profit");
+  const valid = Paper.verifyAuditTrail(state.auditTrail);
+  assert.equal(valid.valid, true);
+  assert.equal(valid.records, 1);
+  const tampered = structuredClone(state.auditTrail);
+  tampered[0].trade.net += 1;
+  const invalid = Paper.verifyAuditTrail(tampered);
+  assert.equal(invalid.valid, false);
+  assert.match(invalid.reason, /hash/);
+});
+
+test("partial exits stay out of closed-trade history until the position is fully closed", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+
+  const partial = Paper.recordClose(state, position, 102, "Partial take-profit", 0, null, {}, 0.5);
+  assert.ok(partial);
+  assert.equal(partial.positionClosed, false);
+  assert.equal(state.history.length, 0);
+  assert.equal(state.positions.length, 1);
+  assert.equal(position.qty, 0.5);
+
+  const final = Paper.recordClose(state, position, 103, "Final take-profit");
+  assert.ok(final);
+  assert.equal(final.positionClosed, true);
+  assert.equal(state.history.length, 1);
+  assert.equal(state.positions.length, 0);
+  assert.equal(state.history[0].qty, 1);
+  assert.equal(state.history[0].positionClosed, true);
+  const audit = Paper.verifyAuditTrail(state.auditTrail);
+  assert.equal(audit.valid, true);
+  assert.equal(audit.records, 2);
+});
