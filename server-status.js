@@ -59,8 +59,10 @@
     $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||9)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+learningSummary;
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
-      const grossFloating=(current-Number(p.entry))*qty*dir;
-      const floating=grossFloating-(Number(p.fee)||0)-qty*current*0.001-(Number(p.fundingPaid)||0);
+      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
+      const executableExit=current*(p.side==="LONG"?1-exitCost:1+exitCost);
+      const grossFloating=(executableExit-Number(p.entry))*qty*dir;
+      const floating=grossFloating-(Number(p.fee)||0)-qty*executableExit*0.001-(Number(p.fundingPaid)||0);
       const pct=Number(p.notional)>0?floating/Number(p.notional)*100:0;
       const fields=[["Giriş",price(p.entry)],["Son fiyat",price(current)],["Miktar",qty.toPrecision(7)],["Nominal",money(p.notional)],["Teminat",money(p.margin)],["Ücret",money(p.fee)],["Stop-loss",price(p.stop)],["Take-profit",price(p.take)],["Fonlama",money(p.fundingPaid||0)],["Tahmini tasfiye",p.liquidationPrice?price(p.liquidationPrice):"—"]];
       return '<div class="trade-card"><div class="trade-head"><div><b>'+esc(p.symbol)+' · '+esc(p.side)+' · '+esc(String(p.kind||"").toUpperCase())+'</b><div class="note">'+esc(p.leverage||1)+'x · Açılış '+date(p.opened)+'</div></div><b class="'+(floating>=0?"green":"red")+'">'+money(floating)+'<small>'+pct.toFixed(2)+'%</small></b></div><div class="detail-grid">'+fields.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">Strateji: '+esc(p.strategyId||"Belirtilmemiş")+'</p></div>';
