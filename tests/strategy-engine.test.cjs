@@ -43,6 +43,8 @@ test("analysis reports a large independent out-of-sample validation window", () 
   assert.equal(result.validationSize, 720);
   assert.equal(result.validationStart, 1080);
   assert.equal(result.sampleSize, 1800);
+  assert.ok(result.costStress);
+  assert.ok(Array.isArray(result.costStress.scenarios));
 });
 
 test("paper risk protections and equity accounting remain explicit", () => {
@@ -968,4 +970,12 @@ test("walk-forward funding events are separated into their historical train and 
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/trainFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=trainStartTime&&event\.time<trainEndTime\)/);
  assert.match(source,/testFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=testStartTime&&event\.time<testEndTime\)/);
+});
+
+
+test("strategy approval requires passing validation-window cost stress",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const costStress = costStressTest\(validation, cfg, kind/);
+ assert.match(source,/learningPass && costStress\.passed/);
+ assert.match(source,/costStress:\{passed:costStress\.passed/);
 });
