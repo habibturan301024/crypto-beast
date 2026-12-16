@@ -681,3 +681,15 @@ test("bar normalization deduplicates timestamps and keeps chronological order", 
   assert.deepEqual(bars.map(bar => bar.time), [100,300]);
   assert.equal(bars[1].close, 4);
 });
+
+
+test("paper account equity includes estimated exit fees for open positions", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("function equity(s)");
+  const end = runner.indexOf("\nfunction tradeCount", start);
+  const equitySource = runner.slice(start, end);
+  assert.match(equitySource, /estimatedExitFee/);
+  assert.match(equitySource, /p\.qty \* mark \* FEE/);
+  assert.match(equitySource, /p\.margin \+ \(p\.unrealized \|\| 0\) - estimatedExitFee/);
+});
