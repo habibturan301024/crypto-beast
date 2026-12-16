@@ -76,7 +76,14 @@
     $("remoteHistory").innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Referans giriş",price(t.entry)],["Gerçekleşen giriş",price(t.entryFill??t.entry)],["Referans çıkış",price(t.exitReference??t.exit)],["Gerçekleşen çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt piyasa K/Z",money(t.gross)],["Komisyon",money(t.fees)],["Spread / kayma / etki",money(t.executionCosts||0)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
     const s=stats(history,Number(data.initial)||100),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
     const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
-    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");
+    const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history);
+    const strategyHtml=strategyRows.length?'<div class="detail" style="grid-column:1/-1"><small>Strateji karşılaştırması · piyasa türü bazında</small><b>'+strategyRows.map(x=>{
+      const status=x.sampleReady?(x.passed?"Örneklem yeterli · eşikler geçti":"Örneklem yeterli · performans eşiği geçmedi"):"Örneklem yetersiz · en az 10 işlem gerekli";
+      const pfValue=Number.isFinite(x.profitFactor)?x.profitFactor.toFixed(2):x.profitFactor===Infinity?"∞":"—";
+      const regimes=x.regimes.map(r=>r.regime+":"+r.trades+" işlem").join(", ");
+      return esc(x.strategyId)+" / "+esc(x.kind.toUpperCase())+" — "+x.trades+" işlem · net "+money(x.net)+" · kazanma "+(x.winRate*100).toFixed(1)+"% · PF "+pfValue+" · işlem DD "+(x.maxDrawdown*100).toFixed(2)+"% · maliyet "+x.costDragBps.toFixed(1)+" bp · "+status+" · rejimler: "+esc(regimes||"veri yok");
+    }).join("<br>")+'</b></div>':'';
+    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+strategyHtml;
   }
   async function refresh() {
     let data=null,lastError=null;
