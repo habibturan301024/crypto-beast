@@ -29,7 +29,8 @@ function loadState() {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
     const state = { ...fresh(), ...x, auditTrail:Array.isArray(x.auditTrail)?x.auditTrail:[], evidenceStartedAt:x.evidenceStartedAt||new Date().toISOString(), candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
-      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
+      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [],
+      errors:Array.isArray(x.errors)?x.errors:[] };
     // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
     if (x.candleInterval !== "5m") {
       state.candles = {};
@@ -380,7 +381,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
   const [rows, fundingEvents, orderBook] = await Promise.all([
     fetchCandles(kind, symbol),
     kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([]),
-    fetchOrderBook(kind,symbol).catch(error=>{s.errors.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
+    fetchOrderBook(kind,symbol).catch(error=>{s.executionWarnings=Array.isArray(s.executionWarnings)?s.executionWarnings:[];s.executionWarnings.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
   ]);
   marketQuality={...(marketQuality||{}),orderBook,
     spreadPct:orderBook?orderBook.spreadPct:(marketQuality&&marketQuality.spreadPct)};
@@ -415,7 +416,10 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
     if (history.length > MAX_HISTORY_CANDLES) history.shift();
     if (workingBars.length > MAX_HISTORY_CANDLES) workingBars.shift();
     s.ohlc[key] = workingBars.slice();
-    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle, marketQuality);
+    const bookContemporaneous=orderBook&&orderBook.timestamp>=candle.time+CANDLE_MS&&
+      orderBook.timestamp<=candle.time+CANDLE_MS+60000;
+    const candleMarketQuality=bookContemporaneous?marketQuality:null;
+    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle, candleMarketQuality);
     const closes = history;
     const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
     const reentryCooldown = Number.isFinite(lastClosedAt) && candle.time - lastClosedAt <= CANDLE_MS;
@@ -518,6 +522,7 @@ async function main() {
   const s = loadState();
   rollDay(s);
   const errors = [];
+  s.executionWarnings=[];
   const markets = [];
   const qualityByMarket = new Map();
   for (const kind of ["spot","futures"]) {
@@ -550,7 +555,7 @@ async function main() {
   }));
   const fundingErrors = [];
   try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
-  errors.push(...fundingErrors);
+  errors.push(...fundingErrors,...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
