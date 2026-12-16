@@ -44,6 +44,8 @@ test("order book simulator fails closed on stale, crossed, and shallow books",()
  assert.equal(engine.simulateBookFill(valid,"LONG",100,now).accepted,true);
  assert.equal(engine.simulateBookFill(valid,"LONG",100,now,0.95).accepted,true);
  assert.equal(engine.simulateBookFill({...valid,asks:[{price:101,quoteNotional:20}]},"LONG",100,now,0.8).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",50,now,0.8,now-60001).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",50,now,0.8,now-1000).accepted,true);
 });
 
 test("order book simulator rejects future snapshots and malformed order sizes",()=>{
