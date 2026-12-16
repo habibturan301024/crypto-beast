@@ -9,6 +9,7 @@ const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
+const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -108,7 +109,6 @@ function recordClose(s, p, price, reason, forcedFee = 0) {
 function updatePosition(s, p, candle) {
   const direction = p.side === "LONG" ? 1 : -1;
   const adverse = p.side === "LONG" ? candle.low : candle.high;
-  const favorable = p.side === "LONG" ? candle.high : candle.low;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
     recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee);
@@ -117,11 +117,26 @@ function updatePosition(s, p, candle) {
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
-  if (stopHit) recordClose(s, p, p.stop, "Stop-loss");
-  else if (takeHit) recordClose(s, p, p.take, "Take-profit");
-  else p.unrealized = (candle.close - p.entry) * p.qty * direction;
+  if (stopHit) {
+    recordClose(s, p, p.stop, "Stop-loss");
+    return;
+  }
+  if (takeHit) {
+    recordClose(s, p, p.take, "Take-profit");
+    return;
+  }
+  p.unrealized = (candle.close - p.entry) * p.qty * direction;
+  const openedAt = Number.isFinite(p.openedAt) ? p.openedAt : Date.parse(p.opened);
+  const candleCloseTime = candle.time + CANDLE_MS;
+  if (Number.isFinite(openedAt) && candleCloseTime - openedAt >= MAX_HOLD_MS) {
+    const estimatedExit = candle.close * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+    const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
+      p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
+    // The time limit never forces a loss: wait for estimated net breakeven or better.
+    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı");
+  }
 }
-function openPosition(s, kind, symbol, side, price, profile, strategyId = null) {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now()) {
   if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
@@ -144,7 +159,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null) 
     markPrice: price, stopPct, takePct: stopPct * 1.8,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
-    opened: new Date().toISOString() });
+    opened: new Date(openedAt).toISOString(), openedAt });
 }
 async function processMarket(s, kind, symbol) {
   const rows = await fetchCandles(kind, symbol);
@@ -171,7 +186,7 @@ async function processMarket(s, kind, symbol) {
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents };
-        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id);
+        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS);
       }
     }
     s.lastProcessed[key] = candle.time;
