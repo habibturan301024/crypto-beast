@@ -326,7 +326,7 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const CONFIGS = \[/);
   assert.match(source, /EMA 14\/35/);
-  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\\.trades >= 5/);
+  assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= 5/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
   assert.match(source, /validationStats\.profitFactor >= 1\.2/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
