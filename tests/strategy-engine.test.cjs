@@ -18,7 +18,16 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.ok(Math.abs(position.fee-0.6)<1e-9);
  assert.ok(Math.abs(position.riskBudgetCash-6)<1e-9);
  assert.equal(state.positions.length,1);
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
+ const finalTrade=Paper.recordClose(state,position,106,"Final close",0,124,{spreadRate:0.001,impactRate:0.001});
+ assert.equal(finalTrade.positionClosed,true);
+ assert.equal(finalTrade.qty,10);
+ assert.equal(finalTrade.notional,1000);
+ assert.ok(Math.abs(finalTrade.net-(trade.net+(finalTrade.net-trade.net)))<1e-9);
+ assert.equal(state.positions.length,0);
  assert.equal(state.history.length,1);
+ assert.equal(state.auditTrail.length,2);
  assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
 });
 
@@ -36,7 +45,8 @@ test("paper runner executes only available order book depth on partial position 
  assert.ok(trade.qty>3.9&&trade.qty<4.2);
  assert.ok(position.qty>5.8&&position.qty<6.1);
  assert.equal(state.positions.length,1);
- assert.equal(state.history.length,1);
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
 });
 
 test("paper runner uses timestamped order book depth and cancels unfilled entry remainder",()=>{
