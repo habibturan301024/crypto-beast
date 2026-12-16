@@ -1147,3 +1147,26 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/qty\*executableExit\*0\.001/);
  assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
+
+test("walk-forward uses execution fee and slippage assumptions during both train and test windows",()=>{
+ const bars=Array.from({length:1800},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const normal=engine.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3,
+  costOptions:{feeRate:0.001,slippageRate:0.0003}});
+ const expensive=engine.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3,
+  costOptions:{feeRate:0.01,slippageRate:0.005}});
+ assert.equal(normal.ready,true);
+ assert.equal(expensive.ready,true);
+ assert.ok(normal.folds.length>=3&&expensive.folds.length>=3);
+ assert.ok(expensive.folds[0].trainingReturn<=normal.folds[0].trainingReturn);
+ assert.ok(expensive.folds[0].validationReturn<=normal.folds[0].validationReturn);
+});
+
+test("automatic strategy approval requires independent walk-forward consistency",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const walkForward = walkForwardResearch\(sample, kind, \{ fundingEvents, costOptions \}\)/);
+ assert.match(source,/costStress\.passed && walkForward\.passed/);
+ assert.match(source,/walkForward:\{ready:walkForward\.ready,passed:walkForward\.passed/);
+});
