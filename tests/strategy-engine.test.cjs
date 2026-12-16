@@ -71,6 +71,38 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
+test("market regime classification uses only the supplied trailing history", () => {
+  const rising=Array.from({length:120},(_,i)=>100+i*0.2);
+  const falling=Array.from({length:120},(_,i)=>124-i*0.2);
+  const flat=Array.from({length:120},()=>100);
+  assert.equal(engine.classifyMarketRegime(rising),"bull_trend");
+  assert.equal(engine.classifyMarketRegime(falling),"bear_trend");
+  assert.equal(engine.classifyMarketRegime(flat),"range");
+  assert.equal(engine.classifyMarketRegime([100,101]),"unknown");
+});
+test("regime attribution reports net performance and requires two sufficiently sampled regimes", () => {
+  const trades=[
+    ...Array.from({length:5},()=>({regime:"bull_trend",netReturn:0.02})),
+    ...Array.from({length:5},()=>({regime:"range",netReturn:-0.01}))
+  ];
+  const report=engine.summarizeRegimePerformance(trades,5);
+  assert.equal(report.ready,true);
+  assert.equal(report.passed,false);
+  assert.equal(report.regimes.find(x=>x.regime==="bull_trend").trades,5);
+  assert.ok(report.regimes.find(x=>x.regime==="bull_trend").netReturn>0);
+  assert.ok(report.regimes.find(x=>x.regime==="range").netReturn<0);
+  const sparse=engine.summarizeRegimePerformance(trades.slice(0,5),5);
+  assert.equal(sparse.ready,false);
+  assert.equal(sparse.passed,false);
+});
+test("backtest trade regime labels are derived from candles before entry", () => {
+  const bars=Array.from({length:160},(_,i)=>({time:i*300000,open:100+i*0.1,high:101+i*0.1,low:99+i*0.1,close:100+i*0.1}));
+  const result=engine.backtest(bars,engine.configs[0],"futures");
+  assert.ok(result.tradeDetails.every(t=>["bull_trend","bear_trend","range"].includes(t.regime)));
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+  assert.match(source,/classifyMarketRegime\(knownCloses\)/);
+  assert.match(source,/regimePerformance\.ready && regimePerformance\.passed/);
+});
 test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
   const size = engine.calculatePositionSize({equity:1000,balance:1000,price:100,stopPct:0.01,
     riskFraction:0.0035,maxOpenRiskFraction:0.0105,walletCapFraction:1,roundTripCostRate:0.0026});
