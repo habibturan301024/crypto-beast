@@ -1536,5 +1536,5 @@ test("funding mark-price liquidation is queued for a fresh order-book-backed exi
  const funding=runner.slice(start,end);
  assert.match(funding,/p\.pendingExit\s*=\s*\{reason:"Tahmini likidasyon"/);
  assert.doesNotMatch(funding,/recordClose\(s,\s*p,\s*mark,\s*"Tahmini likidasyon"/);
- assert.match(runner,/if\(p\.pendingExit\)[\\s\\S]*executePaperExit\(s,p,pending\.referencePrice/);
+ assert.match(runner,/if\(p\.pendingExit\)[\s\S]*executePaperExit\(s,p,pending\.referencePrice/);
 });
