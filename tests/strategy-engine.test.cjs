@@ -363,7 +363,7 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   assert.match(source, /learningAvgReturn > 0/);
   assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
-  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents, executionAssumptions\)/);
 });
 
 
@@ -552,9 +552,9 @@ test("background runner blocks same-candle and next-candle re-entry after a clos
   assert.match(runner, /lastClosedCandle/);
   assert.match(runner, /candle\.time - lastClosedAt <= CANDLE_MS/);
   assert.match(runner, /!reentryCooldown/);
-  assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
-  assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time\)/);
+  assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time, extraExecutionCostRate\)/);
+  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time, extraExecutionCostRate\)/);
+  assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time, extraExecutionCostRate\)/);
 });
 
 test("background runner pauses new entries after two consecutive daily losses", () => {
@@ -597,8 +597,8 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /workingBars\.push\(candle\)/);
-  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents, executionAssumptions\)/);
+  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time, extraExecutionCostRate\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
 });
 
