@@ -192,8 +192,17 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   s.history = s.history.slice(0, 100);
   s.positions = s.positions.filter(x => x.id !== p.id);
 }
-function updatePosition(s, p, candle) {
+function executionImpactRate(candle, notional) {
+  if (!candle || !Number.isFinite(candle.quoteVolume) || candle.quoteVolume <= 0 ||
+      !Number.isFinite(notional) || notional <= 0) return 0;
+  const participation = Math.min(1, notional / candle.quoteVolume);
+  return Math.min(0.02, 0.0012 * Math.sqrt(participation));
+}
+function updatePosition(s, p, candle, marketQuality = null) {
   const direction = p.side === "LONG" ? 1 : -1;
+  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
+    ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+  const extraExecutionCostRate = spreadRate / 2 + executionImpactRate(candle,p.notional);
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
