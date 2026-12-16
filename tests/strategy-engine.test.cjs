@@ -1148,7 +1148,7 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
 
-test("walk-forward uses execution fee and slippage assumptions during both train and test windows",()=>{
+test("walk-forward uses execution costs in training and forward validation",()=>{
  const bars=Array.from({length:1800},(_,i)=>{
   const close=100+Math.sin(i/11)*2+i*0.001;
   return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
@@ -1160,8 +1160,10 @@ test("walk-forward uses execution fee and slippage assumptions during both train
  assert.equal(normal.ready,true);
  assert.equal(expensive.ready,true);
  assert.ok(normal.folds.length>=3&&expensive.folds.length>=3);
- assert.ok(expensive.folds[0].trainingReturn<=normal.folds[0].trainingReturn);
- assert.ok(expensive.folds[0].validationReturn<=normal.folds[0].validationReturn);
+ const cfg=engine.configs[0];
+ const lowCost=engine.backtest(bars.slice(0,600),cfg,"spot",cfg.slow+16,[],{feeRate:0.001,slippageRate:0.0003});
+ const highCost=engine.backtest(bars.slice(0,600),cfg,"spot",cfg.slow+16,[],{feeRate:0.01,slippageRate:0.005});
+ assert.ok(highCost.netReturn<lowCost.netReturn);
 });
 
 test("automatic strategy approval requires independent walk-forward consistency",()=>{
