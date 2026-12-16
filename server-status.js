@@ -31,8 +31,10 @@
     const floatingNet=positions.reduce((sum,p)=>{
       const mark=Number(p.markPrice)||Number(p.entry),qty=Number(p.qty)||0;
       const direction=p.side==="LONG"?1:-1;
-      const gross=(mark-Number(p.entry))*qty*direction;
-      const estimatedExitFee=qty*mark*0.001;
+      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
+      const executableExit=mark*(p.side==="LONG"?1-exitCost:1+exitCost);
+      const gross=(executableExit-Number(p.entry))*qty*direction;
+      const estimatedExitFee=qty*executableExit*0.001;
       return sum+gross-(Number(p.fee)||0)-estimatedExitFee-(Number(p.fundingPaid)||0);
     },0);
     $("lockedMargin").textContent=money(lockedMargin);
