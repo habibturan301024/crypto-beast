@@ -100,3 +100,22 @@ test("partial and final close accounting reconcile to the complete position tota
   assert.equal(closed.positionClosed, true);
   assert.equal(closed.qty, 1);
 });
+
+
+test("accrued futures funding is included in equity and deducted from the wallet at close", () => {
+  const state = Paper.fresh();
+  const position = {...samplePosition(), kind:"futures", fundingPaid:2};
+  state.positions.push(position);
+  const equityWithFunding = Paper.equity(state);
+  position.fundingPaid = 0;
+  const equityWithoutFunding = Paper.equity(state);
+  assert.ok(Math.abs((equityWithoutFunding - equityWithFunding) - 2) < 1e-9);
+
+  position.fundingPaid = 2;
+  const walletBefore = state.futures;
+  const closed = Paper.recordClose(state, position, 100, "Funding settlement");
+  assert.ok(closed);
+  const expectedWallet = walletBefore + position.margin + closed.realizedGross - (position.qty * closed.exit * 0.001) - 2;
+  assert.ok(Math.abs(state.futures - expectedWallet) < 1e-9);
+  assert.equal(closed.fundingPaid, 2);
+});
