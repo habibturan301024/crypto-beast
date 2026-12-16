@@ -60,7 +60,7 @@ function parseCandleRows(payload, symbol) {
   const byTime = new Map();
   for (const row of payload.data) {
     if (!Array.isArray(row) || row[8] !== "1") continue;
-    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:Number(row[5]) };
+    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:Number(row[5]), quoteVolume:Number(row[7]) };
     const prices = [candle.open,candle.high,candle.low,candle.close];
     if (!Number.isFinite(candle.time) || prices.some(value => !Number.isFinite(value) || value <= 0)) continue;
     if (candle.high < Math.max(candle.open,candle.close) ||
@@ -170,13 +170,13 @@ function riskReason(s) {
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
-function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null) {
+function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, extraExecutionCostRate = 0) {
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
   }
   const direction = p.side === "LONG" ? 1 : -1;
-  const exit = price * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+  const totalExitCost = SLIP + (Number.isFinite(extraExecutionCostRate) && extraExecutionCostRate >= 0 ? extraExecutionCostRate : 0);\n  const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
   const gross = (exit - p.entry) * p.qty * direction;
   const exitFee = forcedFee || p.qty * exit * FEE;
   const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
@@ -196,32 +196,34 @@ function updatePosition(s, p, candle) {
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time);
+    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time, extraExecutionCostRate);
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
-    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time);
+    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time, extraExecutionCostRate);
     return;
   }
   if (takeHit) {
-    recordClose(s, p, p.take, "Take-profit", 0, candle.time);
+    recordClose(s, p, p.take, "Take-profit", 0, candle.time, extraExecutionCostRate);
     return;
   }
-  p.unrealized = (candle.close - p.entry) * p.qty * direction;
+  const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
+  p.markPrice = candle.close;
+  p.unrealized = (executableMark - p.entry) * p.qty * direction;
   const openedAt = Number.isFinite(p.openedAt) ? p.openedAt : Date.parse(p.opened);
   const candleCloseTime = candle.time + CANDLE_MS;
   if (Number.isFinite(openedAt) && candleCloseTime - openedAt >= MAX_HOLD_MS) {
-    const estimatedExit = candle.close * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+    const estimatedExit = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
     const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
       p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
     // The time limit never forces a loss: wait for estimated net breakeven or better.
-    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time);
+    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, extraExecutionCostRate);
   }
 }
-function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null) {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null) {
   if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
@@ -235,12 +237,14 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const notional = Math.min(qtyByRisk * price, maxNotional);
   const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
   if (notional < 5 || balance < margin) return;
-  const entry = price * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : 0;
+  const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
+  const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
   const qty = notional / price, fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
-    notional, margin, leverage, fee, initialMargin: margin, fundingPaid: 0, unrealized: 0,
+    notional, margin, leverage, fee, initialMargin: margin, entryExecutionCostRate, fundingPaid: 0, unrealized: 0,
     markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
@@ -288,14 +292,19 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
     if (history.length > MAX_HISTORY_CANDLES) history.shift();
     if (workingBars.length > MAX_HISTORY_CANDLES) workingBars.shift();
     s.ohlc[key] = workingBars.slice();
-    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
+    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle, marketQuality);
     const closes = history;
     const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
     const reentryCooldown = Number.isFinite(lastClosedAt) && candle.time - lastClosedAt <= CANDLE_MS;
     if (closes.length >= 80 && !riskReason(s) && !s.paused && !reentryCooldown) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
-        const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
+        const walletBalance = s[kind === "spot" ? "spot" : "futures"];
+        const estimatedRiskCash = Math.min(equity(s) * RISK, Math.max(0,equity(s) * MAX_OPEN_RISK - s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)));
+        const estimatedOrderNotional = Math.min(profile.stopPct > 0 ? estimatedRiskCash / profile.stopPct : 0, walletBalance * (kind === "futures" ? 1 : 0.25));
+        const executionAssumptions = {spreadRate:marketQuality && Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:undefined,
+          orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12};
+        const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents, executionAssumptions);
         const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
@@ -309,7 +318,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
-        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile));
+        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle);
       }
     }
     s.lastProcessed[key] = candle.time;
