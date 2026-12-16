@@ -1085,6 +1085,7 @@ test("futures cost approval fails closed without sufficient historical funding o
   requireLiquidityImpact:true,requireFundingData:true,fundingEvents:[]
  });
  assert.equal(result.assumptions.fundingDataPass,false);
+ assert.equal(result.assumptions.fundingStressPass,false);
  assert.equal(result.passed,false);
  assert.match(result.reason,/fonlama geçmişi yetersiz/);
 });
@@ -1099,7 +1100,9 @@ test("futures cost stress adds a doubled-funding scenario when observations exis
   requireLiquidityImpact:true,requireFundingData:true,fundingEvents
  });
  assert.equal(result.assumptions.fundingDataPass,true);
- assert.ok(result.scenarios.some(x=>x.id==="funding_2x"));
+ const doubled=result.scenarios.find(x=>x.id==="funding_2x");
+ assert.ok(doubled);
+ assert.equal(result.assumptions.fundingStressPass,doubled.trades>=5&&doubled.netReturn>0&&doubled.profitFactor>=1.05&&doubled.maxDrawdown<=0.05);
 });
 
 
