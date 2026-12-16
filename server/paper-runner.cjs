@@ -198,22 +198,28 @@ async function processMarket(s, kind, symbol) {
     try { olderRows = await fetchOlderCandles(kind, symbol, beforeTime); }
     catch (error) { s.errors.push("history " + key + ": " + error.message); }
   }
-  const merged = new Map();
-  for (const candle of [...olderRows, ...storedBars, ...rows]) {
-    if (candle && Number.isFinite(candle.time)) merged.set(candle.time, candle);
+  const lastProcessed = Number(s.lastProcessed[key]) || 0;
+  const baseMap = new Map();
+  for (const candle of [...olderRows, ...storedBars, ...rows.filter(c => lastProcessed && c.time <= lastProcessed)]) {
+    if (candle && Number.isFinite(candle.time)) baseMap.set(candle.time, candle);
   }
-  const allBars = [...merged.values()].sort((a,b)=>a.time-b.time).slice(-MAX_HISTORY_CANDLES);
-  s.ohlc[key] = allBars;
-  let history = allBars.map(c => c.close).filter(x => Number.isFinite(x) && x > 0);
-  if (!s.lastProcessed[key]) {
-    s.candles[key] = history;
+  let workingBars = [...baseMap.values()].sort((a,b)=>a.time-b.time).slice(-MAX_HISTORY_CANDLES);
+  if (!lastProcessed) {
+    const seedMap = new Map([...workingBars, ...rows].map(c => [c.time, c]));
+    workingBars = [...seedMap.values()].sort((a,b)=>a.time-b.time).slice(-MAX_HISTORY_CANDLES);
+    s.ohlc[key] = workingBars;
+    s.candles[key] = workingBars.map(c => c.close);
     s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
     return;
   }
-  const freshRows = rows.filter(c => c.time > s.lastProcessed[key]).sort((a,b)=>a.time-b.time);
+  let history = workingBars.map(c => c.close).filter(x => Number.isFinite(x) && x > 0);
+  const freshRows = rows.filter(c => c.time > lastProcessed).sort((a,b)=>a.time-b.time);
   for (const candle of freshRows) {
     history.push(candle.close);
+    workingBars.push(candle);
     if (history.length > MAX_HISTORY_CANDLES) history.shift();
+    if (workingBars.length > MAX_HISTORY_CANDLES) workingBars.shift();
+    s.ohlc[key] = workingBars.slice();
     for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
     const closes = history;
     const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
@@ -221,7 +227,7 @@ async function processMarket(s, kind, symbol) {
     if (closes.length >= 80 && !riskReason(s) && !s.paused && !reentryCooldown) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
-        const decision = Strategy.analyze(s.ohlc[key], kind, s.history, fundingEvents);
+        const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
@@ -231,6 +237,7 @@ async function processMarket(s, kind, symbol) {
     }
     s.lastProcessed[key] = candle.time;
   }
+  s.ohlc[key] = workingBars;
   s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
 async function processFunding(s) {
