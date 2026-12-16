@@ -880,6 +880,9 @@ test("runner derives relative volume anomaly checks from OHLCV and correlates si
  const fs=require("node:fs");
  const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
  assert.match(runner,/volume:Number\(row\[5\]\)/);
+ assert.match(runner,/snapshotAt = Number\(row\.ts\)/);
+ assert.match(runner,/kind === "spot" \? volumeCcy24h : volumeCcy24h \* last/);
+ assert.match(runner,/snapshotAgeMs > 90000/);
  assert.match(runner,/function correlation\(a,b\)/);
  assert.match(runner,/corr>=0\.85/);
  assert.match(runner,/marketBars:workingBars/);
@@ -893,4 +896,12 @@ test("coin scanner rejects missing and stale liquidity snapshot timestamps",()=>
  assert.equal(Agents.scanCandidate(rising,"LONG",{...base,snapshotAt:Date.now()}).ok,true);
  assert.equal(Agents.scanCandidate(rising,"LONG",base).ok,false);
  assert.equal(Agents.scanCandidate(rising,"LONG",{...base,snapshotAt:Date.now()-90001}).ok,false);
+});
+
+test("OKX ticker liquidity uses quote turnover for spot and marked base volume for swaps",()=>{
+ const fs=require("node:fs");
+ const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/kind === "spot" \? volumeCcy24h : volumeCcy24h \* last/);
+ assert.match(runner,/const volumeCcy24h = Number\(row\.volCcy24h\), snapshotAt = Number\(row\.ts\)/);
+ assert.match(runner,/snapshotAgeMs < 0 \|\| snapshotAgeMs > 90000/);
 });
