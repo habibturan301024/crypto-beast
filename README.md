@@ -100,3 +100,8 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - Her yeni kapanmış sanal işlem, önceki kaydın SHA-256 özetiyle zincirlenen bir denetim kaydına yazılır. Zincir doğrulaması bozulursa kârlılık kanıtı geçersiz sayılır.
 - İleri dönem kârlılık durumu ancak en az 90 gün ve hem Spot hem Futures için en az 100 kapanmış işlem biriktikten sonra değerlendirilebilir. Her piyasa türü için net sonuç pozitif, kâr faktörü en az 1,20 ve işlem serisi azami düşüşü en fazla %10 olmalıdır.
 - Bu eşikler geçilse bile sonuç yalnızca canlı piyasa verisiyle yürütülen ileri dönem paper trading kanıtıdır; gerçek borsa dolumlarını, likidite etkisini veya gerçek para kârlılığını kanıtlamaz. Gerçek para performansı ancak doğrulanabilir borsa emir/dolum ekstresi ve hesap hareketleriyle ayrıca denetlenebilir.
+
+
+### Forward evidence integrity
+- The 90-day profitability gate fails closed if any in-window closed trade for a market is missing a finite net result or a finite per-trade return in the valid range (> -100%). Such records are counted as invalid and prevent that market from passing; they are not silently skipped when calculating the evidence threshold.
+- Drawdown is calculated from the complete ordered per-trade return sequence. A missing return must never be interpreted as zero drawdown.
