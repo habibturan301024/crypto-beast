@@ -989,7 +989,7 @@ test("walk-forward funding events are separated into their historical train and 
 test("strategy approval requires passing validation-window cost stress",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/const costStress = costStressTest\(validation, cfg, kind/);
- assert.match(source,/costStress\\.passed && walkForward\\.passed/);
+ assert.match(source,/costStress\.passed && walkForward\.passed/);
  assert.match(source,/costStress:\{passed:costStress\.passed/);
 });
 
