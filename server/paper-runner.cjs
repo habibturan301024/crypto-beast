@@ -8,8 +8,7 @@ const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
-const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015;
-const MAX_TRADES_PER_DAY = 4, MAX_POSITIONS = 1;
+const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -87,8 +86,6 @@ function riskReason(s) {
   rollDay(s);
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
   if (loss >= DAILY_STOP) return "Günlük %3 sanal zarar sınırı";
-  if (tradeCount(s) >= MAX_TRADES_PER_DAY) return "Günlük 30 işlem sınırı";
-  if (lossStreak(s) >= 2) return "Arka arkaya 3 kayıp";
   return null;
 }
 function recordClose(s, p, price, reason, forcedFee = 0) {
@@ -125,12 +122,14 @@ function updatePosition(s, p, candle) {
   else p.unrealized = (candle.close - p.entry) * p.qty * direction;
 }
 function openPosition(s, kind, symbol, side, price, profile, strategyId = null) {
-  if (s.paused || riskReason(s) || s.positions.length >= MAX_POSITIONS) return;
+  if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
   const balance = s[wallet], currentEquity = equity(s);
   const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
-  const riskCash = Math.max(0, currentEquity * RISK);
+  const openRisk = s.positions.reduce((sum, p) => sum + p.qty * Math.abs(p.entry - p.stop), 0);
+  const remainingRisk = Math.max(0, currentEquity * MAX_OPEN_RISK - openRisk);
+  const riskCash = Math.min(Math.max(0, currentEquity * RISK), remainingRisk);
   const qtyByRisk = riskCash / (price * stopPct);
   const maxNotional = balance * (kind === "futures" ? 1 : 0.25);
   const notional = Math.min(qtyByRisk * price, maxNotional);
@@ -169,7 +168,7 @@ async function processMarket(s, kind, symbol) {
       if (!profile.tooVolatile) {
         const decision = Strategy.analyze(closes, kind, s.history);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), openPositions:s.positions.length } });
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents };
         if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id);
