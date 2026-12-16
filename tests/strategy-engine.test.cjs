@@ -436,6 +436,7 @@ test("background runner resets old candle history when migrating to 5-minute tim
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /candleInterval: "5m"/);
   assert.match(runner, /if \(x\.candleInterval !== "5m"\)/);
+  assert.match(runner, /state\.candleInterval = "5m"/);
   assert.match(runner, /state\.candles = \{\}/);
   assert.match(runner, /state\.lastProcessed = \{\}/);
 });
