@@ -115,6 +115,24 @@ test("independent exchange agent accepts only verified divergence within 0.5 per
  assert.equal(excessive.ok,false);
 });
 
+test("execution auditor fails closed without fresh book depth or accepted partial fill",()=>{
+ const missing=agents.executionAgent(null,null);
+ assert.equal(missing.ok,false);
+ const stale=agents.executionAgent({orderBook:{timestamp:Date.now()-16000,spreadPct:0.001,depthQuote:1000}}, {accepted:true,fillRatio:1});
+ assert.equal(stale.ok,false);
+ const wide=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.003,depthQuote:1000}}, {accepted:true,fillRatio:1});
+ assert.equal(wide.ok,false);
+ const shallow=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:1000}}, {accepted:false,fillRatio:0.65});
+ assert.equal(shallow.ok,false);
+});
+
+test("execution auditor accepts fresh, narrow, sufficiently deep partial fills",()=>{
+ const result=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:5000}},
+  {accepted:true,fillRatio:0.82});
+ assert.equal(result.ok,true);
+ assert.equal(result.fillRatio,0.82);
+});
+
 test("agent review exposes a complete and internally consistent decision count", () => {
   const result = agents.review({
     decision:null, closes:[], kind:"spot", history:[], profile:null, context:{}
