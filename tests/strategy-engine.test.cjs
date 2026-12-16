@@ -467,7 +467,8 @@ test("defensive risk profile reduces exposure and tightens daily loss controls",
 test("optimizer demands stronger out-of-sample evidence before a new entry", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15/);\n  assert.match(source, /validationStats\.trades >= MIN_VALIDATION_TRADES/);
+  assert.match(source, /MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15/);
+  assert.match(source, /validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
   assert.match(source, /validationStats\.profitFactor >= 1\.25/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
@@ -589,7 +590,8 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
-  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);\n  assert.match(runner, /workingBars\.push\(candle\)/);
+  assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
+  assert.match(runner, /workingBars\.push\(candle\)/);
   assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
   assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
