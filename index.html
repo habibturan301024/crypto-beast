@@ -23,7 +23,7 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
 <div class="card">
  <div class="row"><div><b>Bot kontrolü</b><div class="sub">Sanal işlem motoru otomatik tarar</div></div><span class="tag">GERÇEK EMİR YOK</span></div>
  <div class="actions" style="margin-top:12px"><button class="btn primary" id="toggle">Botu durdur</button><button class="btn" id="reset">Sanal hesabı sıfırla</button></div>
- <div class="note" style="margin-top:10px">Başlangıç sermayesi: 100 USD · Spot 50 USD + Futures 50 USD · Futures simülasyonu en fazla 2x.</div>
+ <div class="note" style="margin-top:10px">Başlangıç sermayesi: 100 USD · Spot 50 USD + Futures 50 USD · Futures simülasyonu 1x.</div>
 </div>
 <div class="card">
  <div class="row"><h2>Arka plan sanal botu</h2><span class="tag">ÜCRETSİZ SUNUCU ÇALIŞMASI</span></div>
@@ -51,18 +51,19 @@ footer{text-align:center;color:#718597;font-size:10px;padding:10px}
 <div class="card"><div class="row"><h2>Çok ajanlı karar merkezi</h2><span class="tag">15 DK SİNYAL · CANLI RİSK TAKİBİ</span></div><p id="agentSummary" class="note">Ajanlar piyasa verisini bekliyor…</p><div id="agentDetails" class="list"><div class="muted">Piyasa verisi geldiğinde ajan kararları burada görünecek.</div></div><p class="note">Piyasa rejimi, sinyal analizi, risk koruması ve işlem eleştirmeni birlikte karar verir. Yeni işlem sinyalleri yalnızca tamamlanan 15 dakikalık mumlarda değerlendirilir. Saniyelik canlı fiyat akışı sadece açık pozisyonların stop, hedef ve risk takibi içindir.</p></div>
 <div class="card">
  <div class="row"><h2>Canlı piyasa tarayıcı</h2><span class="tag">15 COIN · 30 PİYASA</span></div>
- <p class="note">BTC, ETH, BNB, SOL, XRP, ADA, DOGE, AVAX, DOT, LINK, LTC, TRX, BCH, SUI ve NEAR. Spot ve Futures ayrı taranır; düşük kaliteli sinyaller elenir. Aynı anda en fazla 1 sanal pozisyon açılır.</p>
+ <p class="note">BTC, ETH, BNB, SOL, XRP, ADA, DOGE, AVAX, DOT, LINK, LTC, TRX, BCH, SUI ve NEAR. Spot ve Futures ayrı taranır; düşük kaliteli sinyaller elenir. Sabit pozisyon veya günlük işlem adedi sınırı yoktur; toplam açık risk bütçesi korunur.</p>
  <div id="markets" class="list"><div class="muted">Piyasa verisi bekleniyor…</div></div>
 </div>
 <div class="grid two">
  <div class="card"><div class="row"><h2>Açık pozisyonlar</h2><span id="openCount" class="tag">0</span></div><div id="positions" class="list"><div class="muted">Açık pozisyon yok.</div></div></div>
  <div class="card"><h2>Risk motoru</h2>
   <div class="row"><span class="muted">Durum</span><b id="riskStatus">Kontroller aktif</b></div>
-  <p id="riskMetrics" class="note">Bugünkü zarar: 0.00% · İşlem: 0/4 · Kayıp serisi: 0/2</p>
+  <p id="riskMetrics" class="note">Bugünkü zarar: 0.00% · Bugünkü işlem: 0 · Açık risk: 0.00% / 1,05%</p>
   <div class="row"><span class="muted">İşlem başına risk</span><b>%0,35</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:0.35%"></span></div>
   <div class="row"><span class="muted">Günlük zarar limiti</span><b>%1,5</b></div><div class="bar" style="margin:7px 0 12px"><span style="width:1.5%"></span></div>
-  <div class="row"><span class="muted">Günlük işlem sınırı</span><b>4 işlem</b></div>
-  <div class="row"><span class="muted">Kayıp serisi sınırı</span><b>2 kayıp</b></div>
+  <div class="row"><span class="muted">Günlük işlem adedi</span><b>Sınırsız</b></div>
+  <div class="row"><span class="muted">Açık pozisyon adedi</span><b>Sabit sınır yok</b></div>
+  <div class="row"><span class="muted">Toplam açık risk bütçesi</span><b>%1,05</b></div>
   <div class="row"><span class="muted">Stop-loss / Take-profit</span><b>Dinamik · 1.8x</b></div>
   <div class="row" style="margin-top:10px"><span class="muted">Tahmini işlem maliyeti</span><b>%0.13 / taraf</b></div>
   <p class="note">Limitler sanal işlem motoruna uygulanır. Maliyet; varsayımsal %0,10 komisyon + %0,03 kaymadır.</p>
