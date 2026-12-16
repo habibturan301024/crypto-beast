@@ -372,7 +372,7 @@ test("multi-agent coordinator requires scanner, trend, signal, risk, and learnin
   const profile = engine.riskProfile(closes);
   const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
     context:{feedFresh:true,dailyStopped:false,openPositions:0}});
-  assert.equal(allowed.total,5);
+  assert.equal(allowed.total,6);
   assert.ok(allowed.agents.some(x=>x.name==="Coin tarayıcı"));
   assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
   assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
@@ -778,7 +778,7 @@ test("agent review includes the coin scanner as a required entry gate", () => {
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true},closes:rising,
     kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
     context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005},openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,5);
+  assert.equal(review.total,6);
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
 });
