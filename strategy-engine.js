@@ -344,8 +344,10 @@
     });
     const hasEvidence = hasTrainingEvidence && validationStats.trades >= MIN_VALIDATION_TRADES;
     const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
+    const walkForward = walkForwardResearch(sample, kind, { fundingEvents, costOptions });
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
-      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass && costStress.passed;
+      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass &&
+      costStress.passed && walkForward.passed;
     const signalProfile = riskProfile(closes);
     const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
     const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
@@ -357,6 +359,7 @@
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
       costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
+      walkForward:{ready:walkForward.ready,passed:walkForward.passed,reason:walkForward.reason,validFolds:walkForward.validFolds,passedFolds:walkForward.passedFolds,validationTrades:walkForward.validationTrades,compoundedReturn:walkForward.compoundedReturn,maxDrawdown:walkForward.maxDrawdown,folds:walkForward.folds},
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
@@ -375,6 +378,8 @@
         validationStats.trades < MIN_VALIDATION_TRADES ? "Bağımsız doğrulama döneminde en az 15 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
         !patternPass ? "Geçmiş mumlarda aynı piyasa koşulunda tekrarlayan zarar örüntüsü bulundu" :
+        !costStress.passed ? "Maliyet stres testi geçilemedi" :
+        !walkForward.passed ? "Walk-forward ileri dönem tutarlılık testi geçilemedi" :
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
@@ -397,7 +402,7 @@
         const trainStartTime=training.length?training[0].time:-Infinity;
         const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
         const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
-        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding);
+        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding,options.costOptions||{});
         return {cfg,stats};
       }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
         .sort((a,b)=>b.stats.score-a.stats.score);
@@ -412,7 +417,7 @@
       const validationInput = bars.slice(Math.max(0,testStart-warmup),testStart+testSize);
       const testStartTime=bars[testStart].time,testEndTime=bars[testStart+testSize-1].time+CANDLE_MS_FOR_TEST;
       const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
-      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding);
+      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding,options.costOptions||{});
       const passed = validation.trades>=5 && validation.netReturn>0 &&
         validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
       folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
