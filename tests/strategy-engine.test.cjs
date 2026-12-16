@@ -1618,3 +1618,14 @@ test("walk-forward aggregate rejects impossible returns and drawdown inputs", ()
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:0.1,validationDrawdown:1}]).valid, false);
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:NaN,validationDrawdown:0.1}]).valid, false);
 });
+
+test("market quality agents fail closed on negative divergence and spread values",()=>{
+ const Agents=require("../agent-system.js");
+ assert.equal(Agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.001}).ok,true);
+ assert.equal(Agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:-0.001}).ok,false);
+ const now=Date.now();
+ const fill={accepted:true,fillRatio:1};
+ const valid={orderBook:{timestamp:now,spreadPct:0.001,depthQuote:10000,requestLatencyMs:100}};
+ assert.equal(Agents.executionAgent(valid,fill).ok,true);
+ assert.equal(Agents.executionAgent({...valid,orderBook:{...valid.orderBook,spreadPct:-0.001}},fill).ok,false);
+});
