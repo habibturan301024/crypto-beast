@@ -1019,7 +1019,7 @@ test("execution cost stress reports spread and liquidity impact assumptions",()=
  assert.equal(result.assumptions.spreadDataProvided,true);
  assert.equal(result.assumptions.quoteVolumeCoverage,1);
  assert.equal(result.assumptions.marketImpactTested,true);
- assert.ok(result.scenarios[1].spreadRate>result.scenarios[0].spreadRate);
+ assert.ok(result.scenarios[1].spreadMultiplier>result.scenarios[0].spreadMultiplier);
  assert.ok(result.scenarios[2].impactCoefficientBps>result.scenarios[1].impactCoefficientBps);
 });
 test("cost stress does not claim liquidity impact was tested without order size and quote volume",()=>{
