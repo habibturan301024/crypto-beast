@@ -623,9 +623,11 @@ async function processFunding(s, errors = []) {
       p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
       const direction = p.side === "LONG" ? 1 : -1;
       p.unrealized = (mark - p.entry) * p.qty * direction;
-      if (Strategy.liquidationTriggered(p, mark, FEE, 0.005)) {
+      if (Strategy.liquidationTriggered(p, mark, FEE, 0.005) && !p.pendingExit) {
+        // Mark-price liquidation is a trigger, not an executable fill. Defer
+        // accounting until the next fresh order-book-backed exit simulation.
         const fee = Math.min(p.notional * 0.005, p.margin);
-        recordClose(s, p, mark, "Tahmini likidasyon", fee);
+        p.pendingExit = {reason:"Tahmini likidasyon",referencePrice:mark,forcedFee:fee,triggeredAt:now};
       }
     } catch (error) {
       errors.push("funding " + p.symbol + ": " + error.message);
