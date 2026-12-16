@@ -351,7 +351,7 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   assert.match(source, /t\.strategyId === cfg\.id/);
   assert.match(source, /outcomes\.length >= 5/);
   assert.match(source, /learningAvgReturn > 0/);
-  assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,returnPct:/);
+  assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
   assert.match(runner, /Strategy\.analyze\(closes, kind, s\.history\)/);
 });
