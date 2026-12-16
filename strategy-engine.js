@@ -139,6 +139,43 @@
     });
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
+  function classifyMarketRegime(closes) {
+    if (!Array.isArray(closes) || closes.length < 60 ||
+        closes.slice(-100).some(value => !Number.isFinite(value) || value <= 0)) return "unknown";
+    const fast = ema(closes.slice(-80),20), slow = ema(closes.slice(-100),50);
+    if (!Number.isFinite(fast) || !Number.isFinite(slow) || slow <= 0) return "unknown";
+    const spread = (fast-slow)/slow;
+    return spread > 0.0005 ? "bull_trend" : spread < -0.0005 ? "bear_trend" : "range";
+  }
+  function summarizeRegimePerformance(trades, minimumTrades = 5) {
+    const groups = new Map();
+    for (const trade of Array.isArray(trades)?trades:[]) {
+      const regime = trade && ["bull_trend","bear_trend","range"].includes(trade.regime) ? trade.regime : "unknown";
+      if (!Number.isFinite(trade && trade.netReturn)) continue;
+      if (!groups.has(regime)) groups.set(regime,[]);
+      groups.get(regime).push(trade);
+    }
+    const regimes = [...groups.entries()].map(([regime,items]) => {
+      let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0;
+      for (const trade of items) {
+        equity *= 1+trade.netReturn;
+        peak=Math.max(peak,equity);
+        maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
+        if(trade.netReturn>0){wins++;grossWin+=trade.netReturn;}else grossLoss+=Math.abs(trade.netReturn);
+      }
+      return {regime,trades:items.length,wins,winRate:items.length?wins/items.length:0,
+        netReturn:equity-1,averageReturn:items.length?items.reduce((sum,t)=>sum+t.netReturn,0)/items.length:0,
+        profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown};
+    }).sort((a,b)=>a.regime.localeCompare(b.regime));
+    const qualified=regimes.filter(item=>item.trades>=minimumTrades);
+    const ready=qualified.length>=2;
+    const passed=ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
+    return {ready,passed,minimumTrades,representedRegimes:qualified.length,
+      reason:!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
+        (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
+          "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"),
+      regimes};
+  }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
@@ -166,7 +203,7 @@
         feeRate - (exit / position.entry) * feeRate - position.fundingCostPct;
       cash *= 1 + netReturn;
       trades.push({ side:position.side, entry:position.entry, exit, netReturn, reason,
-        openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct });
+        openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct, regime:position.regime });
       if (netReturn > 0) grossWin += netReturn; else grossLoss += Math.abs(netReturn);
       position = null;
       lastClosedAt = exitTime;
@@ -207,6 +244,7 @@
       if (!position && !closedThisBar && i > 0 && bar.time - lastClosedAt > CANDLE_MS_FOR_TEST) {
         const knownCloses = closes.slice(0, i);
         const profile = riskProfile(knownCloses);
+        const regime = classifyMarketRegime(knownCloses);
         const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
@@ -215,7 +253,7 @@
           const stopPct = profile.stopPct, takePct = profile.takePct;
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
             take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
-            openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0 };
+            openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0, regime };
           const long = side === "LONG";
           const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
           const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
@@ -336,7 +374,7 @@
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
-      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents);
+      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
@@ -363,7 +401,8 @@
     const validationStartTime = sample[split].time;
     const validationEndTime = sample[sample.length-1].time + CANDLE_MS_FOR_TEST;
     const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
-    const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents);
+    const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions);
+    const regimePerformance = summarizeRegimePerformance(validationStats.tradeDetails,5);
     const costStress = costStressTest(validation, cfg, kind, {
       ...costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents
     });
@@ -372,7 +411,7 @@
     const walkForward = walkForwardResearch(sample, kind, { fundingEvents, costOptions });
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
       validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass &&
-      costStress.passed && walkForward.passed;
+      costStress.passed && walkForward.passed && regimePerformance.ready && regimePerformance.passed;
     const signalProfile = riskProfile(closes);
     const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
     const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
@@ -385,6 +424,7 @@
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
       costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
       walkForward:{ready:walkForward.ready,passed:walkForward.passed,reason:walkForward.reason,validFolds:walkForward.validFolds,passedFolds:walkForward.passedFolds,validationTrades:walkForward.validationTrades,compoundedReturn:walkForward.compoundedReturn,maxDrawdown:walkForward.maxDrawdown,folds:walkForward.folds},
+      regimePerformance,
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
@@ -405,6 +445,8 @@
         !patternPass ? "Geçmiş mumlarda aynı piyasa koşulunda tekrarlayan zarar örüntüsü bulundu" :
         !costStress.passed ? "Maliyet stres testi geçilemedi" :
         !walkForward.passed ? "Walk-forward ileri dönem tutarlılık testi geçilemedi" :
+        !regimePerformance.ready ? "En az iki piyasa rejiminde yeterli doğrulama işlemi yok" :
+        !regimePerformance.passed ? "Rejim bazlı performans ve risk eşikleri geçilemedi" :
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
@@ -462,6 +504,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
