@@ -279,6 +279,51 @@ function equity(s) {
     return sum + p.margin + executableUnrealized - estimatedExitFee - fundingLiability;
   }, 0);
 }
+function reconcileAccounting(s) {
+  const issues=[], finite=Number.isFinite;
+  const near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+  if(!s||typeof s!=="object") return {valid:false,issues:["State missing"]};
+  for(const key of ["spot","futures","initial"]) if(!finite(s[key])) issues.push("Invalid "+key+" balance");
+  const positions=Array.isArray(s.positions)?s.positions:[];
+  const history=Array.isArray(s.history)?s.history:[];
+  const trail=Array.isArray(s.auditTrail)?s.auditTrail:[];
+  if(!Array.isArray(s.positions)||!Array.isArray(s.history)||!Array.isArray(s.auditTrail)) issues.push("Invalid accounting collections");
+  const ids=new Set();
+  for(const p of positions){
+    if(!p||typeof p!=="object"){issues.push("Malformed open position");continue;}
+    if(typeof p.id!=="string"||!p.id||ids.has(p.id)) issues.push("Missing or duplicate open position id"); else ids.add(p.id);
+    if(!["spot","futures"].includes(p.kind)||!["LONG","SHORT"].includes(p.side)) issues.push("Invalid kind/side "+(p.id||"unknown"));
+    for(const k of ["qty","notional","margin","entry","fee"])
+      if(!finite(p[k])||p[k]<0||(["qty","notional","entry"].includes(k)&&p[k]<=0)) issues.push("Invalid "+k+" for "+(p.id||"unknown"));
+    if(p.fundingPaid!==undefined&&!finite(p.fundingPaid)) issues.push("Invalid funding "+p.id);
+    if(p.realizedTotals&&["notional","qty","gross","realizedGross","fees","executionCosts","fundingPaid","net"].some(k=>!finite(p.realizedTotals[k]))) issues.push("Invalid partial totals "+p.id);
+  }
+  const audit=verifyAuditTrail(trail);
+  if(!audit.valid) issues.push("Audit chain invalid: "+audit.reason);
+  const terminal=new Map();
+  if(audit.valid) for(const r of trail) if(r.trade&&r.trade.positionId&&r.trade.positionClosed===true) terminal.set(r.trade.positionId,r.trade);
+  let net=0,fees=0,funding=0;
+  for(const t of history){
+    if(!t||typeof t!=="object"){issues.push("Malformed closed trade");continue;}
+    for(const k of ["net","gross","fees","executionCosts","fundingPaid"]) if(!finite(t[k])) issues.push("Invalid "+k+" in history");
+    if(["net","gross","fees","executionCosts","fundingPaid"].every(k=>finite(t[k]))){
+      if(!near(t.net,t.gross-t.fees-t.executionCosts-t.fundingPaid)) issues.push("Net P&L formula mismatch "+(t.positionId||t.symbol||"unknown"));
+      net+=t.net;fees+=t.fees;funding+=t.fundingPaid;
+    }
+    if(t.positionClosed!==true) issues.push("Non-final record in closed history");
+    if(t.positionId){
+      const a=terminal.get(t.positionId);
+      if(!a) issues.push("Missing terminal audit "+t.positionId);
+      else for(const k of ["net","gross","fees","executionCosts","fundingPaid","qty","notional"]) if(!near(t[k],a[k])) issues.push("History/audit mismatch "+t.positionId+" "+k);
+    }
+  }
+  const currentEquity=equity(s);
+  if(!finite(currentEquity)) issues.push("Equity is not finite");
+  return {valid:issues.length===0,issues,wallets:{spot:s.spot,futures:s.futures},
+    positions:{open:positions.length,spot:positions.filter(p=>p&&p.kind==="spot").length,futures:positions.filter(p=>p&&p.kind==="futures").length},
+    history:{closed:history.length,net,fees,fundingPaid:funding},equity:currentEquity,
+    audit:{valid:audit.valid,records:audit.records,head:audit.head||null}};
+}
 function tradeCount(s) {
   return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
     s.positions.filter(p => dayKey(Date.parse(p.opened)) === s.day).length;
@@ -300,6 +345,7 @@ function rollDay(s) {
 }
 function riskReason(s) {
   rollDay(s);
+  if (s.accountingReconciliation && s.accountingReconciliation.valid === false) return "Muhasebe uzlaştırma hatası; yeni girişler durduruldu";
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
   if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
@@ -711,6 +757,7 @@ async function processFunding(s, errors = []) {
 async function main() {
   const s = loadState();
   rollDay(s);
+  s.accountingReconciliation = reconcileAccounting(s);
   const errors = [];
   s.executionWarnings=[];
   const markets = [];
@@ -767,6 +814,8 @@ async function main() {
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
   s.updatedAt = s.lastRunAt;
+  s.accountingReconciliation = reconcileAccounting(s);
+  if (!s.accountingReconciliation.valid) errors.push("accounting: " + s.accountingReconciliation.issues.slice(0,3).join("; "));
   const audit = verifyAuditTrail(s.auditTrail);
   const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade) : [];
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
@@ -781,4 +830,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
+module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
