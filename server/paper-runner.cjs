@@ -245,22 +245,25 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const wallet = kind === "spot" ? "spot" : "futures";
   const balance = s[wallet], currentEquity = equity(s);
   const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
-  const openRisk = s.positions.reduce((sum, p) => sum + p.qty * Math.abs(p.entry - p.stop), 0);
-  const remainingRisk = Math.max(0, currentEquity * MAX_OPEN_RISK - openRisk);
-  const riskCash = Math.min(Math.max(0, currentEquity * RISK), remainingRisk);
-  const qtyByRisk = riskCash / (price * stopPct);
-  const maxNotional = balance * (kind === "futures" ? 1 : 0.25);
-  const notional = Math.min(qtyByRisk * price, maxNotional);
-  const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
-  if (notional < 5 || balance < margin) return;
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+  const walletCapFraction = kind === "futures" ? 1 : 0.25;
+  const openRiskCash = s.positions.reduce((sum,p) => sum + (Number.isFinite(p.riskBudgetCash) ? p.riskBudgetCash : p.qty * Math.abs(p.entry-p.stop)),0);
+  // Reserve both-side fees, slippage, the observed spread and a conservative impact estimate before sizing.
+  const impactReserveRate = executionImpactRate(candle,balance*walletCapFraction);
+  const roundTripCostRate = 2*(FEE+SLIP) + spreadRate + 2*impactReserveRate;
+  const sizing = Strategy.calculatePositionSize({equity:currentEquity,balance,price,stopPct,openRiskCash,
+    riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,walletCapFraction,roundTripCostRate,minNotional:5});
+  if (!sizing) return;
+  const notional = sizing.notional, qty = sizing.qty;
+  const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
+  if (balance < margin) return;
   const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
   const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
   const qty = notional / price, fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
-    notional, margin, leverage, fee, initialMargin: margin, entryExecutionCostRate, fundingPaid: 0, unrealized: 0,
+    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash, entryExecutionCostRate, fundingPaid: 0, unrealized: 0,
     markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
@@ -316,8 +319,13 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
         const walletBalance = s[kind === "spot" ? "spot" : "futures"];
-        const estimatedRiskCash = Math.min(equity(s) * RISK, Math.max(0,equity(s) * MAX_OPEN_RISK - s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)));
-        const estimatedOrderNotional = Math.min(profile.stopPct > 0 ? estimatedRiskCash / profile.stopPct : 0, walletBalance * (kind === "futures" ? 1 : 0.25));
+        const openRiskCash = s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
+        const spreadReserve = marketQuality && Number.isFinite(marketQuality.spreadPct) ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+        const impactReserve = executionImpactRate(candle,walletBalance*(kind==="futures"?1:0.25));
+        const sizingEstimate = Strategy.calculatePositionSize({equity:equity(s),balance:walletBalance,price:candle.close,
+          stopPct:profile.stopPct,openRiskCash,riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,
+          walletCapFraction:kind==="futures"?1:0.25,roundTripCostRate:2*(FEE+SLIP)+spreadReserve+2*impactReserve,minNotional:5});
+        const estimatedOrderNotional = sizingEstimate ? sizingEstimate.notional : 0;
         const executionAssumptions = {spreadRate:marketQuality && Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:undefined,
           orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12,requireLiquidityImpact:true,requireFundingData:kind==="futures"};
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents, executionAssumptions);
