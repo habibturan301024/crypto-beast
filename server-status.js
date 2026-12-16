@@ -123,6 +123,14 @@
     const closed=Math.max(0,Number(history.closed)||0);
     const auditRecords=Math.max(0,Number(audit.records)||0);
     const auditHead=typeof audit.head==="string"?audit.head:"bilinmiyor";
+    const allHistory=Array.isArray(data.history)?data.history:[];
+    const allAudit=Array.isArray(data.auditTrail)?data.auditTrail:[];
+    const marketAccounting=["spot","futures"].map(kind=>{
+      const trades=allHistory.filter(trade=>trade&&trade.kind===kind);
+      const legacyTrades=trades.filter(trade=>!trade.positionId&&trade.positionClosed===undefined&&trade.executionCosts===undefined);
+      const auditEntries=allAudit.filter(record=>record&&record.trade&&record.trade.kind===kind);
+      return '<div class="detail"><small>'+kind.toUpperCase()+' · MUHASEBE / AUDIT</small><b>'+trades.length+' kapanmış · '+legacyTrades.length+' eski denetlenemeyen</b><div class="note">'+auditEntries.length+' hash-zincirli kayıt · '+(trades.length-legacyTrades.length)+' yeni biçimli geçmiş kaydı</div></div>';
+    }).join("");
     const cells=[
       ["Muhasebe durumu",valid?"UZLAŞTI":"UYUŞMAZLIK",valid?"green":"red"],
       ["Spot / Futures cüzdan",money(wallets.spot)+" / "+money(wallets.futures)," "],
@@ -135,6 +143,7 @@
     ];
     target.innerHTML='<div class="metric"><small>MUHASEBE UZLAŞTIRMASI</small><strong class="'+(valid?"green":"red")+'">'+(valid?"TUTARLI":"UYUŞMAZLIK / GİRİŞLER DURDURULMALI")+'</strong><div class="note">Rapor yalnızca sunucu paper hesabını kapsar; uzlaştırma hatası varsa yeni pozisyon açılmamalıdır.</div></div>'+
       '<div class="detail-grid">'+cells.map(x=>'<div class="detail"><small>'+esc(x[0])+'</small><b class="'+esc(x[2].trim())+'">'+esc(x[1])+'</b></div>').join("")+'</div>'+
+      '<div class="detail-grid" style="margin-top:8px">'+marketAccounting+'</div>'+
       '<div class="detail" style="margin-top:8px"><small>Audit zinciri başlığı</small><b style="font-size:11px">'+esc(auditHead)+'</b><div class="note">Zincir '+(audit.valid===true?"doğrulandı":"doğrulanamadı")+" · "+auditRecords+" denetlenebilir kayıt.</div></div>"+
       '<div class="detail" style="margin-top:8px"><small>Son audit kayıtları</small>'+((Array.isArray(data.auditTrail)&&data.auditTrail.length)?data.auditTrail.slice(-5).reverse().map(record=>{const trade=record&&record.trade||{};return '<div class="note" style="padding:6px 0;border-top:1px solid var(--line)">#'+esc(record.sequence)+' · '+esc(String(trade.kind||"").toUpperCase())+' '+esc(trade.symbol||"")+' · '+date(trade.closed)+' · net '+money(trade.net)+'<br><span style="font-size:10px">SHA-256: '+esc(String(record.hash||"").slice(0,16))+'…</span></div>';}).join(""):'<div class="note">Henüz yeni audit kapanış kaydı yok. Eski kayıtlar hash zincirine sonradan eklenmez.</div>')+'</div>'+
       '<div class="detail" style="margin-top:8px"><small>Eski kayıt ayrımı</small><b>'+legacy+' / '+closed+' kayıt eski biçimde ve audit kanıtı olmadan tutuluyor.</b><div class="note">Bu kayıtlar geçmiş muhasebe görünümünde korunur; ileri dönem Spot/Futures kârlılık kanıtına ve audit performans örneklemine dahil edilmez.</div></div>'+
