@@ -11,6 +11,9 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  const trade=Paper.recordClose(state,position,105,"Partial stop",0,123,{spreadRate:0.001,impactRate:0.001},4);
  assert.equal(trade.qty,4);
  assert.equal(trade.notional,400);
+ const partialExitFee=trade.fees-0.4;
+ assert.ok(Math.abs(state.spot-(400+trade.realizedGross-partialExitFee))<1e-9,
+  "partial close must release only its proportional margin and realize net execution PnL");
  assert.equal(position.qty,6);
  assert.equal(position.notional,600);
  assert.equal(position.margin,600);
@@ -24,12 +27,18 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.equal(finalTrade.positionClosed,true);
  assert.equal(finalTrade.qty,10);
  assert.equal(finalTrade.notional,1000);
+ assert.ok(Math.abs(state.spot-(1000+finalTrade.realizedGross-(finalTrade.fees-1)))<1e-9,
+  "cumulative wallet balance must reconcile to released margin, realized PnL and exit fees");
  assert.equal(finalTrade.positionId,position.id);
  assert.ok(Math.abs(finalTrade.returnPct-finalTrade.net/finalTrade.notional)<1e-12);
  assert.equal(state.positions.length,0);
  assert.equal(state.history.length,1);
  assert.equal(state.auditTrail.length,2);
  assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
+ const tampered=state.auditTrail.map(x=>({...x,trade:{...x.trade}}));
+ tampered[0].trade.net+=0.01;
+ assert.equal(Paper.verifyAuditTrail(tampered).valid,false,
+  "audit chain must detect a modified partial-exit record");
 });
 
 test("dashboard labels open positions whose exits are waiting for executable liquidity",()=>{
