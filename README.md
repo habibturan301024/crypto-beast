@@ -38,7 +38,7 @@ Cihazdaki canlı WebSocket taraması uygulama açıkken çalışır. Arka plan b
 
 
 ## Strateji araştırma motoru
-Motor en fazla 1.800 kapanmış mumu kullanarak 12 deterministik araştırma adayını karşılaştırır: dokuz EMA/RSI trend devam varyantı ve üç Bollinger-z-skoru/RSI ortalamaya dönüş varyantı. Ortalamaya dönüş adayları yalnızca girişten önceki kapanmış mumlarla yatay rejim doğrulandığında sinyal üretebilir; Spot uzun yönle, Futures uzun/kısa yönlerle test edilir. Sinyaller sonraki mum açılışında değerlendirilir; komisyon, kayma, spread, kotasyon hacmine bağlı tahmini piyasa etkisi, stop-loss, take-profit ve mevcutsa fonlama maliyeti testlere dahil edilir. Bu parametre araması deterministik araştırmadır; makine öğrenmesi veya kâr garantisi değildir.
+Motor en fazla 1.800 kapanmış mumu kullanarak 15 deterministik araştırma adayını karşılaştırır: dokuz EMA/RSI trend devam varyantı, üç Bollinger-z-skoru/RSI ortalamaya dönüş varyantı ve üç önceki yatay sıkışma aralığından volatilite kırılımı varyantı. Ortalamaya dönüş ve kırılım adayları yalnızca girişten önceki kapanmış mumlarla yatay rejim doğrulandığında sinyal üretebilir; Spot uzun yönle, Futures uzun/kısa yönlerle test edilir. Sinyaller sonraki mum açılışında değerlendirilir; komisyon, kayma, spread, kotasyon hacmine bağlı tahmini piyasa etkisi, stop-loss, take-profit ve mevcutsa fonlama maliyeti testlere dahil edilir. Bu parametre araması deterministik araştırmadır; makine öğrenmesi veya kâr garantisi değildir.
 
 
 ### Ayrı doğrulama penceresi
