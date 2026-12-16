@@ -3,6 +3,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const agents = require("../agent-system.js");
 
+test("coin scanner rejects a negative spread even with otherwise eligible liquidity",()=>{
+ const closes=Array.from({length:100},(_,i)=>100+i*0.1);
+ const base={eligible:true,snapshotAt:Date.now(),turnover24h:5000000,spreadPct:0.001};
+ const valid=agents.scanCandidate(closes,"LONG",base);
+ assert.equal(valid.ok,true);
+ const invalid=agents.scanCandidate(closes,"LONG",{...base,spreadPct:-0.001});
+ assert.equal(invalid.ok,false);
+ assert.match(invalid.reason,/makası/);
+});
+
 test("counter-thesis vetoes a long entry after persistent adverse movement", () => {
   const closes = Array.from({length:20}, (_, i) => 120 - i);
   const result = agents.counterThesisAgent(closes, "LONG");
