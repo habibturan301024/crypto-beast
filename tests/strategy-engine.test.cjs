@@ -757,3 +757,27 @@ test("runner passes same-symbol open-position state into the risk agents", () =>
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(runner,/sameMarketPosition:s\.positions\.some\(p=>p\.kind===kind&&p\.symbol===symbol\)/);
 });
+
+
+test("coin scanner ranks aligned momentum and rejects flat or counter-trend candidates", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const long = Agents.scanCandidate(rising,"LONG");
+  const short = Agents.scanCandidate(rising,"SHORT");
+  const flat = Agents.scanCandidate(Array(100).fill(100),"LONG");
+  assert.equal(long.ok,true);
+  assert.ok(long.score>=55&&long.score<=100);
+  assert.equal(short.ok,false);
+  assert.equal(flat.ok,false);
+});
+
+test("agent review includes the coin scanner as a required entry gate", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true},closes:rising,
+    kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,5);
+  assert.equal(review.agents[0].name,"Coin tarayıcı");
+  assert.equal(review.allowed,true);
+});
