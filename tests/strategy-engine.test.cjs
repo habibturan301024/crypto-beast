@@ -633,7 +633,7 @@ test("multi-agent coordinator requires scanner, trend, signal, risk, and learnin
   const profile = engine.riskProfile(closes);
   const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
     context:{feedFresh:true,dailyStopped:false,openPositions:0}});
-  assert.equal(allowed.total,11);
+  assert.equal(allowed.total,12);
   assert.ok(allowed.agents.some(x=>x.name==="Coin tarayıcı"));
   assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
   assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
@@ -1041,7 +1041,7 @@ test("agent review includes the coin scanner as a required entry gate", () => {
   const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500},closes:rising,
     kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
     context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001,orderBook:{timestamp:Date.now(),spreadPct:0.0005,depthQuote:5000}},executionFill:{accepted:true,fillRatio:1},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,11);
+  assert.equal(review.total,12);
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
 });
@@ -1095,7 +1095,7 @@ test("multi-agent review includes an independent skeptical auditor as a required
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
       sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,11);
+  assert.equal(review.total,12);
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
   assert.equal(review.agents.at(-1).ok,true);
 });
@@ -1120,7 +1120,7 @@ test("counter-thesis agent remains mandatory alongside portfolio and anomaly gat
     profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
       sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
       openRiskPct:0,maxOpenRiskPct:1}});
-  assert.equal(review.total,11);
+  assert.equal(review.total,12);
   assert.ok(review.agents.some(agent=>agent.name==="Karşı-tez araştırmacısı"));
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
 });
