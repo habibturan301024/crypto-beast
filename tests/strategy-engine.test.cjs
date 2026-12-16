@@ -95,6 +95,14 @@ test("regime attribution reports net performance and requires two sufficiently s
   assert.equal(sparse.ready,false);
   assert.equal(sparse.passed,false);
 });
+test("paper runner persists regime diagnostics and dashboard reports regime coverage", () => {
+  const fs=require("node:fs");
+  const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+  assert.match(runner,/regimePerformance:decision\.regimePerformance\|\|null/);
+  assert.match(dashboard,/Rejim doğrulaması/);
+  assert.match(dashboard,/regimePerformance\.passed/);
+});
 test("backtest trade regime labels are derived from candles before entry", () => {
   const bars=Array.from({length:160},(_,i)=>({time:i*300000,open:100+i*0.1,high:101+i*0.1,low:99+i*0.1,close:100+i*0.1}));
   const result=engine.backtest(bars,engine.configs[0],"futures");
