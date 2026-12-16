@@ -66,7 +66,8 @@
       ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid?"uyumlu":"doğrulanamadı")+
           (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")):"")+
         (data.agentDecisions.executionFill?(" · Emir dolumu: "+(data.agentDecisions.executionFill.fillRatio*100).toFixed(1)+"% · gerçekleşen "+money(data.agentDecisions.executionFill.filledNotional)+
-          (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")):"")
+          (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")+
+          (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
       : "";
     $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||10)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+executionSummary+learningSummary;
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
