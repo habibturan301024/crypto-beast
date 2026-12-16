@@ -156,6 +156,38 @@
     });
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
+  function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8) {
+    const reject = reason => ({accepted:false,reason,requestedNotional,filledNotional:0,filledQty:0,fillRatio:0,cancelledNotional:requestedNotional});
+    if (!book || !Array.isArray(book.bids) || !Array.isArray(book.asks) ||
+        !Number.isFinite(book.timestamp) || !Number.isFinite(now) ||
+        !Number.isFinite(requestedNotional) || requestedNotional <= 0 ||
+        !Number.isFinite(minFillRatio) || minFillRatio <= 0 || minFillRatio > 1 ||
+        !["LONG","SHORT"].includes(side)) return reject("Order book or order parameters are invalid");
+    const ageMs = now - book.timestamp;
+    if (ageMs < 0 || ageMs > 15000) return reject("Order book snapshot is stale or from the future");
+    const bids = book.bids.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
+    const asks = book.asks.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
+    if (!bids.length || !asks.length) return reject("Order book has no valid executable depth");
+    bids.sort((a,b)=>b.price-a.price); asks.sort((a,b)=>a.price-b.price);
+    if (bids[0].price >= asks[0].price) return reject("Order book is crossed or locked");
+    const midPrice=(bids[0].price+asks[0].price)/2;
+    const spreadPct=(asks[0].price-bids[0].price)/midPrice;
+    const levels=side==="LONG"?asks:bids;
+    let remaining=requestedNotional,filledNotional=0,filledQty=0,levelsUsed=0;
+    for(const level of levels){
+      if(remaining<=1e-9)break;
+      const take=Math.min(remaining,level.quoteNotional);
+      filledNotional+=take; filledQty+=take/level.price; remaining-=take; levelsUsed++;
+    }
+    const fillRatio=filledNotional/requestedNotional;
+    const averagePrice=filledQty>0?filledNotional/filledQty:null;
+    const adverseMove=Number.isFinite(averagePrice)?Math.abs(averagePrice-midPrice)/midPrice:Infinity;
+    const impactRate=Math.max(0,adverseMove-spreadPct/2);
+    const accepted=fillRatio>=minFillRatio&&Number.isFinite(averagePrice)&&averagePrice>0;
+    return {accepted,reason:accepted?(fillRatio<0.999999?"Partial fill simulated; unfilled remainder cancelled":"Order book depth fully covers requested notional"):"Insufficient executable order book depth",
+      requestedNotional,filledNotional,filledQty,fillRatio,cancelledNotional:Math.max(0,requestedNotional-filledNotional),
+      averagePrice,midPrice,spreadPct,impactRate,levelsUsed,snapshotAgeMs:ageMs};
+  }
   function classifyMarketRegime(closes) {
     if (!Array.isArray(closes) || closes.length < 60 ||
         closes.slice(-100).some(value => !Number.isFinite(value) || value <= 0)) return "unknown";
@@ -614,6 +646,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, signalAt, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
