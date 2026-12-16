@@ -7,11 +7,11 @@ const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
-const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
+const SYMBOLS = ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","AVAXUSDT","DOTUSDT","LINKUSDT","LTCUSDT","TRXUSDT","BCHUSDT","SUIUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","FILUSDT","ATOMUSDT","ETCUSDT","UNIUSDT","AAVEUSDT","ICPUSDT","INJUSDT","TONUSDT","SHIBUSDT","PEPEUSDT","POLUSDT","XLMUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_HISTORY_CANDLES = 1800;
-const MAX_HISTORY_BACKFILLS_PER_RUN = 4;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -69,6 +69,27 @@ function parseCandleRows(payload, symbol) {
     byTime.set(candle.time,candle);
   }
   return [...byTime.values()].sort((a,b) => a.time - b.time);
+}
+async function fetchLiquidMarkets(kind) {
+  const instType = kind === "futures" ? "SWAP" : "SPOT";
+  const payload = await getJson("https://www.okx.com/api/v5/market/tickers?instType=" + instType);
+  if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX ticker feed unavailable for " + kind);
+  const allowed = new Set(SYMBOLS);
+  const ranked = [];
+  for (const row of payload.data) {
+    if (!row || typeof row.instId !== "string") continue;
+    const symbol = row.instId.replace(/-SWAP$/, "").replace(/-/g, "");
+    if (!allowed.has(symbol)) continue;
+    const last = Number(row.last), bid = Number(row.bidPx), ask = Number(row.askPx), baseVolume = Number(row.volCcy24h);
+    if (![last,bid,ask,baseVolume].every(Number.isFinite) || last <= 0 || bid <= 0 || ask < bid || baseVolume <= 0) continue;
+    const turnover24h = baseVolume * last;
+    const spreadPct = (ask - bid) / ((ask + bid) / 2);
+    if (!Number.isFinite(turnover24h) || !Number.isFinite(spreadPct) ||
+        turnover24h < MIN_24H_TURNOVER_USD || spreadPct > MAX_SPREAD_PCT) continue;
+    const liquidityScore = turnover24h / (1 + spreadPct * 10000);
+    ranked.push({symbol,turnover24h,spreadPct,liquidityScore,eligible:true});
+  }
+  return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
@@ -200,7 +221,7 @@ async function fetchFundingHistory(symbol) {
   return payload.data.map(x => ({ time:Number(x.fundingTime), rate:Number(x.realizedRate ?? x.fundingRate) }))
     .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
 }
-async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
+async function processMarket(s, kind, symbol, allowHistoryBackfill = false, marketQuality = null) {
   const [rows, fundingEvents] = await Promise.all([
     fetchCandles(kind, symbol), kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([])
   ]);
@@ -244,7 +265,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
       if (!profile.tooVolatile) {
         const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
           strategyId:decision.id, qualityPass:decision.qualityPass,
@@ -319,7 +340,22 @@ async function main() {
   rollDay(s);
   const errors = [];
   const markets = [];
-  for (const kind of ["spot", "futures"]) for (const symbol of SYMBOLS) markets.push({ kind, symbol });
+  const qualityByMarket = new Map();
+  for (const kind of ["spot","futures"]) {
+    let ranked = [];
+    try { ranked = await fetchLiquidMarkets(kind); }
+    catch (error) { errors.push("liquidity " + kind + ": " + error.message); }
+    for (const quality of ranked) {
+      qualityByMarket.set(kind + ":" + quality.symbol, quality);
+      markets.push({kind,symbol:quality.symbol});
+    }
+    // Existing positions must still receive stop/take/funding/mark management,
+    // even when their market drops out of the liquid scan shortlist.
+    for (const position of s.positions.filter(p=>p.kind===kind)) {
+      const key=kind+":"+position.symbol;
+      if (!markets.some(m=>m.kind===kind&&m.symbol===position.symbol)) markets.push({kind,symbol:position.symbol});
+    }
+  }
   const backfillStart = Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
   const backfillKeys = new Set();
   for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, markets.length); i++) {
@@ -329,7 +365,7 @@ async function main() {
   s.historyBackfillCursor = (backfillStart + backfillKeys.size) % markets.length;
   await Promise.all(markets.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
-    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol)); }
+    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
