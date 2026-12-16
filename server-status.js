@@ -73,7 +73,9 @@
       : " · Geçmiş eğitim için yeterli mum verisi bekleniyor")+regimeSummary+researchSummary;
     const executionSummary=data.agentDecisions
       ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid?"uyumlu":"doğrulanamadı")+
-          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")):"")+
+          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")+
+          (Number.isFinite(data.agentDecisions.crossExchange.referenceAgeMs)?" · referans yaş "+data.agentDecisions.crossExchange.referenceAgeMs+" ms":"")):"")+
+        (data.agentDecisions.orderBook?(" · Emir defteri: "+data.agentDecisions.orderBook.snapshotAgeMs+" ms · derinlik "+money(data.agentDecisions.orderBook.depthQuote)):"")+
         (data.agentDecisions.executionFill?(" · Emir dolumu: "+(data.agentDecisions.executionFill.fillRatio*100).toFixed(1)+"% · gerçekleşen "+money(data.agentDecisions.executionFill.filledNotional)+
           (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")+
           (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
