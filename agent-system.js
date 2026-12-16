@@ -77,6 +77,15 @@
    reason:blocked?"Son fiyat hareketlerinin sıklığı ve büyüklüğü işlem yönüne güçlü biçimde karşı; sinyal veto edildi":
     "Son fiyat hareketleri sinyale karşı yeterince güçlü bir kanıt oluşturmuyor"};
  }
+ function crossExchangeAgent(marketQuality){
+  const name="Bağımsız borsa doğrulayıcı";
+  if(!marketQuality||marketQuality.crossExchangeValid!==true)
+   return {name,ok:false,reason:"Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi"};
+  const divergence=Number(marketQuality.crossExchangeDivergencePct);
+  if(!Number.isFinite(divergence)||divergence>0.005)
+   return {name,ok:false,reason:"Bağımsız borsa fiyat farkı %0,5 sınırını aşıyor"};
+  return {name,ok:true,divergencePct:divergence,reason:"Bağımsız borsa fiyatı güncel ve OKX ile uyumlu"};
+ }
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
   if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
@@ -169,6 +178,7 @@
   const {decision,closes,kind,history,profile,context={}}=input||{};
   const agents=[
    scanCandidate(closes,decision&&decision.side,context.marketQuality),
+   crossExchangeAgent(context.marketQuality),
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
@@ -190,6 +200,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
