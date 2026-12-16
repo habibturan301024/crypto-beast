@@ -81,7 +81,7 @@
   const name="Bağımsız borsa doğrulayıcı";
   if(!marketQuality||marketQuality.crossExchangeValid!==true)
    return {name,ok:false,reason:"Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi"};
-  const divergence=Number(marketQuality.crossExchangeDivergencePct);
+  const divergence=marketQuality.crossExchangeDivergencePct;
   if(!Number.isFinite(divergence)||divergence<0||divergence>0.005)
    return {name,ok:false,reason:"Bağımsız borsa fiyat farkı %0,5 sınırını aşıyor"};
   return {name,ok:true,divergencePct:divergence,reason:"Bağımsız borsa fiyatı güncel ve OKX ile uyumlu"};
