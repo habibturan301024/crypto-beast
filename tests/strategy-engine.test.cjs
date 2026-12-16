@@ -58,7 +58,7 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(source,/researchCandidates:Array\.isArray\(decision\.researchCandidates\)/);
  assert.match(source,/executionFill, entryContext/);
  const engineSource=fs.readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(engineSource,/researchCandidates:ranked\.slice\(0,8\)/);
+ assert.match(engineSource,/researchCandidates:researchRankings\.map/);
  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
  assert.match(dashboard,/veri RTT/);
  assert.match(dashboard,/topResearchCandidates/);
@@ -174,6 +174,9 @@ test("analysis reports a large independent out-of-sample validation window", () 
   assert.equal(result.sampleSize, 1800);
   assert.ok(result.costStress);
   assert.ok(Array.isArray(result.costStress.scenarios));
+  assert.ok(Array.isArray(result.researchCandidates));
+  assert.ok(result.researchCandidates.length>=8);
+  assert.equal(result.researchCandidates.filter(candidate=>candidate.selected).length,1);
 });
 
 test("paper risk protections and equity accounting remain explicit", () => {
