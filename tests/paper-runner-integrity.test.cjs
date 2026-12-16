@@ -63,3 +63,38 @@ test("partial exits stay out of closed-trade history until the position is fully
   assert.equal(audit.valid, true);
   assert.equal(audit.records, 2);
 });
+
+
+test("close accounting rejects invalid quantities and prices without mutating paper state", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  const before = structuredClone(state);
+  assert.equal(Paper.recordClose(state, position, 102, "invalid quantity", 0, 12345, {}, NaN), null);
+  assert.deepEqual(state, before);
+  assert.equal(Paper.recordClose(state, position, NaN, "invalid price"), null);
+  assert.deepEqual(state, before);
+  assert.equal(Paper.recordClose(state, position, 102, "negative fee", -1), null);
+  assert.deepEqual(state, before);
+});
+
+test("partial and final close accounting reconcile to the complete position totals", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  const partial = Paper.recordClose(state, position, 102, "Partial exit", 0, null,
+    {spreadRate:0.0002, impactRate:0.0001}, 0.4);
+  assert.ok(partial);
+  const final = Paper.recordClose(state, position, 103, "Final exit", 0, null,
+    {spreadRate:0.0003, impactRate:0.0002});
+  assert.ok(final);
+  const audit = Paper.verifyAuditTrail(state.auditTrail);
+  assert.equal(audit.valid, true);
+  assert.equal(state.history.length, 1);
+  const closed = state.history[0];
+  for (const key of ["qty","notional","gross","realizedGross","fees","executionCosts","fundingPaid","net"]) {
+    assert.ok(Math.abs(closed[key] - (partial[key] + final[key])) < 1e-9, key + " must reconcile across close slices");
+  }
+  assert.equal(closed.positionClosed, true);
+  assert.equal(closed.qty, 1);
+});
