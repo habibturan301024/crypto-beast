@@ -782,3 +782,28 @@ test("agent review includes the coin scanner as a required entry gate", () => {
   assert.equal(review.agents[0].name,"Coin tarayıcı");
   assert.equal(review.allowed,true);
 });
+
+
+test("coin scanner requires fresh liquidity metadata and rejects thin or wide-spread markets", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const healthy = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.0005});
+  const thin = Agents.scanCandidate(rising,"LONG",{eligible:false,turnover24h:500000,spreadPct:0.0005});
+  const wide = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.01});
+  const missing = Agents.scanCandidate(rising,"LONG",null);
+  assert.equal(healthy.ok,true);
+  assert.equal(thin.ok,false);
+  assert.equal(wide.ok,false);
+  assert.equal(missing.ok,false);
+});
+
+test("runner ranks OKX ticker liquidity and continues managing open positions outside shortlist", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner,/market\/tickers\?instType=/);
+  assert.match(runner,/MIN_24H_TURNOVER_USD/);
+  assert.match(runner,/MAX_SPREAD_PCT/);
+  assert.match(runner,/liquidityScore/);
+  assert.match(runner,/Existing positions must still receive stop\/take\/funding\/mark management/);
+  assert.match(runner,/qualityByMarket\.get\(kind \+ ":" \+ symbol\) \|\| null/);
+});
