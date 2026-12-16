@@ -76,14 +76,19 @@ async function fetchLiquidMarkets(kind) {
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX ticker feed unavailable for " + kind);
   const allowed = new Set(SYMBOLS);
   const ranked = [];
-  const snapshotAt = Date.now();
   for (const row of payload.data) {
     if (!row || typeof row.instId !== "string") continue;
     const symbol = row.instId.replace(/-SWAP$/, "").replace(/-/g, "");
     if (!allowed.has(symbol)) continue;
-    const last = Number(row.last), bid = Number(row.bidPx), ask = Number(row.askPx), baseVolume = Number(row.volCcy24h);
-    if (![last,bid,ask,baseVolume].every(Number.isFinite) || last <= 0 || bid <= 0 || ask < bid || baseVolume <= 0) continue;
-    const turnover24h = baseVolume * last;
+    const last = Number(row.last), bid = Number(row.bidPx), ask = Number(row.askPx);
+    const volumeCcy24h = Number(row.volCcy24h), snapshotAt = Number(row.ts);
+    const snapshotAgeMs = Date.now() - snapshotAt;
+    if (![last,bid,ask,volumeCcy24h,snapshotAt].every(Number.isFinite) ||
+        last <= 0 || bid <= 0 || ask < bid || volumeCcy24h <= 0 ||
+        snapshotAgeMs < 0 || snapshotAgeMs > 90000) continue;
+    // OKX volCcy24h is quote-currency volume for SPOT, but base-currency volume for SWAP.
+    // USDT spot pairs already report USDT turnover; SWAP base volume must be marked by last price.
+    const turnover24h = kind === "spot" ? volumeCcy24h : volumeCcy24h * last;
     const spreadPct = (ask - bid) / ((ask + bid) / 2);
     if (!Number.isFinite(turnover24h) || !Number.isFinite(spreadPct) ||
         turnover24h < MIN_24H_TURNOVER_USD || spreadPct > MAX_SPREAD_PCT) continue;
