@@ -78,92 +78,143 @@
     if (kind === "futures" && fast < slow && now[now.length - 1] <= fast && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
     return null;
   }
-  function backtest(closes, cfg, kind, tradeStartIndex = cfg.slow + 16) {
-    let cash = 1, peak = 1, maxDD = 0, position = null, trades = [], grossWin = 0, grossLoss = 0;
-    for (let i = Math.max(cfg.slow + 16, tradeStartIndex); i < closes.length - 1; i++) {
-      const px = closes[i];
+  function normalizeBars(input) {
+    return (Array.isArray(input) ? input : []).map((x, i) => {
+      if (typeof x === "number") return { time:i, open:x, high:x, low:x, close:x };
+      if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return null;
+      return { time:Number.isFinite(x.time) ? x.time : i, open:x.open, high:x.high, low:x.low, close:x.close };
+    }).filter(Boolean);
+  }
+  function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = []) {
+    const bars = normalizeBars(input), closes = bars.map(x => x.close);
+    let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
+    let grossWin = 0, grossLoss = 0;
+    function finish(exitRaw, reason, exitTime) {
+      const direction = position.side === "LONG" ? 1 : -1;
+      const exit = exitRaw * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+      const netReturn = (exit - position.entry) / position.entry * direction -
+        FEE - (exit / position.entry) * FEE - position.fundingCostPct;
+      cash *= 1 + netReturn;
+      trades.push({ side:position.side, entry:position.entry, exit, netReturn, reason,
+        openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct });
+      if (netReturn > 0) grossWin += netReturn; else grossLoss += Math.abs(netReturn);
+      position = null;
+    }
+    const start = Math.max(cfg.slow + 16, tradeStartIndex);
+    for (let i = start; i < bars.length; i++) {
+      const bar = bars[i];
+      let closedThisBar = false;
       if (position) {
-        const move = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1);
-        if (move <= -position.stopPct || move >= position.takePct) {
-          const exit = px * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
-          const pnl = (exit - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1) - 2 * FEE;
-          cash *= 1 + pnl;
-          trades.push(pnl);
-          if (pnl > 0) grossWin += pnl; else grossLoss += Math.abs(pnl);
-          position = null;
+        if (kind === "futures" && Array.isArray(fundingEvents)) {
+          for (const event of fundingEvents) {
+            if (Number.isFinite(event.time) && Number.isFinite(event.rate) &&
+                event.time > position.lastFundingTime && event.time <= bar.time + CANDLE_MS_FOR_TEST) {
+              position.fundingCostPct += event.rate * (position.side === "LONG" ? 1 : -1);
+              position.lastFundingTime = event.time;
+            }
+          }
+        }
+        const long = position.side === "LONG";
+        const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
+        const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
+        if (stopHit) {
+          finish(position.stop, "stop", bar.time);
+          closedThisBar = true;
+        } else if (takeHit) {
+          finish(position.take, "take", bar.time);
+          closedThisBar = true;
+        } else if (i - position.openIndex >= 12) {
+          const estimate = (bar.close * (long ? 1 - SLIP : 1 + SLIP) - position.entry) /
+            position.entry * (long ? 1 : -1) - FEE - FEE * bar.close / position.entry -
+            position.fundingCostPct;
+          if (estimate >= 0) {
+            finish(bar.close, "time", bar.time);
+            closedThisBar = true;
+          }
         }
       }
-      if (!position) {
-        const profile = riskProfile(closes.slice(0, i + 1));
-        const side = profile.tooVolatile ? null : signalAt(closes, i, cfg, kind);
+      if (!position && !closedThisBar && i > 0) {
+        const knownCloses = closes.slice(0, i);
+        const profile = riskProfile(knownCloses);
+        const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
-          const entry = closes[i + 1] * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
-          position = { side, entry, stopPct: profile.stopPct, takePct: profile.takePct };
+          const rawEntry = bar.open;
+          const entry = rawEntry * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+          const stopPct = profile.stopPct, takePct = profile.takePct;
+          position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
+            take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
+            openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0 };
+          const long = side === "LONG";
+          const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
+          const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
+          if (stopHit) { finish(position.stop, "stop", bar.time); closedThisBar = true; }
+          else if (takeHit) { finish(position.take, "take", bar.time); closedThisBar = true; }
         }
       }
-      peak = Math.max(peak, cash);
-      maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
+      const marked = position
+        ? cash * (1 + (bar.close - position.entry) / position.entry *
+            (position.side === "LONG" ? 1 : -1) - FEE - position.fundingCostPct)
+        : cash;
+      peak = Math.max(peak, marked);
+      maxDD = Math.max(maxDD, peak > 0 ? (peak - marked) / peak : 0);
     }
-    if (position) {
-      const px = closes[closes.length - 1] * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
-      const pnl = (px - position.entry) / position.entry * (position.side === "LONG" ? 1 : -1) - 2 * FEE;
-      cash *= 1 + pnl; trades.push(pnl);
-      if (pnl > 0) grossWin += pnl; else grossLoss += Math.abs(pnl);
-    }
+    if (position && bars.length) finish(bars[bars.length - 1].close, "data_end", bars[bars.length - 1].time);
     peak = Math.max(peak, cash);
     maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
-    const wins = trades.filter(x => x > 0).length;
+    const wins = trades.filter(x => x.netReturn > 0).length;
     const netReturn = cash - 1;
     const profitFactor = grossLoss ? grossWin / grossLoss : (grossWin ? 3 : 0);
     const score = trades.length < 3 ? -Infinity : netReturn * 100 + Math.min(profitFactor, 3) * 1.5 - maxDD * 80;
-    return { id: cfg.id, trades: trades.length, wins, winRate: trades.length ? wins / trades.length : 0,
-      netReturn, profitFactor, maxDrawdown: maxDD, score };
+    return { id:cfg.id, trades:trades.length, wins, winRate:trades.length?wins/trades.length:0,
+      netReturn, profitFactor, maxDrawdown:maxDD, score, tradeDetails:trades };
   }
-  function analyze(closes, kind, tradeHistory = []) {
-    const sample = closes.slice(-300);
-    if (sample.length < 80) return { ready: false, id: "Veri toplanıyor", side: null, trades: 0, winRate: 0, netReturn: 0, maxDrawdown: 0 };
+  const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
+  function analyze(input, kind, tradeHistory = [], fundingEvents = []) {
+    const sample = normalizeBars(input).slice(-300);
+    if (sample.length < 80) return { ready:false, id:"Veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0 };
+    const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
-      const warmup = cfg.slow + 16;
-      const validationStart = Math.max(0, split - warmup);
-      const validation = sample.slice(validationStart);
-      const tradeStartIndex = split - validationStart;
-      const stats = backtest(validation, cfg, kind, tradeStartIndex);
+      const trainingStats = backtest(sample.slice(0, split), cfg, kind);
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
         .slice(0, 20) : [];
       const learningAvgReturn = outcomes.length
         ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
-      // Realized paper outcomes influence ranking only after five attributed trades.
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100)) : 0;
-      return { cfg, stats: { ...stats, backtestScore: stats.score,
-        learningTrades: outcomes.length, learningAvgReturn, learningAdjustment,
-        score: stats.score + learningAdjustment } };
-    }).sort((a, b) => b.stats.score - a.stats.score);
+      return { cfg, trainingStats, learningTrades:outcomes.length, learningAvgReturn, learningAdjustment,
+        score:trainingStats.score + learningAdjustment };
+    }).sort((a,b)=>b.score-a.score);
     const best = ranked[0];
-    const hasEvidence = Number.isFinite(best.stats.score) && best.stats.trades >= 5;
+    const hasTrainingEvidence = Number.isFinite(best.score);
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
-    const chosen = hasEvidence ? best : fallback;
+    const chosen = hasTrainingEvidence ? best : fallback;
     const cfg = chosen.cfg;
-    const stats = chosen.stats;
-    // Refuse fresh entries when the out-of-sample sample does not support the
-    // candidate. Existing positions are still managed by the risk engine.
-    const learningPass = stats.learningTrades < 5 || stats.learningAvgReturn > 0;
-    const qualityPass = hasEvidence && stats.backtestScore > -Infinity &&
-      stats.netReturn > 0.001 && stats.profitFactor >= 1.2 &&
-      stats.maxDrawdown <= 0.035 && learningPass;
-    return { ready: true, id: cfg.id, side: qualityPass ? signalAt(sample, sample.length - 1, cfg, kind) : null,
-      trades: stats.trades, winRate: stats.winRate, netReturn: stats.netReturn,
-      maxDrawdown: stats.maxDrawdown, profitFactor: stats.profitFactor,
-      sampleSize: sample.length, validationSize: sample.length - split, validationStart: split,
-      tested: ranked.length, adaptive: true, qualityPass,
-      learningTrades: stats.learningTrades, learningAvgReturn: stats.learningAvgReturn,
-      learningAdjustment: stats.learningAdjustment,
-      fallback: !hasEvidence, reason: !hasEvidence ? "Yeterli doğrulama işlemi yok" :
+    const warmup = cfg.slow + 16;
+    const validation = sample.slice(Math.max(0, split - warmup));
+    const validationStart = Math.max(0, split - warmup);
+    const validationStats = backtest(validation, cfg, kind, split - validationStart, fundingEvents);
+    const hasEvidence = hasTrainingEvidence && validationStats.trades >= 5;
+    const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
+    const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
+      validationStats.profitFactor >= 1.2 && validationStats.maxDrawdown <= 0.035 && learningPass;
+    const signalProfile = riskProfile(closes);
+    return { ready:true, id:cfg.id, side:qualityPass && !signalProfile.tooVolatile
+        ? signalAt(closes, closes.length - 1, cfg, kind) : null,
+      trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
+      maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
+      trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
+      sampleSize:sample.length, validationSize:sample.length-split, validationStart:split,
+      tested:ranked.length, adaptive:true, qualityPass, learningTrades:chosen.learningTrades,
+      learningAvgReturn:chosen.learningAvgReturn, learningAdjustment:chosen.learningAdjustment,
+      fallback:!hasTrainingEvidence,
+      reason:!hasTrainingEvidence ? "Eğitim verisinde yeterli kanıt yok" :
+        validationStats.trades < 5 ? "Bağımsız doğrulama döneminde en az 5 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
-        !qualityPass ? "Doğrulama kalitesi risk eşiğini geçmedi" : "Piyasa testi ve işlem geçmişi uygun" };
+        !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
+        "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
