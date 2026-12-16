@@ -175,22 +175,39 @@ function riskReason(s) {
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
-function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, extraExecutionCostRate = 0) {
+function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}) {
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
   }
   const direction = p.side === "LONG" ? 1 : -1;
-  const totalExitCost = SLIP + (Number.isFinite(extraExecutionCostRate) && extraExecutionCostRate >= 0 ? extraExecutionCostRate : 0);
+  const exitSlipRate = SLIP;
+  const exitSpreadRate = Number.isFinite(exitCostRates.spreadRate) && exitCostRates.spreadRate >= 0 ? exitCostRates.spreadRate : 0;
+  const exitImpactRate = Number.isFinite(exitCostRates.impactRate) && exitCostRates.impactRate >= 0 ? exitCostRates.impactRate : 0;
+  const totalExitCost = exitSlipRate + exitSpreadRate + exitImpactRate;
   const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
-  const gross = (exit - p.entry) * p.qty * direction;
+  const realizedGross = (exit - p.entry) * p.qty * direction;
+  const benchmarkEntry = Number.isFinite(p.referenceEntryPrice) ? p.referenceEntryPrice : p.entry;
+  const gross = (price - benchmarkEntry) * p.qty * direction;
+  const entryBreakdown = p.entryCostBreakdown || {};
+  const entrySlippage = Number(entryBreakdown.slippage)||0;
+  const entrySpread = Number(entryBreakdown.spread)||0;
+  const entryImpact = Number(entryBreakdown.impact)||0;
+  const exitSlippage = price*p.qty*exitSlipRate;
+  const exitSpread = price*p.qty*exitSpreadRate;
+  const exitImpact = price*p.qty*exitImpactRate;
+  const executionCostBreakdown = {entrySlippage,entrySpread,entryImpact,exitSlippage,exitSpread,exitImpact};
+  const executionCosts = Object.values(executionCostBreakdown).reduce((sum,value)=>sum+value,0);
   const exitFee = forcedFee || p.qty * exit * FEE;
-  const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
+  const fees = p.fee + exitFee;
+  const fundingPaid = p.fundingPaid || 0;
+  const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
-  s[wallet] += Math.max(0, p.margin + gross - exitFee);
+  s[wallet] += Math.max(0, p.margin + realizedGross - exitFee);
   const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
-    notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
-    fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
+    notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage,
+    returnPct:p.notional>0?net/p.notional:0, entry:benchmarkEntry, entryFill:p.entry, exit, exitReference:price,
+    gross, realizedGross, fees, executionCosts, executionCostBreakdown, fundingPaid, net, reason, opened:p.opened,
     closed:new Date().toISOString(), entryContext:p.entryContext||null };
   closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
   s.history.unshift(closedTrade);
@@ -207,23 +224,24 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const direction = p.side === "LONG" ? 1 : -1;
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
     ? marketQuality.spreadPct : MAX_SPREAD_PCT;
-  const extraExecutionCostRate = spreadRate / 2 + executionImpactRate(candle,p.notional);
+  const exitCostRates = {spreadRate:spreadRate/2,impactRate:executionImpactRate(candle,p.notional)};
+  const extraExecutionCostRate = exitCostRates.spreadRate + exitCostRates.impactRate;
   p.estimatedExitCostRate = SLIP + extraExecutionCostRate;
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time, extraExecutionCostRate);
+    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time, exitCostRates);
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
-    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time, extraExecutionCostRate);
+    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time, exitCostRates);
     return;
   }
   if (takeHit) {
-    recordClose(s, p, p.take, "Take-profit", 0, candle.time, extraExecutionCostRate);
+    recordClose(s, p, p.take, "Take-profit", 0, candle.time, exitCostRates);
     return;
   }
   const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
@@ -236,7 +254,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
     const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
       p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
     // The time limit never forces a loss: wait for estimated net breakeven or better.
-    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, extraExecutionCostRate);
+    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, exitCostRates);
   }
 }
 function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null) {
@@ -257,13 +275,14 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const notional = sizing.notional, qty = sizing.qty;
   const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
   if (balance < margin) return;
+  const entryCostBreakdown = {slippage:notional*SLIP,spread:notional*spreadRate/2,impact:notional*executionImpactRate(candle,notional)};
   const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
   const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
   const fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
-    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash, entryExecutionCostRate, fundingPaid: 0, unrealized: 0,
+    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash, entryExecutionCostRate, referenceEntryPrice:price, entryCostBreakdown, fundingPaid: 0, unrealized: 0,
     markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
