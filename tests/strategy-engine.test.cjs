@@ -859,3 +859,26 @@ test("counter-thesis agent is a mandatory seventh review gate", () => {
   assert.ok(review.agents.some(agent=>agent.name==="Karşı-tez araştırmacısı"));
   assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
 });
+
+test("anomaly auditor vetoes joint extreme volume and candle-range spikes",()=>{
+ const Agents=require("../agent-system.js");
+ const bars=Array.from({length:25},()=>({open:100,high:100.5,low:99.5,close:100,volume:1000}));
+ bars[24]={open:100,high:106,low:94,close:105,volume:12000};
+ assert.equal(Agents.anomalyAgent(bars).ok,false);
+ assert.equal(Agents.anomalyAgent(bars.slice(0,24)).ok,false);
+});
+test("portfolio auditor blocks correlated exposure at its configured limit",()=>{
+ const Agents=require("../agent-system.js");
+ assert.equal(Agents.portfolioRiskAgent({correlatedOpenRiskPct:0.004,maxCorrelatedRiskPct:0.006}).ok,true);
+ assert.equal(Agents.portfolioRiskAgent({correlatedOpenRiskPct:0.006,maxCorrelatedRiskPct:0.006}).ok,false);
+ assert.equal(Agents.portfolioRiskAgent({}).ok,false);
+});
+test("runner derives relative volume anomaly checks from OHLCV and correlates simultaneous positions",()=>{
+ const fs=require("node:fs");
+ const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/volume:Number\(row\[5\]\)/);
+ assert.match(runner,/function correlation\(a,b\)/);
+ assert.match(runner,/corr>=0\.85/);
+ assert.match(runner,/marketBars:workingBars/);
+ assert.match(runner,/maxCorrelatedRiskPct:0\.006/);
+});
