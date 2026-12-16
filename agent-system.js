@@ -30,7 +30,7 @@
   const outcomes=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&Number.isFinite(t.returnPct)).slice(0,20);
   if(outcomes.length<5)return {name:"Hata öğrenme ajanı",ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length};
   const avg=outcomes.reduce((sum,t)=>sum+t.returnPct,0)/outcomes.length;
-  const ok=avg>0;
+  const ok=avg>0.0005;
   return {name:"Hata öğrenme ajanı",ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",samples:outcomes.length,averageReturn:avg};
  }
  function review(input){
