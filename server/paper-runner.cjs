@@ -24,22 +24,50 @@ function fresh() {
     spot: 50, futures: 50, initial: 100, positions: [], history: [], auditTrail: [], evidenceStartedAt: new Date().toISOString(), candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
-function loadState() {
+function loadState(filePath = STATE_PATH) {
+  let raw;
   try {
-    const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
-    if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    const state = { ...fresh(), ...x, auditTrail:Array.isArray(x.auditTrail)?x.auditTrail:[], evidenceStartedAt:x.evidenceStartedAt||new Date().toISOString(), candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
-      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [],
-      errors:Array.isArray(x.errors)?x.errors:[] };
-    // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
-    if (x.candleInterval !== "5m") {
-      state.candles = {};
-      state.ohlc = {};
-      state.lastProcessed = {};
-      state.candleInterval = "5m";
-    }
-    return state;
-  } catch { return fresh(); }
+    raw = fs.readFileSync(filePath, "utf8");
+  } catch (error) {
+    if (error && error.code === "ENOENT") return fresh();
+    throw new Error("Paper state read failed; refusing to reset persisted state: " + error.message);
+  }
+  let x;
+  try {
+    x = JSON.parse(raw);
+  } catch (error) {
+    throw new Error("Paper state JSON is invalid; refusing to reset persisted state: " + error.message);
+  }
+  if (!x || typeof x !== "object" || Array.isArray(x) || x.schemaVersion !== 1 ||
+      !Number.isFinite(x.spot) || !Number.isFinite(x.futures) ||
+      ["positions","history","auditTrail","errors"].some(key => x[key] !== undefined && !Array.isArray(x[key])) ||
+      ["candles","ohlc","lastProcessed","lastClosedCandle"].some(key =>
+        x[key] !== undefined && (!x[key] || typeof x[key] !== "object" || Array.isArray(x[key])))) {
+    throw new Error("Paper state structure is invalid; refusing to reset persisted state");
+  }
+  const state = { ...fresh(), ...x, auditTrail:Array.isArray(x.auditTrail)?x.auditTrail:[], evidenceStartedAt:x.evidenceStartedAt||new Date().toISOString(), candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
+    positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [],
+    errors:Array.isArray(x.errors)?x.errors:[] };
+  // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
+  if (x.candleInterval !== "5m") {
+    state.candles = {};
+    state.ohlc = {};
+    state.lastProcessed = {};
+    state.candleInterval = "5m";
+  }
+  return state;
+}
+function saveState(state, filePath = STATE_PATH) {
+  const target = path.resolve(filePath);
+  const temporary = target + ".tmp";
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + "\n");
+    fs.renameSync(temporary, target);
+  } catch (error) {
+    try { fs.unlinkSync(temporary); } catch {}
+    throw new Error("Paper state save failed; previous snapshot was preserved: " + error.message);
+  }
 }
 let activeMarketRequests = 0;
 const marketRequestWaiters = [];
@@ -704,10 +732,9 @@ async function main() {
     winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
     riskPause: riskReason(s) };
-  fs.mkdirSync(path.dirname(path.resolve(STATE_PATH)), { recursive: true });
-  fs.writeFileSync(STATE_PATH, JSON.stringify(s, null, 2) + "\n");
+  saveState(s);
   console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook};
+module.exports={fresh,loadState,saveState,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook};

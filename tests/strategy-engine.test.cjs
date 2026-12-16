@@ -1565,3 +1565,37 @@ test("paper runner derives floating PnL from spread and quote-volume impact cost
  assert.ok(Math.abs(position.unrealized-(expectedExecutableExit-100)*10)<1e-9);
  assert.equal(state.history.length,0);
 });
+
+
+test("paper runner refuses to reset unreadable or structurally invalid persisted state",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+ const Paper=require("../server/paper-runner.cjs");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-state-"));
+ const malformed=path.join(dir,"malformed.json");
+ fs.writeFileSync(malformed,'{"schemaVersion":1');
+ assert.throws(()=>Paper.loadState(malformed),/refusing to reset persisted state/i);
+ assert.equal(fs.readFileSync(malformed,"utf8"),'{"schemaVersion":1');
+ const invalid=path.join(dir,"invalid.json");
+ fs.writeFileSync(invalid,JSON.stringify({schemaVersion:99,spot:50,futures:50}));
+ assert.throws(()=>Paper.loadState(invalid),/refusing to reset persisted state/i);
+ const absent=Paper.loadState(path.join(dir,"not-created.json"));
+ assert.equal(absent.mode,"paper-only");
+ assert.deepEqual(absent.auditTrail,[]);
+ assert.ok(Number.isFinite(Date.parse(absent.evidenceStartedAt)));
+ fs.rmSync(dir,{recursive:true,force:true});
+});
+
+test("paper runner atomically persists a valid paper state snapshot",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+ const Paper=require("../server/paper-runner.cjs");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-save-"));
+ const file=path.join(dir,"nested","bot-state.json");
+ const state=Paper.fresh();
+ state.status="active";
+ Paper.saveState(state,file);
+ const saved=JSON.parse(fs.readFileSync(file,"utf8"));
+ assert.equal(saved.status,"active");
+ assert.equal(saved.mode,"paper-only");
+ assert.equal(fs.existsSync(file+".tmp"),false);
+ fs.rmSync(dir,{recursive:true,force:true});
+});
