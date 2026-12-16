@@ -251,10 +251,11 @@ function appendAuditRecord(s, trade) {
   s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
   const previousHash = s.auditTrail.length ? s.auditTrail[s.auditTrail.length-1].hash : "GENESIS";
   const payload = {sequence:s.auditTrail.length+1,previousHash,trade:{
+    positionId:trade.positionId||null,positionClosed:trade.positionClosed!==false,
     strategyId:trade.strategyId,kind:trade.kind,symbol:trade.symbol,side:trade.side,
-    opened:trade.opened,closed:trade.closed,net:trade.net,gross:trade.gross,fees:trade.fees,
-    executionCosts:trade.executionCosts,fundingPaid:trade.fundingPaid,returnPct:trade.returnPct,
-    regime:trade.regime,reason:trade.reason
+    notional:trade.notional,qty:trade.qty,opened:trade.opened,closed:trade.closed,
+    net:trade.net,gross:trade.gross,fees:trade.fees,executionCosts:trade.executionCosts,
+    fundingPaid:trade.fundingPaid,returnPct:trade.returnPct,regime:trade.regime,reason:trade.reason
   }};
   const hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   s.auditTrail.push({...payload,hash});
@@ -280,6 +281,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const quantity=Number.isFinite(closeQty)?Math.min(originalQty,Math.max(0,closeQty)):originalQty;
   const fraction=originalQty>0?quantity/originalQty:0;
   if(!(fraction>0))return null;
+  const isFinal=fraction>=1-1e-9;
   const closedNotional=p.notional*fraction;
   const releasedMargin=p.margin*fraction;
   const originalInitialMargin=p.initialMargin??p.margin;
@@ -302,13 +304,14 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const entryScale = entryRateTotal>0 ? entryCostTotal/entryRateTotal : 0;
   const exitRateTotal = exitSlipRate+exitSpreadRate+exitImpactRate;
   const exitScale = exitRateTotal>0 ? exitCostTotal/exitRateTotal : 0;
-  const entrySlippage = (Number(entryBreakdown.slippage)||0)*entryScale;
-  const entrySpread = (Number(entryBreakdown.spread)||0)*entryScale;
-  const entryImpact = (Number(entryBreakdown.impact)||0)*entryScale;
-  const exitSlippage = exitSlipRate*exitScale;
-  const exitSpread = exitSpreadRate*exitScale;
-  const exitImpact = exitImpactRate*exitScale;
-  const executionCostBreakdown = {entrySlippage,entrySpread,entryImpact,exitSlippage,exitSpread,exitImpact};
+  const executionCostBreakdown = {
+    entrySlippage:(Number(entryBreakdown.slippage)||0)*entryScale,
+    entrySpread:(Number(entryBreakdown.spread)||0)*entryScale,
+    entryImpact:(Number(entryBreakdown.impact)||0)*entryScale,
+    exitSlippage:exitSlipRate*exitScale,
+    exitSpread:exitSpreadRate*exitScale,
+    exitImpact:exitImpactRate*exitScale
+  };
   const executionCosts = Object.values(executionCostBreakdown).reduce((sum,value)=>sum+value,0);
   const exitFee = forcedFee || quantity * exit * FEE;
   const fees = allocatedEntryFee + exitFee;
@@ -316,28 +319,44 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
   s[wallet] += Math.max(0, releasedMargin + realizedGross - exitFee);
-  const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
-    notional:closedNotional, qty:quantity, margin:allocatedInitialMargin, leverage:p.leverage,
-    returnPct:closedNotional>0?net/closedNotional:0, entry:benchmarkEntry, entryFill:p.entry, exit, exitReference:price,
-    gross, realizedGross, fees, executionCosts, executionCostBreakdown, fundingPaid, net, reason, opened:p.opened,
-    closed:new Date().toISOString(), entryContext:p.entryContext||null, regime:p.entryRegime||"unknown" };
-  closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
-  s.history.unshift(closedTrade);
-  s.history = s.history.slice(0, 100);
-  appendAuditRecord(s,closedTrade);
-  if(fraction>=1-1e-9){
-    s.positions = s.positions.filter(x => x.id !== p.id);
-  }else{
-    p.qty=originalQty-quantity;
-    p.notional=Math.max(0,p.notional-closedNotional);
-    p.margin=Math.max(0,p.margin-releasedMargin);
-    p.initialMargin=Math.max(0,originalInitialMargin-allocatedInitialMargin);
-    p.fee=Math.max(0,p.fee-allocatedEntryFee);
-    p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
-    p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
-    p.entryCostBreakdown=Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*(1-fraction)]));
+  const sliceTrade = {positionId:p.id,positionClosed:isFinal,kind:p.kind,symbol:p.symbol,side:p.side,strategyId:p.strategyId||null,
+    notional:closedNotional,qty:quantity,margin:allocatedInitialMargin,leverage:p.leverage,
+    returnPct:closedNotional>0?net/closedNotional:0,entry:benchmarkEntry,entryFill:p.entry,exit,exitReference:price,
+    gross,realizedGross,fees,executionCosts,executionCostBreakdown,fundingPaid,net,reason,opened:p.opened,
+    closed:new Date().toISOString(),entryContext:p.entryContext||null,regime:p.entryRegime||"unknown"};
+  const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
+    executionCosts:0,fundingPaid:0,net:0,executionCostBreakdown:{}};
+  const totals={
+    notional:previous.notional+closedNotional,qty:previous.qty+quantity,margin:previous.margin+allocatedInitialMargin,
+    gross:previous.gross+gross,realizedGross:previous.realizedGross+realizedGross,fees:previous.fees+fees,
+    executionCosts:previous.executionCosts+executionCosts,fundingPaid:previous.fundingPaid+fundingPaid,
+    net:previous.net+net,
+    executionCostBreakdown:Object.fromEntries([...new Set([
+      ...Object.keys(previous.executionCostBreakdown||{}),...Object.keys(executionCostBreakdown)
+    ])].map(key=>[key,(Number(previous.executionCostBreakdown&&previous.executionCostBreakdown[key])||0)+
+      (Number(executionCostBreakdown[key])||0)]))
+  };
+  if(isFinal){
+    const closedTrade={...sliceTrade,...totals,positionClosed:true,
+      returnPct:totals.notional>0?totals.net/totals.notional:0};
+    closedTrade.diagnosis=Agents.reviewOutcome(closedTrade);
+    s.history.unshift(closedTrade);
+    s.history=s.history.slice(0,100);
+    appendAuditRecord(s,closedTrade);
+    s.positions=s.positions.filter(x=>x.id!==p.id);
+    return closedTrade;
   }
-  return closedTrade;
+  appendAuditRecord(s,sliceTrade);
+  p.realizedTotals=totals;
+  p.qty=originalQty-quantity;
+  p.notional=Math.max(0,p.notional-closedNotional);
+  p.margin=Math.max(0,p.margin-releasedMargin);
+  p.initialMargin=Math.max(0,originalInitialMargin-allocatedInitialMargin);
+  p.fee=Math.max(0,p.fee-allocatedEntryFee);
+  p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
+  p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
+  p.entryCostBreakdown=Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*(1-fraction)]));
+  return sliceTrade;
 }
 function executePaperExit(s,p,referencePrice,reason,candle,marketQuality,exitCostRates,forcedFee=0){
   const book=marketQuality&&marketQuality.orderBook;
