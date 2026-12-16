@@ -360,18 +360,15 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
 }
 function executePaperExit(s,p,referencePrice,reason,candle,marketQuality,exitCostRates,forcedFee=0){
   const book=marketQuality&&marketQuality.orderBook;
-  if(book&&candle&&Number.isFinite(candle.time)){
-    const closeSide=p.side==="LONG"?"SHORT":"LONG";
-    const requestedNotional=p.qty*book.midPrice;
-    const fill=Strategy.simulateBookFill(book,closeSide,requestedNotional,Date.now(),0.000001,
-      candle.time+CANDLE_MS,60000);
-    if(fill.filledQty>0&&fill.fillRatio>0){
-      const closeQty=Math.min(p.qty,fill.filledQty);
-      return recordClose(s,p,fill.midPrice,reason,forcedFee*(closeQty/p.qty),candle.time,
-        {spreadRate:fill.spreadPct/2,impactRate:fill.impactRate},closeQty);
-    }
-  }
-  return recordClose(s,p,referencePrice,reason,forcedFee,candle&&candle.time,exitCostRates);
+  if(!book||!candle||!Number.isFinite(candle.time))return null;
+  const closeSide=p.side==="LONG"?"SHORT":"LONG";
+  const requestedNotional=p.qty*book.midPrice;
+  const fill=Strategy.simulateBookFill(book,closeSide,requestedNotional,Date.now(),0.000001,
+    candle.time+CANDLE_MS,60000);
+  if(!(fill.filledQty>0)||!(fill.fillRatio>0))return null;
+  const closeQty=Math.min(p.qty,fill.filledQty);
+  return recordClose(s,p,fill.midPrice,reason,forcedFee*(closeQty/p.qty),candle.time,
+    {spreadRate:fill.spreadPct/2,impactRate:fill.impactRate},closeQty);
 }
 function executionImpactRate(candle, notional) {
   if (!candle || !Number.isFinite(candle.quoteVolume) || candle.quoteVolume <= 0 ||
@@ -381,6 +378,19 @@ function executionImpactRate(candle, notional) {
 }
 function updatePosition(s, p, candle, marketQuality = null) {
   const direction = p.side === "LONG" ? 1 : -1;
+  if(p.pendingExit){
+    const pending=p.pendingExit;
+    const remainingFee=Number.isFinite(pending.forcedFee)?pending.forcedFee:0;
+    const remainingQty=p.qty;
+    const trade=executePaperExit(s,p,pending.referencePrice,pending.reason,candle,marketQuality,
+      {spreadRate:0,impactRate:executionImpactRate(candle,p.notional)},remainingFee);
+    if(trade){
+      if(s.positions.includes(p)&&p.qty<remainingQty&&remainingFee>0)
+        p.pendingExit.forcedFee=remainingFee*(p.qty/remainingQty);
+      if(!s.positions.includes(p))return;
+    }
+    return;
+  }
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
     ? marketQuality.spreadPct : MAX_SPREAD_PCT;
   const exitCostRates = {spreadRate:spreadRate/2,impactRate:executionImpactRate(candle,p.notional)};
@@ -389,17 +399,22 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    executePaperExit(s,p,p.liquidationPrice||adverse,"Tahmini likidasyon",candle,marketQuality,exitCostRates,fee);
+    p.pendingExit={reason:"Tahmini likidasyon",referencePrice:p.liquidationPrice||adverse,forcedFee:fee,triggeredAt:candle.time};
+    const trade=executePaperExit(s,p,p.pendingExit.referencePrice,p.pendingExit.reason,candle,marketQuality,exitCostRates,fee);
+    if(trade&&s.positions.includes(p)&&p.qty<p.qty+trade.qty)p.pendingExit.forcedFee=fee*(p.qty/(p.qty+trade.qty));
+    if(trade&&!s.positions.includes(p))return;
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
+    p.pendingExit={reason:"Stop-loss",referencePrice:p.stop,forcedFee:0,triggeredAt:candle.time};
     executePaperExit(s,p,p.stop,"Stop-loss",candle,marketQuality,exitCostRates);
     return;
   }
   if (takeHit) {
+    p.pendingExit={reason:"Take-profit",referencePrice:p.take,forcedFee:0,triggeredAt:candle.time};
     executePaperExit(s,p,p.take,"Take-profit",candle,marketQuality,exitCostRates);
     return;
   }
@@ -686,4 +701,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,verifyAuditTrail,recordClose,executePaperExit,fetchOrderBook};
+module.exports={fresh,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook};
