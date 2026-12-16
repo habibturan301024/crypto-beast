@@ -81,6 +81,10 @@
           (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
       : "";
     $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||12)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+executionSummary+learningSummary;
+    const agentRows=Array.isArray(data.agentDecisions?.agents)?data.agentDecisions.agents:[];
+    $("agentDetails").innerHTML=agentRows.length?agentRows.map(agent=>
+      '<div class="metric"><small>'+esc(agent.name)+'</small><strong class="'+(agent.ok?"green":"red")+'">'+(agent.ok?"GEÇTİ":"VETO")+'</strong><div class="note">'+esc(agent.reason)+'</div></div>'
+    ).join(""):'<div class="empty-state">Ajan denetim sonuçları bekleniyor…</div>';
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
       const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
