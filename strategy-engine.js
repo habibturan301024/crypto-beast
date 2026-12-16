@@ -553,6 +553,8 @@
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
     const chosen = hasTrainingEvidence ? best : fallback;
     const cfg = chosen.cfg;
+    const researchRankings=ranked.slice(0,8);
+    if(!researchRankings.some(candidate=>candidate.cfg.id===cfg.id))researchRankings.push(chosen);
     const warmup = cfg.slow + 16;
     const validation = sample.slice(Math.max(0, split - warmup));
     const validationStart = Math.max(0, split - warmup);
@@ -587,7 +589,7 @@
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
       tested:ranked.length, adaptive:true, qualityPass:qualityPass && patternPass,
-      researchCandidates:ranked.slice(0,8).map(candidate=>({id:candidate.cfg.id,
+      researchCandidates:researchRankings.map(candidate=>({id:candidate.cfg.id,
         score:Number.isFinite(candidate.score)?candidate.score:null,
         trainingTrades:candidate.trainingStats.trades,
         trainingReturn:candidate.trainingStats.netReturn,
