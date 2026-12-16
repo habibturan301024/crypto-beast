@@ -438,6 +438,23 @@ test("adaptive strategy diagnostics are exposed for the app to explain why entri
 });
 
 
+test("forward profitability evidence refuses to certify until both markets pass a 90-day sample",()=>{
+ const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const trades=[];
+ for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
+  kind,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
+  closed:new Date(start+i*86400000*0.9).toISOString()
+ });
+ const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+ assert.equal(result.status,"passed");
+ assert.equal(result.markets.spot.trades,100);
+ assert.equal(result.markets.futures.trades,100);
+ const insufficient=engine.evaluateForwardEvidence(trades.slice(0,199),new Date(start).toISOString(),now);
+ assert.equal(insufficient.status,"insufficient_data");
+ const losing=trades.map(t=>({...t,net:-1,returnPct:-0.01}));
+ assert.equal(engine.evaluateForwardEvidence(losing,new Date(start).toISOString(),now).status,"failed");
+});
+
 test("strategy outcome comparison separates market types, regimes and sample confidence",()=>{
  const summarize=engine.summarizeStrategyOutcomes;
  const history=[];
