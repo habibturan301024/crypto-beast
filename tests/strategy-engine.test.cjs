@@ -85,11 +85,11 @@ test("position sizing shrinks with higher costs and respects remaining portfolio
   const cheap=engine.calculatePositionSize({...base,roundTripCostRate:0.001});
   const expensive=engine.calculatePositionSize({...base,roundTripCostRate:0.006});
   assert.ok(cheap.notional>expensive.notional);
-  const capped=engine.calculatePositionSize({...base,openRiskCash:9.5,roundTripCostRate:0.001});
+  const capped=engine.calculatePositionSize({...base,openRiskCash:10,roundTripCostRate:0.001});
   assert.ok(capped);
   assert.ok(capped.riskBudgetCash<=1.0000001);
   assert.ok(capped.riskBudgetCash<=0.5000001);
-  assert.equal(engine.calculatePositionSize({...base,openRiskCash:10,roundTripCostRate:0.001}),null);
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:10.5,roundTripCostRate:0.001}),null);
 });
 test("position sizing fails closed on invalid prices, stops, and costs", () => {
   const base={equity:1000,balance:1000,price:100,stopPct:0.01,roundTripCostRate:0.002};
@@ -525,10 +525,10 @@ test("entry count and simultaneous position caps are removed while aggregate ope
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const agents = fs.readFileSync(require("node:path").join(__dirname, "../agent-system.js"), "utf8");
   assert.match(app, /MAX_OPEN_RISK = 0\.0105/);
-  assert.match(app, /remainingRisk=Math\.max\(0,equity\*MAX_OPEN_RISK/);
+  assert.match(app, /maxOpenRiskFraction:MAX_OPEN_RISK/);
   assert.doesNotMatch(app, /today>=4|state\.positions\.length>=1|lossStreak\(\)>=2/);
   assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
-  assert.match(runner, /remainingRisk = Math\.max\(0, currentEquity \* MAX_OPEN_RISK/);
+  assert.match(runner, /maxOpenRiskFraction:MAX_OPEN_RISK/);
   assert.match(runner, /lossStreak\(s\) >= 2/);
   assert.match(agents, /context\.openRiskPct>=context\.maxOpenRiskPct/);
 });
