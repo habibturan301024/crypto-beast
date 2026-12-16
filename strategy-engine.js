@@ -18,13 +18,24 @@
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
   const MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15;
   function riskProfile(closes) {
-    const sample = closes.slice(-21);
+    const values = Array.isArray(closes) ? closes : [];
+    const sample = values.slice(-21);
+    // Invalid prices must fail closed: NaN volatility would otherwise bypass the volatility guard.
+    if (sample.some(value => !Number.isFinite(value) || value <= 0)) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: false };
     const returns = [];
     for (let i = 1; i < sample.length; i++) returns.push(Math.log(sample[i] / sample[i - 1]));
+    if (returns.some(value => !Number.isFinite(value))) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     const mean = returns.reduce((s, x) => s + x, 0) / returns.length;
     const variance = returns.reduce((s, x) => s + (x - mean) ** 2, 0) / returns.length;
     const volatility = Math.sqrt(variance);
+    if (!Number.isFinite(volatility)) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
     return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.008 };
   }
@@ -81,11 +92,23 @@
     return null;
   }
   function normalizeBars(input) {
-    return (Array.isArray(input) ? input : []).map((x, i) => {
-      if (typeof x === "number") return { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
-      if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return null;
-      return { time:Number.isFinite(x.time) ? x.time : i, open:x.open, high:x.high, low:x.low, close:x.close };
-    }).filter(Boolean);
+    const byTime = new Map();
+    (Array.isArray(input) ? input : []).forEach((x, i) => {
+      let bar;
+      if (typeof x === "number") {
+        if (!Number.isFinite(x) || x <= 0) return;
+        bar = { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
+      } else {
+        if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return;
+        const { open, high, low, close } = x;
+        if ([open,high,low,close].some(value => value <= 0) ||
+            high < Math.max(open, close) || low > Math.min(open, close) || high < low) return;
+        bar = { time:Number.isFinite(x.time) ? x.time : i, open, high, low, close };
+      }
+      // Duplicate candle timestamps are replaced by the latest valid observation.
+      byTime.set(bar.time, bar);
+    });
+    return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = []) {
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
