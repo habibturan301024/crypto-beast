@@ -176,6 +176,54 @@
           "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"),
       regimes};
   }
+  function summarizeStrategyOutcomes(history, minimumTrades = 10, minimumRegimeTrades = 5) {
+    const groups = new Map();
+    (Array.isArray(history)?history:[]).forEach((trade,index) => {
+      if (!trade || !Number.isFinite(Number(trade.net))) return;
+      const strategyId = typeof trade.strategyId === "string" && trade.strategyId ? trade.strategyId : "unattributed";
+      const kind = trade.kind === "spot" || trade.kind === "futures" ? trade.kind : "unknown";
+      const key = strategyId + "|" + kind;
+      if (!groups.has(key)) groups.set(key,{strategyId,kind,trades:[]});
+      groups.get(key).trades.push({...trade,_sourceIndex:index});
+    });
+    const summarize = (items, minTrades) => {
+      const ordered = [...items].sort((a,b) => {
+        const at=Date.parse(a.closed||""); const bt=Date.parse(b.closed||"");
+        return (Number.isFinite(at)?at:a._sourceIndex)-(Number.isFinite(bt)?bt:b._sourceIndex);
+      });
+      let net=0,gross=0,fees=0,executionCosts=0,funding=0,wins=0,gain=0,loss=0;
+      let curve=1,peak=1,maxDrawdown=0,returnSum=0,returnCount=0;
+      for (const trade of ordered) {
+        const value=Number(trade.net); net+=value;
+        gross+=Number(trade.gross)||0; fees+=Number(trade.fees)||0;
+        executionCosts+=Number(trade.executionCosts)||0; funding+=Number(trade.fundingPaid)||0;
+        if(value>0){wins++;gain+=value;}else if(value<0)loss+=Math.abs(value);
+        const pct=Number.isFinite(Number(trade.returnPct))?Number(trade.returnPct):
+          (Number(trade.notional)>0?value/Number(trade.notional):NaN);
+        if(Number.isFinite(pct)&&pct>-1){curve*=1+pct;peak=Math.max(peak,curve);maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-curve)/peak:0);returnSum+=pct;returnCount++;}
+      }
+      const notional=ordered.reduce((sum,t)=>sum+(Number(t.notional)>0?Number(t.notional):0),0);
+      return {trades:ordered.length,net,gross,fees,executionCosts,funding,
+        winRate:ordered.length?wins/ordered.length:0,profitFactor:loss?gain/loss:(gain?Infinity:0),
+        averageReturn:returnCount?returnSum/returnCount:0,compoundedReturn:curve-1,
+        maxDrawdown,costDragBps:notional?(fees+executionCosts+funding)/notional*10000:0,
+        sampleReady:ordered.length>=minTrades};
+    };
+    return [...groups.values()].map(group=>{
+      const summary=summarize(group.trades,minimumTrades);
+      const regimeGroups=new Map();
+      for(const trade of group.trades){
+        const regime=["bull_trend","bear_trend","range"].includes(trade.regime)?trade.regime:"unknown";
+        if(!regimeGroups.has(regime))regimeGroups.set(regime,[]);
+        regimeGroups.get(regime).push(trade);
+      }
+      const regimes=[...regimeGroups.entries()].map(([regime,items])=>({regime,...summarize(items,minimumRegimeTrades)}));
+      const passed=summary.sampleReady&&summary.net>0&&summary.averageReturn>0&&
+        summary.profitFactor>=1.1&&summary.maxDrawdown<=0.05;
+      return {strategyId:group.strategyId,kind:group.kind,...summary,passed,regimes};
+    }).sort((a,b)=>(Number(b.sampleReady)-Number(a.sampleReady))||
+      (b.net-a.net)||b.trades-a.trades);
+  }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
@@ -504,6 +552,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
