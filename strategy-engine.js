@@ -230,12 +230,12 @@
     ];
     const results = scenarios.map(scenario => {
       const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
-      const spreadRate = (Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0)*scenario.spreadMultiplier;
+      const baseSpreadRate = Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0;
       const impactCoefficientBps = (Number.isFinite(options.impactCoefficientBps)&&options.impactCoefficientBps>=0?options.impactCoefficientBps:0)*scenario.impactMultiplier;
       const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
-        spreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
+        spreadRate:baseSpreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
       return {id:scenario.id,feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
-        spreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
+        spreadRate:baseSpreadRate*scenario.spreadMultiplier,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
         profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
     });
     const base=results[0], moderate=results[1];
