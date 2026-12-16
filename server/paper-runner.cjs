@@ -76,6 +76,7 @@ async function fetchLiquidMarkets(kind) {
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX ticker feed unavailable for " + kind);
   const allowed = new Set(SYMBOLS);
   const ranked = [];
+  const snapshotAt = Date.now();
   for (const row of payload.data) {
     if (!row || typeof row.instId !== "string") continue;
     const symbol = row.instId.replace(/-SWAP$/, "").replace(/-/g, "");
@@ -87,7 +88,7 @@ async function fetchLiquidMarkets(kind) {
     if (!Number.isFinite(turnover24h) || !Number.isFinite(spreadPct) ||
         turnover24h < MIN_24H_TURNOVER_USD || spreadPct > MAX_SPREAD_PCT) continue;
     const liquidityScore = turnover24h / (1 + spreadPct * 10000);
-    ranked.push({symbol,turnover24h,spreadPct,liquidityScore,eligible:true});
+    ranked.push({symbol,turnover24h,spreadPct,liquidityScore,snapshotAt,eligible:true});
   }
   return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
