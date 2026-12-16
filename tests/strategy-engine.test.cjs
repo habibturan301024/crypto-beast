@@ -9,6 +9,51 @@ test("engine exposes trend and range parameter variants", () => {
   assert.ok(engine.configs.every(x => x.fast < x.slow));
 });
 
+test("order book simulator prices a marketable buy across multiple ask levels",()=>{
+ const now=100000;
+ const book={timestamp:now,bids:[{price:99,quoteNotional:1000}],asks:[
+  {price:101,quoteNotional:40},{price:102,quoteNotional:100}
+ ]};
+ const fill=engine.simulateBookFill(book,"LONG",80,now);
+ assert.equal(fill.accepted,true);
+ assert.equal(fill.filledNotional,80);
+ assert.ok(fill.averagePrice>101&&fill.averagePrice<102);
+ assert.equal(fill.levelsUsed,2);
+ assert.equal(fill.fillRatio,1);
+ assert.ok(fill.impactRate>0);
+});
+
+test("order book simulator records partial fills and cancels the remainder",()=>{
+ const now=100000;
+ const book={timestamp:now,bids:[{price:99,quoteNotional:100}],asks:[
+  {price:101,quoteNotional:60}
+ ]};
+ const fill=engine.simulateBookFill(book,"LONG",100,now,0.5);
+ assert.equal(fill.accepted,true);
+ assert.equal(fill.filledNotional,60);
+ assert.equal(fill.cancelledNotional,40);
+ assert.equal(fill.fillRatio,0.6);
+ assert.match(fill.reason,/Partial fill/);
+});
+
+test("order book simulator fails closed on stale, crossed, and shallow books",()=>{
+ const now=100000;
+ const valid={timestamp:now,bids:[{price:99,quoteNotional:100}],asks:[{price:101,quoteNotional:100}]};
+ assert.equal(engine.simulateBookFill({...valid,timestamp:now-15001},"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill({...valid,bids:[{price:102,quoteNotional:100}]},"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",100,now).accepted,true);
+ assert.equal(engine.simulateBookFill(valid,"LONG",100,now,0.95).accepted,true);
+ assert.equal(engine.simulateBookFill({...valid,asks:[{price:101,quoteNotional:20}]},"LONG",100,now,0.8).accepted,false);
+});
+
+test("order book simulator rejects future snapshots and malformed order sizes",()=>{
+ const now=100000;
+ const book={timestamp:now+1,bids:[{price:99,quoteNotional:100}],asks:[{price:101,quoteNotional:100}]};
+ assert.equal(engine.simulateBookFill(book,"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill(book,"LONG",0,now).accepted,false);
+ assert.equal(engine.simulateBookFill(book,"BUY",50,now).accepted,false);
+});
+
 test("analysis waits for sufficient history", () => {
   const result = engine.analyze(Array.from({length: 79}, (_, i) => 100 + i), "spot");
   assert.equal(result.ready, false);
