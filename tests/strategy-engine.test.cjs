@@ -1610,7 +1610,7 @@ test("walk-forward drawdown compounds across consecutive validation folds", () =
   assert.ok(Math.abs(result.compoundedReturn - (-0.19)) < 1e-12);
   // The second fold starts below the prior equity peak; its local drawdown
   // must be measured against that earlier peak, not treated in isolation.
-  assert.ok(Math.abs(result.maxDrawdown - 0.118) < 1e-12);
+  assert.ok(Math.abs(result.maxDrawdown - 0.19) < 1e-12);
 });
 
 test("walk-forward aggregate rejects impossible returns and drawdown inputs", () => {
