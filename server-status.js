@@ -9,11 +9,13 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const price = n => Number.isFinite(Number(n)) ? "$" + Number(n).toLocaleString("en-US",{maximumFractionDigits:8}) : "—";
   const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("tr-TR") : "—";
-  function stats(items) {
+  function stats(items, initialCapital = 100) {
     const rows=(Array.isArray(items)?items:[]).filter(t=>Number.isFinite(Number(t.net)));
     const wins=rows.filter(t=>t.net>0),losses=rows.filter(t=>t.net<0),net=rows.reduce((s,t)=>s+Number(t.net),0);
     const winSum=wins.reduce((s,t)=>s+Number(t.net),0),lossSum=Math.abs(losses.reduce((s,t)=>s+Number(t.net),0));
-    let curve=0,peak=0,dd=0;for(const t of [...rows].reverse()){curve+=Number(t.net);peak=Math.max(peak,curve);if(peak>0)dd=Math.max(dd,(peak-curve)/peak);}
+    // Drawdown is measured against account equity, not against accumulated profit.
+    let curve=Number.isFinite(initialCapital)&&initialCapital>0?initialCapital:100,peak=curve,dd=0;
+    for(const t of [...rows].reverse()){curve+=Number(t.net);peak=Math.max(peak,curve);dd=Math.max(dd,(peak-curve)/peak);}
     return {count:rows.length,wins:wins.length,losses:losses.length,rate:rows.length?wins.length/rows.length:0,net,fees:rows.reduce((s,t)=>s+(Number(t.fees)||0),0),avgWin:wins.length?winSum/wins.length:0,avgLoss:losses.length?lossSum/losses.length:0,pf:lossSum?winSum/lossSum:(winSum?Infinity:0),dd,best:rows.length?Math.max(...rows.map(t=>Number(t.net))):0,worst:rows.length?Math.min(...rows.map(t=>Number(t.net))):0};
   }
   function render(data) {
@@ -29,8 +31,10 @@
     const floatingNet=positions.reduce((sum,p)=>{
       const mark=Number(p.markPrice)||Number(p.entry),qty=Number(p.qty)||0;
       const direction=p.side==="LONG"?1:-1;
-      const gross=(mark-Number(p.entry))*qty*direction;
-      const estimatedExitFee=qty*mark*0.001;
+      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
+      const executableExit=mark*(p.side==="LONG"?1-exitCost:1+exitCost);
+      const gross=(executableExit-Number(p.entry))*qty*direction;
+      const estimatedExitFee=qty*executableExit*0.001;
       return sum+gross-(Number(p.fee)||0)-estimatedExitFee-(Number(p.fundingPaid)||0);
     },0);
     $("lockedMargin").textContent=money(lockedMargin);
@@ -49,22 +53,86 @@
     const historicalTrades=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingTrades||0),0);
     const historicalLosses=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingLosses||0),0);
     const blockedPatterns=trainedRows.reduce((n,x)=>n+(x.historicalLearning.blockedPatternCount||0),0);
-    const learningSummary=trainedRows.length
+    const regimeRows=learningRows.filter(x=>x&&x.regimePerformance);
+    const regimeReady=regimeRows.filter(x=>x.regimePerformance.ready);
+    const regimePassed=regimeReady.filter(x=>x.regimePerformance.passed).length;
+    const regimeSummary=regimeRows.length
+      ? " · Rejim doğrulaması: "+regimeReady.length+"/"+regimeRows.length+" hazır, "+regimePassed+" geçti"
+      : " · Rejim bazlı performans verisi bekleniyor";
+    const activeResearchRow=learningRows.find(x=>x&&x.kind===data.agentDecisions?.kind&&x.symbol===data.agentDecisions?.symbol);
+    const allResearchCandidates=Array.isArray(activeResearchRow?.researchCandidates)?activeResearchRow.researchCandidates:[];
+    const topResearchCandidates=allResearchCandidates.slice(0,3);
+    const selectedResearchCandidate=allResearchCandidates.find(x=>x&&x.selected);
+    if(selectedResearchCandidate&&!topResearchCandidates.some(x=>x.id===selectedResearchCandidate.id))topResearchCandidates.push(selectedResearchCandidate);
+    const researchSummary=topResearchCandidates.length
+      ? " · Araştırma adayları: "+topResearchCandidates.map((x,i)=>(i+1)+". "+x.id+
+          (Number.isFinite(x.score)?" ["+x.score.toFixed(2)+"]":"")+(x.selected?" · seçili":"")).join(" / ")
+      : " · Strateji aday sıralaması bekleniyor";
+    const learningSummary=(trainedRows.length
       ? " · Geçmiş eğitim: "+trainedRows.length+" pazar, "+historicalTrades+" sanal işlem, "+historicalLosses+" zarar, "+blockedPatterns+" tekrarlayan zarar örüntüsü"
-      : " · Geçmiş eğitim için yeterli mum verisi bekleniyor";
-    $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||4)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+learningSummary;
+      : " · Geçmiş eğitim için yeterli mum verisi bekleniyor")+regimeSummary+researchSummary;
+    const executionSummary=data.agentDecisions
+      ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid?"uyumlu":"doğrulanamadı")+
+          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")+
+          (Number.isFinite(data.agentDecisions.crossExchange.referenceAgeMs)?" · referans yaş "+data.agentDecisions.crossExchange.referenceAgeMs+" ms":"")):"")+
+        (data.agentDecisions.orderBook?(" · Emir defteri: "+data.agentDecisions.orderBook.snapshotAgeMs+" ms · derinlik "+money(data.agentDecisions.orderBook.depthQuote)):"")+
+        (data.agentDecisions.executionFill?(" · Emir dolumu: "+(data.agentDecisions.executionFill.fillRatio*100).toFixed(1)+"% · gerçekleşen "+money(data.agentDecisions.executionFill.filledNotional)+
+          (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")+
+          (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
+      : "";
+    $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||12)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+executionSummary+learningSummary;
+    const agentRows=Array.isArray(data.agentDecisions?.agents)?data.agentDecisions.agents:[];
+    $("agentDetails").innerHTML=agentRows.length?agentRows.map(agent=>
+      '<div class="metric"><small>'+esc(agent.name)+'</small><strong class="'+(agent.ok?"green":"red")+'">'+(agent.ok?"GEÇTİ":"VETO")+'</strong><div class="note">'+esc(agent.reason)+'</div></div>'
+    ).join(""):'<div class="empty-state">Ajan denetim sonuçları bekleniyor…</div>';
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
-      const grossFloating=(current-Number(p.entry))*qty*dir;
-      const floating=grossFloating-(Number(p.fee)||0)-qty*current*0.001-(Number(p.fundingPaid)||0);
+      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
+      const executableExit=current*(p.side==="LONG"?1-exitCost:1+exitCost);
+      const grossFloating=(executableExit-Number(p.entry))*qty*dir;
+      const floating=grossFloating-(Number(p.fee)||0)-qty*executableExit*0.001-(Number(p.fundingPaid)||0);
       const pct=Number(p.notional)>0?floating/Number(p.notional)*100:0;
-      const fields=[["Giriş",price(p.entry)],["Son fiyat",price(current)],["Miktar",qty.toPrecision(7)],["Nominal",money(p.notional)],["Teminat",money(p.margin)],["Ücret",money(p.fee)],["Stop-loss",price(p.stop)],["Take-profit",price(p.take)],["Fonlama",money(p.fundingPaid||0)],["Tahmini tasfiye",p.liquidationPrice?price(p.liquidationPrice):"—"]];
-      return '<div class="trade-card"><div class="trade-head"><div><b>'+esc(p.symbol)+' · '+esc(p.side)+' · '+esc(String(p.kind||"").toUpperCase())+'</b><div class="note">'+esc(p.leverage||1)+'x · Açılış '+date(p.opened)+'</div></div><b class="'+(floating>=0?"green":"red")+'">'+money(floating)+'<small>'+pct.toFixed(2)+'%</small></b></div><div class="detail-grid">'+fields.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">Strateji: '+esc(p.strategyId||"Belirtilmemiş")+'</p></div>';
+      const fields=[["Giriş",price(p.entry)],["Son fiyat",price(current)],["Miktar",qty.toPrecision(7)],["Nominal",money(p.notional)],["Teminat",money(p.margin)],["Ücret",money(p.fee)],["Stop-loss",price(p.stop)],["Take-profit",price(p.take)],["Fonlama",money(p.fundingPaid||0)],["Tahmini çıkış maliyeti",((Number(p.estimatedExitCostRate)||0)*100).toFixed(3)+"%"],["Tahmini tasfiye",p.liquidationPrice?price(p.liquidationPrice):"—"]];
+      return '<div class="trade-card"><div class="trade-head"><div><b>'+esc(p.symbol)+' · '+esc(p.side)+' · '+esc(String(p.kind||"").toUpperCase())+'</b><div class="note">'+esc(p.leverage||1)+'x · Açılış '+date(p.opened)+(p.pendingExit?' · Çıkış bekliyor: '+esc(p.pendingExit.reason||"Emir defteri likiditesi"):'')+'</div></div><b class="'+(floating>=0?"green":"red")+'">'+money(floating)+'<small>'+pct.toFixed(2)+'%</small></b></div><div class="detail-grid">'+fields.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">Strateji: '+esc(p.strategyId||"Belirtilmemiş")+'</p></div>';
     }).join(""):'<div class="empty-state">Şu anda açık sanal pozisyon yok.</div>';
-    $("remoteHistory").innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Giriş",price(t.entry)],["Çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt K/Z",money(t.gross)],["Ücret",money(t.fees)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
-    const s=stats(history),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
+    $("remoteHistory").innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Referans giriş",price(t.entry)],["Gerçekleşen giriş",price(t.entryFill??t.entry)],["Referans çıkış",price(t.exitReference??t.exit)],["Gerçekleşen çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt piyasa K/Z",money(t.gross)],["Komisyon",money(t.fees)],["Spread / kayma / etki",money(t.executionCosts||0)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
+    const s=stats(history,Number(data.initial)||100),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
     const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
-    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");
+    const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history);
+    const proof=data.profitabilityEvidence||{status:"insufficient_data",reason:"İleri dönem kanıtı henüz oluşturulmadı",markets:{}};
+    const marketProof=["spot","futures"].map(kind=>{const m=proof.markets&&proof.markets[kind]||{};return kind.toUpperCase()+": "+(m.trades||0)+" işlem · net "+money(m.net||0)+" · PF "+(Number.isFinite(m.profitFactor)?m.profitFactor.toFixed(2):m.profitFactor===Infinity?"∞":"—")+" · DD "+((m.drawdown||0)*100).toFixed(2)+"%";}).join("<br>");
+    const proofHtml='<div class="detail" style="grid-column:1/-1"><small>İleri dönem kârlılık kanıtı · '+esc(proof.status||"bilinmiyor")+' · denetim zinciri '+(proof.audit&&proof.audit.valid?"geçerli":"doğrulanmadı")+'</small><b>'+esc(proof.reason||"")+'<br>'+marketProof+'<br>Denetlenen kayıt: '+((proof.audit&&proof.audit.records)||0)+'</b></div>';
+    const strategyHtml=strategyRows.length?'<div class="detail" style="grid-column:1/-1"><small>Strateji karşılaştırması · piyasa türü bazında</small><b>'+strategyRows.map(x=>{
+      const status=x.sampleReady?(x.passed?"Örneklem yeterli · eşikler geçti":"Örneklem yeterli · performans eşiği geçmedi"):"Örneklem yetersiz · en az 10 işlem gerekli";
+      const pfValue=Number.isFinite(x.profitFactor)?x.profitFactor.toFixed(2):x.profitFactor===Infinity?"∞":"—";
+      const regimes=x.regimes.map(r=>r.regime+":"+r.trades+" işlem").join(", ");
+      return esc(x.strategyId)+" / "+esc(x.kind.toUpperCase())+" — "+x.trades+" işlem · net "+money(x.net)+" · kazanma "+(x.winRate*100).toFixed(1)+"% · PF "+pfValue+" · işlem DD "+(x.maxDrawdown*100).toFixed(2)+"% · maliyet "+x.costDragBps.toFixed(1)+" bp · "+status+" · rejimler: "+esc(regimes||"veri yok");
+    }).join("<br>")+'</b></div>':'';
+    $("remotePerformance").innerHTML=rows.map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+proofHtml+strategyHtml;
+  }
+  function renderForwardEvidence(evidence){
+    const target=$("profitabilityEvidence");
+    if(!evidence){
+      target.innerHTML='<div class="empty-state">Yeni hash-zincirli ileri dönem kanıtı henüz başlamadı. Güncel bot durumu eski kayıt biçiminde.</div>';
+      return;
+    }
+    const status=evidence.passed?"BAŞARILI":evidence.status==="audit_invalid"?"DENETİM HATASI":evidence.status==="failed"?"BAŞARISIZ":"VERİ TOPLANIYOR";
+    const statusClass=evidence.passed?"green":(evidence.status==="failed"||evidence.status==="audit_invalid")?"red":"muted";
+    const pf=value=>Number.isFinite(value)?value.toFixed(2):value===Infinity?"∞":"—";
+    const market=(label,item)=>{
+      const m=item||{};
+      return '<div class="metric"><small>'+label+'</small><strong>'+Number(m.trades||0)+' / '+Number(evidence.minimumTrades||100)+' işlem</strong>'+
+        '<div class="note">Aday kayıt: '+Number(m.candidateTrades||0)+' · Geçersiz: '+Number(m.invalidRecords||0)+
+        ' · Net: '+money(m.net)+' · PF: '+pf(m.profitFactor)+' · DD: '+(Number(m.drawdown||0)*100).toFixed(2)+'%'+
+        ' · '+(m.passed?"eşikler geçti":m.sampleReady?"performans eşiği başarısız":"örneklem bekleniyor")+'</div></div>';
+    };
+    const audit=evidence.audit;
+    const auditText=audit?(audit.valid?"Hash zinciri doğrulandı · "+audit.records+" kayıt":"Hash zinciri geçersiz · "+esc(audit.reason||"kayıt doğrulaması başarısız")):"Hash zinciri bilgisi yok";
+    target.innerHTML='<div class="metric"><small>İLERİ DÖNEM DURUMU</small><strong class="'+statusClass+'">'+status+'</strong>'+
+      '<div class="note">'+esc(evidence.reason||"")+'</div></div>'+
+      '<div class="metric"><small>GÖZLEM SÜRESİ</small><strong>'+Number(evidence.elapsedDays||0).toFixed(1)+' / '+Number(evidence.minimumDays||90)+' gün</strong></div>'+
+      market("SPOT",evidence.markets&&evidence.markets.spot)+market("FUTURES",evidence.markets&&evidence.markets.futures)+
+      '<div class="detail"><small>Denetim bütünlüğü</small><b>'+auditText+'</b></div>';
   }
   async function refresh() {
     let data=null,lastError=null;
@@ -84,6 +152,7 @@
       return;
     }
     render(data);
+    renderForwardEvidence(data.profitabilityEvidence||null);
   }
   refresh();setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});

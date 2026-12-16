@@ -12,21 +12,63 @@
     { id: "EMA 12/26 · RSI 45–65", fast: 12, slow: 26, longMin: 45, longMax: 65, shortMin: 35, shortMax: 55 },
     { id: "EMA 14/35 · RSI 44–64", fast: 14, slow: 35, longMin: 44, longMax: 64, shortMin: 36, shortMax: 56 },
     { id: "EMA 6/28 · RSI 50–70", fast: 6, slow: 28, longMin: 50, longMax: 70, shortMin: 30, shortMax: 50 },
-    { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 }
+    { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 },
+    { id: "Range MR · BB20 z1.4 RSI≤48", mode:"range", fast:5, slow:20, rangeWindow:20, entryZ:1.4, longRsiMax:48, shortRsiMin:50 },
+    { id: "Range MR · BB24 z1.6 RSI≤45", mode:"range", fast:6, slow:24, rangeWindow:24, entryZ:1.6, longRsiMax:45, shortRsiMin:55 },
+    { id: "Range MR · BB30 z1.8 RSI≤42", mode:"range", fast:8, slow:30, rangeWindow:30, entryZ:1.8, longRsiMax:42, shortRsiMin:58 },
+    { id: "Range breakout · 20 bars 0.10%", mode:"breakout", fast:5, slow:25, rangeWindow:20, breakoutPct:0.001, longRsiMin:50, longRsiMax:82, shortRsiMin:18, shortRsiMax:50 },
+    { id: "Range breakout · 30 bars 0.15%", mode:"breakout", fast:6, slow:30, rangeWindow:30, breakoutPct:0.0015, longRsiMin:52, longRsiMax:80, shortRsiMin:20, shortRsiMax:48 },
+    { id: "Range breakout · 40 bars 0.20%", mode:"breakout", fast:8, slow:40, rangeWindow:40, breakoutPct:0.002, longRsiMin:54, longRsiMax:78, shortRsiMin:22, shortRsiMax:46 }
   ];
   const FEE = 0.001, SLIP = 0.0003;
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
   const MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15;
   function riskProfile(closes) {
-    const sample = closes.slice(-21);
+    const values = Array.isArray(closes) ? closes : [];
+    const sample = values.slice(-21);
+    // Invalid prices must fail closed: NaN volatility would otherwise bypass the volatility guard.
+    if (sample.some(value => !Number.isFinite(value) || value <= 0)) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: false };
     const returns = [];
     for (let i = 1; i < sample.length; i++) returns.push(Math.log(sample[i] / sample[i - 1]));
+    if (returns.some(value => !Number.isFinite(value))) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     const mean = returns.reduce((s, x) => s + x, 0) / returns.length;
     const variance = returns.reduce((s, x) => s + (x - mean) ** 2, 0) / returns.length;
     const volatility = Math.sqrt(variance);
+    if (!Number.isFinite(volatility)) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
     return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.008 };
+  }
+  function calculatePositionSize(options = {}) {
+    const equity = options.equity, balance = options.balance, price = options.price;
+    const stopPct = options.stopPct, openRiskCash = options.openRiskCash ?? 0;
+    const riskFraction = options.riskFraction ?? 0.0035;
+    const maxOpenRiskFraction = options.maxOpenRiskFraction ?? 0.0105;
+    const walletCapFraction = options.walletCapFraction ?? 1;
+    const roundTripCostRate = options.roundTripCostRate ?? 0;
+    const minNotional = options.minNotional ?? 5;
+    const values = [equity,balance,price,stopPct,openRiskCash,riskFraction,maxOpenRiskFraction,walletCapFraction,roundTripCostRate,minNotional];
+    if (values.some(value => !Number.isFinite(value)) || equity <= 0 || balance < 0 || price <= 0 ||
+        stopPct <= 0 || stopPct >= 1 || openRiskCash < 0 || riskFraction <= 0 ||
+        maxOpenRiskFraction <= 0 || walletCapFraction <= 0 || roundTripCostRate < 0 || minNotional < 0) return null;
+    const remainingRisk = Math.max(0, equity * maxOpenRiskFraction - openRiskCash);
+    const riskCash = Math.min(equity * riskFraction, remainingRisk);
+    const perUnitRiskRate = stopPct + roundTripCostRate;
+    if (!(riskCash > 0) || !(perUnitRiskRate > 0)) return null;
+    const riskLimitedNotional = riskCash / perUnitRiskRate;
+    const notional = Math.min(riskLimitedNotional, balance * walletCapFraction);
+    if (!Number.isFinite(notional) || notional < minNotional) return null;
+    const qty = notional / price;
+    const stopLossCash = notional * stopPct;
+    const estimatedCostsCash = notional * roundTripCostRate;
+    return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash:stopLossCash+estimatedCostsCash,
+      remainingRisk,roundTripCostRate};
   }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !Number.isFinite(position.qty) || position.qty <= 0) return null;
@@ -74,6 +116,30 @@
     const fast = ema(now, cfg.fast), slow = ema(now, cfg.slow);
     const pf = ema(prev, cfg.fast), ps = ema(prev, cfg.slow), rv = rsi(now);
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
+    if (cfg.mode === "range") {
+      // Mean-reversion candidates are eligible only in a range regime known at this candle.
+      if (classifyMarketRegime(now) !== "range") return null;
+      const window = now.slice(-cfg.rangeWindow);
+      if (window.length < cfg.rangeWindow) return null;
+      const mean = window.reduce((sum,value)=>sum+value,0)/window.length;
+      const variance = window.reduce((sum,value)=>sum+(value-mean)**2,0)/window.length;
+      const deviation = Math.sqrt(variance);
+      if (!(deviation > 0) || !Number.isFinite(deviation)) return null;
+      const zScore = (window[window.length-1]-mean)/deviation;
+      if (zScore <= -cfg.entryZ && rv <= cfg.longRsiMax) return "LONG";
+      if (kind === "futures" && zScore >= cfg.entryZ && rv >= cfg.shortRsiMin) return "SHORT";
+      return null;
+    }
+    if (cfg.mode === "breakout") {
+      // A volatility expansion may break out of a prior range; the breakout candle is excluded from regime/window estimates.
+      if (classifyMarketRegime(prev) !== "range") return null;
+      const window=prev.slice(-cfg.rangeWindow);
+      if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
+      const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=now[now.length-1];
+      if(current>priorHigh*(1+cfg.breakoutPct)&&rv>=cfg.longRsiMin&&rv<=cfg.longRsiMax)return "LONG";
+      if(kind==="futures"&&current<priorLow*(1-cfg.breakoutPct)&&rv>=cfg.shortRsiMin&&rv<=cfg.shortRsiMax)return "SHORT";
+      return null;
+    }
     // Trend-continuation entries are more frequent than crossover-only entries.
     // Price must remain on the trend side of the fast EMA; RSI bounds still filter extremes.
     if (fast > slow && now[now.length - 1] >= fast && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
@@ -81,24 +147,221 @@
     return null;
   }
   function normalizeBars(input) {
-    return (Array.isArray(input) ? input : []).map((x, i) => {
-      if (typeof x === "number") return { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
-      if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return null;
-      return { time:Number.isFinite(x.time) ? x.time : i, open:x.open, high:x.high, low:x.low, close:x.close };
-    }).filter(Boolean);
+    const byTime = new Map();
+    (Array.isArray(input) ? input : []).forEach((x, i) => {
+      let bar;
+      if (typeof x === "number") {
+        if (!Number.isFinite(x) || x <= 0) return;
+        bar = { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
+      } else {
+        if (!x || ![x.open,x.high,x.low,x.close].every(Number.isFinite)) return;
+        const { open, high, low, close } = x;
+        if ([open,high,low,close].some(value => value <= 0) ||
+            high < Math.max(open, close) || low > Math.min(open, close) || high < low) return;
+        bar = { time:Number.isFinite(x.time) ? x.time : i, open, high, low, close,
+          volume:Number.isFinite(x.volume)&&x.volume>=0?x.volume:undefined,
+          quoteVolume:Number.isFinite(x.quoteVolume)&&x.quoteVolume>=0?x.quoteVolume:
+            (Number.isFinite(x.volCcy)&&x.volCcy>=0?x.volCcy:undefined),
+          bidAskSpreadRate:Number.isFinite(x.bidAskSpreadRate)&&x.bidAskSpreadRate>=0?x.bidAskSpreadRate:undefined };
+      }
+      // Duplicate candle timestamps are replaced by the latest valid observation.
+      byTime.set(bar.time, bar);
+    });
+    return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
-  function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = []) {
+  function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8, referenceTime = null, maxReferenceLagMs = 60000) {
+    const reject = reason => ({accepted:false,reason,requestedNotional,filledNotional:0,filledQty:0,fillRatio:0,cancelledNotional:requestedNotional});
+    if (!book || !Array.isArray(book.bids) || !Array.isArray(book.asks) ||
+        !Number.isFinite(book.timestamp) || !Number.isFinite(now) ||
+        !Number.isFinite(requestedNotional) || requestedNotional <= 0 ||
+        !Number.isFinite(minFillRatio) || minFillRatio <= 0 || minFillRatio > 1 ||
+        !["LONG","SHORT"].includes(side)) return reject("Order book or order parameters are invalid");
+    const ageMs = now - book.timestamp;
+    if (ageMs < 0 || ageMs > 15000) return reject("Order book snapshot is stale or from the future");
+    if (referenceTime !== null && (!Number.isFinite(referenceTime) || !Number.isFinite(maxReferenceLagMs) ||
+        maxReferenceLagMs < 0 || book.timestamp < referenceTime || book.timestamp-referenceTime > maxReferenceLagMs))
+      return reject("Order book snapshot is not contemporaneous with the signal candle");
+    const bids = book.bids.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
+    const asks = book.asks.filter(x=>x&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.quoteNotional)&&x.quoteNotional>0);
+    if (!bids.length || !asks.length) return reject("Order book has no valid executable depth");
+    bids.sort((a,b)=>b.price-a.price); asks.sort((a,b)=>a.price-b.price);
+    if (bids[0].price >= asks[0].price) return reject("Order book is crossed or locked");
+    const midPrice=(bids[0].price+asks[0].price)/2;
+    const spreadPct=(asks[0].price-bids[0].price)/midPrice;
+    const levels=side==="LONG"?asks:bids;
+    let remaining=requestedNotional,filledNotional=0,filledQty=0,levelsUsed=0;
+    for(const level of levels){
+      if(remaining<=1e-9)break;
+      const take=Math.min(remaining,level.quoteNotional);
+      filledNotional+=take; filledQty+=take/level.price; remaining-=take; levelsUsed++;
+    }
+    const fillRatio=filledNotional/requestedNotional;
+    const averagePrice=filledQty>0?filledNotional/filledQty:null;
+    const adverseMove=Number.isFinite(averagePrice)?Math.abs(averagePrice-midPrice)/midPrice:Infinity;
+    const impactRate=Math.max(0,adverseMove-spreadPct/2);
+    const accepted=fillRatio>=minFillRatio&&Number.isFinite(averagePrice)&&averagePrice>0;
+    return {accepted,reason:accepted?(fillRatio<0.999999?"Partial fill simulated; unfilled remainder cancelled":"Order book depth fully covers requested notional"):"Insufficient executable order book depth",
+      requestedNotional,filledNotional,filledQty,fillRatio,cancelledNotional:Math.max(0,requestedNotional-filledNotional),
+      averagePrice,midPrice,spreadPct,impactRate,levelsUsed,snapshotAgeMs:ageMs};
+  }
+  function classifyMarketRegime(closes) {
+    if (!Array.isArray(closes) || closes.length < 60 ||
+        closes.slice(-100).some(value => !Number.isFinite(value) || value <= 0)) return "unknown";
+    const fast = ema(closes.slice(-80),20), slow = ema(closes.slice(-100),50);
+    if (!Number.isFinite(fast) || !Number.isFinite(slow) || slow <= 0) return "unknown";
+    const spread = (fast-slow)/slow;
+    return spread > 0.0005 ? "bull_trend" : spread < -0.0005 ? "bear_trend" : "range";
+  }
+  function summarizeRegimePerformance(trades, minimumTrades = 5) {
+    const groups = new Map();
+    for (const trade of Array.isArray(trades)?trades:[]) {
+      const regime = trade && ["bull_trend","bear_trend","range"].includes(trade.regime) ? trade.regime : "unknown";
+      if (!Number.isFinite(trade && trade.netReturn)) continue;
+      if (!groups.has(regime)) groups.set(regime,[]);
+      groups.get(regime).push(trade);
+    }
+    const regimes = [...groups.entries()].map(([regime,items]) => {
+      let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0;
+      for (const trade of items) {
+        equity *= 1+trade.netReturn;
+        peak=Math.max(peak,equity);
+        maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
+        if(trade.netReturn>0){wins++;grossWin+=trade.netReturn;}else grossLoss+=Math.abs(trade.netReturn);
+      }
+      return {regime,trades:items.length,wins,winRate:items.length?wins/items.length:0,
+        netReturn:equity-1,averageReturn:items.length?items.reduce((sum,t)=>sum+t.netReturn,0)/items.length:0,
+        profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown};
+    }).sort((a,b)=>a.regime.localeCompare(b.regime));
+    const qualified=regimes.filter(item=>item.trades>=minimumTrades);
+    const ready=qualified.length>=2;
+    const passed=ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
+    return {ready,passed,minimumTrades,representedRegimes:qualified.length,
+      reason:!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
+        (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
+          "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"),
+      regimes};
+  }
+  function summarizeStrategyOutcomes(history, minimumTrades = 10, minimumRegimeTrades = 5) {
+    const groups = new Map();
+    (Array.isArray(history)?history:[]).forEach((trade,index) => {
+      if (!trade || !Number.isFinite(Number(trade.net))) return;
+      const strategyId = typeof trade.strategyId === "string" && trade.strategyId ? trade.strategyId : "unattributed";
+      const kind = trade.kind === "spot" || trade.kind === "futures" ? trade.kind : "unknown";
+      const key = strategyId + "|" + kind;
+      if (!groups.has(key)) groups.set(key,{strategyId,kind,trades:[]});
+      groups.get(key).trades.push({...trade,_sourceIndex:index});
+    });
+    const summarize = (items, minTrades) => {
+      const ordered = [...items].sort((a,b) => {
+        const at=Date.parse(a.closed||""); const bt=Date.parse(b.closed||"");
+        return (Number.isFinite(at)?at:a._sourceIndex)-(Number.isFinite(bt)?bt:b._sourceIndex);
+      });
+      let net=0,gross=0,fees=0,executionCosts=0,funding=0,wins=0,gain=0,loss=0;
+      let curve=1,peak=1,maxDrawdown=0,returnSum=0,returnCount=0;
+      for (const trade of ordered) {
+        const value=Number(trade.net); net+=value;
+        gross+=Number(trade.gross)||0; fees+=Number(trade.fees)||0;
+        executionCosts+=Number(trade.executionCosts)||0; funding+=Number(trade.fundingPaid)||0;
+        if(value>0){wins++;gain+=value;}else if(value<0)loss+=Math.abs(value);
+        const pct=Number.isFinite(Number(trade.returnPct))?Number(trade.returnPct):
+          (Number(trade.notional)>0?value/Number(trade.notional):NaN);
+        if(Number.isFinite(pct)&&pct>-1){curve*=1+pct;peak=Math.max(peak,curve);maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-curve)/peak:0);returnSum+=pct;returnCount++;}
+      }
+      const notional=ordered.reduce((sum,t)=>sum+(Number(t.notional)>0?Number(t.notional):0),0);
+      return {trades:ordered.length,net,gross,fees,executionCosts,funding,
+        winRate:ordered.length?wins/ordered.length:0,profitFactor:loss?gain/loss:(gain?Infinity:0),
+        averageReturn:returnCount?returnSum/returnCount:0,compoundedReturn:curve-1,
+        maxDrawdown,costDragBps:notional?(fees+executionCosts+funding)/notional*10000:0,
+        sampleReady:ordered.length>=minTrades};
+    };
+    return [...groups.values()].map(group=>{
+      const summary=summarize(group.trades,minimumTrades);
+      const regimeGroups=new Map();
+      for(const trade of group.trades){
+        const regime=["bull_trend","bear_trend","range"].includes(trade.regime)?trade.regime:"unknown";
+        if(!regimeGroups.has(regime))regimeGroups.set(regime,[]);
+        regimeGroups.get(regime).push(trade);
+      }
+      const regimes=[...regimeGroups.entries()].map(([regime,items])=>({regime,...summarize(items,minimumRegimeTrades)}));
+      const passed=summary.sampleReady&&summary.net>0&&summary.averageReturn>0&&
+        summary.profitFactor>=1.1&&summary.maxDrawdown<=0.05;
+      return {strategyId:group.strategyId,kind:group.kind,...summary,passed,regimes};
+    }).sort((a,b)=>(Number(b.sampleReady)-Number(a.sampleReady))||
+      (b.net-a.net)||b.trades-a.trades);
+  }
+  function evaluateForwardEvidence(trades, startedAt, now = Date.now(), options = {}) {
+    const minimumTrades = Number.isInteger(options.minimumTrades) ? options.minimumTrades : 100;
+    const minimumDays = Number.isFinite(options.minimumDays) ? options.minimumDays : 90;
+    const minimumProfitFactor = Number.isFinite(options.minimumProfitFactor) ? options.minimumProfitFactor : 1.2;
+    const maximumDrawdown = Number.isFinite(options.maximumDrawdown) ? options.maximumDrawdown : 0.10;
+    const start = Date.parse(startedAt || "");
+    const elapsedDays = Number.isFinite(start) ? Math.max(0,(now-start)/86400000) : 0;
+    const markets = {};
+    for (const kind of ["spot","futures"]) {
+      const isFiniteEvidenceNumber=value=>value!==null&&value!==undefined&&
+        !(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
+      const marketTrades=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&t.positionClosed!==false);
+      const candidates=marketTrades.filter(t=>{
+        const closedAt=Date.parse(t.closed||"");
+        return !Number.isFinite(closedAt)||!Number.isFinite(start)||closedAt>=start;
+      });
+      const invalidRecords=candidates.filter(t=>!Number.isFinite(Date.parse(t.closed||""))||
+        !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
+      const rows=candidates.filter(t=>Number.isFinite(Date.parse(t.closed||""))&&
+        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1)
+        .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
+      let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
+      for(const trade of rows){
+        const value=Number(trade.net);net+=value;
+        if(value>0)gains+=value;else if(value<0)losses+=Math.abs(value);
+        const pct=Number(trade.returnPct);
+        curve*=1+pct;peak=Math.max(peak,curve);
+        drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
+      }
+      const profitFactor=losses?gains/losses:(gains?Infinity:0);
+      const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
+      const passed=enough&&invalidRecords===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
+      markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords,net,profitFactor,drawdown,sampleReady:enough&&invalidRecords===0,passed};
+    }
+    // Count every in-window record toward sample maturity, including malformed records.
+    // Integrity failures then produce a failed result instead of being hidden as missing sample size.
+    const ready=Number.isFinite(start)&&elapsedDays>=minimumDays&&
+      markets.spot.candidateTrades>=minimumTrades&&markets.futures.candidateTrades>=minimumTrades;
+    const passed=ready&&markets.spot.passed&&markets.futures.passed;
+    return {status:passed?"passed":ready?"failed":"insufficient_data",passed,ready,
+      elapsedDays,minimumDays,minimumTrades,minimumProfitFactor,maximumDrawdown,markets,
+      reason:passed?"Her iki piyasa türü de ileri dönem net performans eşiklerini geçti":
+        ready?"Yeterli ileri dönem örneklemi var ancak en az bir piyasa türü kârlılık/risk eşiklerini geçemedi":
+        "Gerçek piyasa kârlılığı henüz kanıtlanamaz: en az 90 gün ve hem Spot hem Futures için 100 kapanmış işlem gerekli"};
+  }
+  function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
+    const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
+    const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
+    const configuredSpreadRate = Number.isFinite(costOptions.spreadRate) && costOptions.spreadRate >= 0 ? costOptions.spreadRate : 0;
+    const spreadMultiplier = Number.isFinite(costOptions.spreadMultiplier) && costOptions.spreadMultiplier >= 0 ? costOptions.spreadMultiplier : 1;
+    const impactCoefficient = Number.isFinite(costOptions.impactCoefficientBps) && costOptions.impactCoefficientBps >= 0 ? costOptions.impactCoefficientBps / 10000 : 0;
+    const orderNotionalQuote = Number.isFinite(costOptions.orderNotionalQuote) && costOptions.orderNotionalQuote > 0 ? costOptions.orderNotionalQuote : 0;
+    const maxImpactRate = Number.isFinite(costOptions.maxImpactRate) && costOptions.maxImpactRate >= 0 ? costOptions.maxImpactRate : 0.02;
+    const executionCostRate = bar => {
+      const spread = (Number.isFinite(bar.bidAskSpreadRate) ? bar.bidAskSpreadRate : configuredSpreadRate) * spreadMultiplier;
+      const participation = orderNotionalQuote > 0 && Number.isFinite(bar.quoteVolume) && bar.quoteVolume > 0
+        ? Math.min(1, orderNotionalQuote / bar.quoteVolume) : 0;
+      const impact = Math.min(maxImpactRate, impactCoefficient * Math.sqrt(participation));
+      return Math.max(0, spread / 2 + impact);
+    };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
       const direction = position.side === "LONG" ? 1 : -1;
-      const exit = exitRaw * (position.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+      const exitBar = bars.find(bar=>bar.time===exitTime) || {bidAskSpreadRate:undefined,quoteVolume:undefined};
+      const exitCost = slippageRate + executionCostRate(exitBar);
+      const exit = exitRaw * (position.side === "LONG" ? 1 - exitCost : 1 + exitCost);
       const netReturn = (exit - position.entry) / position.entry * direction -
-        FEE - (exit / position.entry) * FEE - position.fundingCostPct;
+        feeRate - (exit / position.entry) * feeRate - position.fundingCostPct;
       cash *= 1 + netReturn;
       trades.push({ side:position.side, entry:position.entry, exit, netReturn, reason,
-        openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct });
+        openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct, regime:position.regime });
       if (netReturn > 0) grossWin += netReturn; else grossLoss += Math.abs(netReturn);
       position = null;
       lastClosedAt = exitTime;
@@ -127,8 +390,8 @@
           finish(position.take, "take", bar.time);
           closedThisBar = true;
         } else if (i - position.openIndex >= 12) {
-          const estimate = (bar.close * (long ? 1 - SLIP : 1 + SLIP) - position.entry) /
-            position.entry * (long ? 1 : -1) - FEE - FEE * bar.close / position.entry -
+          const estimate = (bar.close * (long ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) /
+            position.entry * (long ? 1 : -1) - feeRate - feeRate * bar.close / position.entry -
             position.fundingCostPct;
           if (estimate >= 0) {
             finish(bar.close, "time", bar.time);
@@ -139,14 +402,16 @@
       if (!position && !closedThisBar && i > 0 && bar.time - lastClosedAt > CANDLE_MS_FOR_TEST) {
         const knownCloses = closes.slice(0, i);
         const profile = riskProfile(knownCloses);
+        const regime = classifyMarketRegime(knownCloses);
         const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
-          const entry = rawEntry * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
+          const entryCost = slippageRate + executionCostRate(bar);
+          const entry = rawEntry * (side === "LONG" ? 1 + entryCost : 1 - entryCost);
           const stopPct = profile.stopPct, takePct = profile.takePct;
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
             take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
-            openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0 };
+            openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0, regime };
           const long = side === "LONG";
           const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
           const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
@@ -155,8 +420,9 @@
         }
       }
       const marked = position
-        ? cash * (1 + (bar.close - position.entry) / position.entry *
-            (position.side === "LONG" ? 1 : -1) - FEE - position.fundingCostPct)
+        ? cash * (1 + (bar.close * (position.side === "LONG" ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) / position.entry *
+            (position.side === "LONG" ? 1 : -1) - feeRate - (bar.close / position.entry) * feeRate -
+            position.fundingCostPct)
         : cash;
       peak = Math.max(peak, marked);
       maxDD = Math.max(maxDD, peak > 0 ? (peak - marked) / peak : 0);
@@ -170,6 +436,44 @@
     const score = trades.length < 3 ? -Infinity : netReturn * 100 + Math.min(profitFactor, 3) * 1.5 - maxDD * 80;
     return { id:cfg.id, trades:trades.length, wins, winRate:trades.length?wins/trades.length:0,
       netReturn, profitFactor, maxDrawdown:maxDD, score, tradeDetails:trades };
+  }
+  function costStressTest(input, cfg, kind, options = {}) {
+    const bars = normalizeBars(input);
+    const fundingEvents = Array.isArray(options.fundingEvents) ? options.fundingEvents : [];
+    const baseFee = Number.isFinite(options.feeRate) && options.feeRate >= 0 ? options.feeRate : FEE;
+    const baseSlip = Number.isFinite(options.slippageRate) && options.slippageRate >= 0 ? options.slippageRate : SLIP;
+    const start = Number.isInteger(options.tradeStartIndex) ? options.tradeStartIndex : cfg.slow + 16;
+    const scenarios = [
+      {id:"base",feeMultiplier:1,slippageMultiplier:1,spreadMultiplier:1,impactMultiplier:1,fundingMultiplier:1},
+      {id:"moderate_cost",feeMultiplier:1.5,slippageMultiplier:1.5,spreadMultiplier:1.5,impactMultiplier:1.5,fundingMultiplier:1},
+      {id:"severe_cost",feeMultiplier:2,slippageMultiplier:2,spreadMultiplier:2,impactMultiplier:2,fundingMultiplier:1},
+      ...(kind === "futures" && fundingEvents.length ? [{id:"funding_2x",feeMultiplier:1.5,slippageMultiplier:1.5,spreadMultiplier:1.5,impactMultiplier:1.5,fundingMultiplier:2}] : [])
+    ];
+    const results = scenarios.map(scenario => {
+      const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
+      const baseSpreadRate = Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0;
+      const impactCoefficientBps = (Number.isFinite(options.impactCoefficientBps)&&options.impactCoefficientBps>=0?options.impactCoefficientBps:0)*scenario.impactMultiplier;
+      const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
+        spreadRate:baseSpreadRate,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,orderNotionalQuote:options.orderNotionalQuote,maxImpactRate:options.maxImpactRate});
+      return {id:scenario.id,feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
+        spreadRate:baseSpreadRate*scenario.spreadMultiplier,spreadMultiplier:scenario.spreadMultiplier,impactCoefficientBps,fundingMultiplier:scenario.fundingMultiplier,trades:stats.trades,netReturn:stats.netReturn,
+        profitFactor:stats.profitFactor,maxDrawdown:stats.maxDrawdown};
+    });
+    const base=results[0], moderate=results[1];
+    const fundingStress=results.find(result=>result.id==="funding_2x")||null;
+    const fundingStressPass=kind!=="futures"||!options.requireFundingData||
+      (!!fundingStress&&fundingStress.trades>=5&&fundingStress.netReturn>0&&fundingStress.profitFactor>=1.05&&fundingStress.maxDrawdown<=0.05);
+    const quoteVolumeCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0).length/bars.length:0;
+    const historicalSpreadCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.bidAskSpreadRate)).length/bars.length:0;
+    const spreadDataProvided=historicalSpreadCoverage>0||(Number.isFinite(options.spreadRate)&&options.spreadRate>=0);
+    const marketImpactTested=Number.isFinite(options.orderNotionalQuote)&&options.orderNotionalQuote>0&&Number.isFinite(options.impactCoefficientBps)&&quoteVolumeCoverage>=0.8;
+    const spreadSource=historicalSpreadCoverage===1?"historical_candle_data":(historicalSpreadCoverage>0&&Number.isFinite(options.spreadRate)?"mixed_historical_and_snapshot_proxy":(historicalSpreadCoverage>0?"partial_historical_candle_data":((Number.isFinite(options.spreadRate)&&options.spreadRate>=0)?"current_snapshot_proxy":"not_provided")));
+    const fundingDataPass=kind!=="futures"||!options.requireFundingData||fundingEvents.length>=2;
+    const liquidityDataPass=!options.requireLiquidityImpact||(marketImpactTested&&spreadDataProvided);
+    const executionDataPass=liquidityDataPass&&fundingDataPass;
+    const passed=bars.length>=300&&base.trades>=5&&moderate.trades>=5&&base.netReturn>0&&moderate.netReturn>0&&base.maxDrawdown<=0.05&&moderate.maxDrawdown<=0.05&&moderate.profitFactor>=1.05&&executionDataPass&&fundingStressPass;
+    return {ready:bars.length>=300,passed,reason:!fundingDataPass?"Vadeli işlem fonlama geçmişi yetersiz":(!fundingStressPass?"İki kat fonlama maliyeti stresinde strateji yeterli sonucu koruyamadı":(!liquidityDataPass?"Spread veya kotasyon hacmi kapsamı gerçekçi yürütme maliyeti doğrulaması için yetersiz":(passed?"Temel ve orta maliyet senaryolarında pozitif net getiri ve risk sınırı korundu":"Maliyet stresinde yeterli işlem, pozitif net getiri veya risk koşulu sağlanmadı"))),
+      assumptions:{baseFeeRate:baseFee,baseSlippageRate:baseSlip,fundingEventsProvided:fundingEvents.length,fundingStressTested:kind==="futures"&&fundingEvents.length>0,spreadDataProvided,quoteVolumeCoverage,marketImpactTested,historicalSpreadCoverage,spreadSource,requireLiquidityImpact:!!options.requireLiquidityImpact,requireFundingData:!!options.requireFundingData,fundingDataPass,fundingStressPass},scenarios:results};
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function entryContextAt(bars, index, side) {
@@ -222,13 +526,13 @@
       patterns, blockedPatterns:patterns.filter(x => x.blocked)
     };
   }
-  function analyze(input, kind, tradeHistory = [], fundingEvents = []) {
+  function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
-    if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES };
+    if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
-      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents);
+      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
@@ -249,14 +553,25 @@
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
     const chosen = hasTrainingEvidence ? best : fallback;
     const cfg = chosen.cfg;
+    const researchRankings=ranked.slice(0,8);
+    if(!researchRankings.some(candidate=>candidate.cfg.id===cfg.id))researchRankings.push(chosen);
     const warmup = cfg.slow + 16;
     const validation = sample.slice(Math.max(0, split - warmup));
     const validationStart = Math.max(0, split - warmup);
-    const validationStats = backtest(validation, cfg, kind, split - validationStart, fundingEvents);
+    const validationStartTime = sample[split].time;
+    const validationEndTime = sample[sample.length-1].time + CANDLE_MS_FOR_TEST;
+    const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
+    const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions);
+    const regimePerformance = summarizeRegimePerformance(validationStats.tradeDetails,5);
+    const costStress = costStressTest(validation, cfg, kind, {
+      ...costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents
+    });
     const hasEvidence = hasTrainingEvidence && validationStats.trades >= MIN_VALIDATION_TRADES;
     const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
+    const walkForward = walkForwardResearch(sample, kind, { fundingEvents, costOptions });
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
-      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass;
+      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass &&
+      costStress.passed && walkForward.passed && regimePerformance.ready && regimePerformance.passed;
     const signalProfile = riskProfile(closes);
     const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
     const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
@@ -267,10 +582,21 @@
         ? proposedSide : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
+      costStress:{passed:costStress.passed,ready:costStress.ready,scenarios:costStress.scenarios,assumptions:costStress.assumptions},
+      walkForward:{ready:walkForward.ready,passed:walkForward.passed,reason:walkForward.reason,validFolds:walkForward.validFolds,passedFolds:walkForward.passedFolds,validationTrades:walkForward.validationTrades,compoundedReturn:walkForward.compoundedReturn,maxDrawdown:walkForward.maxDrawdown,folds:walkForward.folds},
+      regimePerformance,
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
       sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
       validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
       tested:ranked.length, adaptive:true, qualityPass:qualityPass && patternPass,
+      researchCandidates:researchRankings.map(candidate=>({id:candidate.cfg.id,
+        score:Number.isFinite(candidate.score)?candidate.score:null,
+        trainingTrades:candidate.trainingStats.trades,
+        trainingReturn:candidate.trainingStats.netReturn,
+        trainingProfitFactor:Number.isFinite(candidate.trainingStats.profitFactor)?candidate.trainingStats.profitFactor:null,
+        trainingDrawdown:candidate.trainingStats.maxDrawdown,
+        learningTrades:candidate.learningTrades,learningAvgReturn:candidate.learningAvgReturn,
+        blockedPatterns:candidate.historicalLearning.blockedPatterns.length,selected:candidate.cfg.id===cfg.id})),
       historicalLearning:{trainingTrades:historicalLearning.trades, trainingLosses:historicalLearning.losses,
         patternCount:historicalLearning.patterns.length, blockedPatternCount:historicalLearning.blockedPatterns.length,
         matchingPattern:matchingLossPattern ? {key:matchingLossPattern.key,trades:matchingLossPattern.trades,
@@ -285,9 +611,67 @@
         validationStats.trades < MIN_VALIDATION_TRADES ? "Bağımsız doğrulama döneminde en az 15 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
         !patternPass ? "Geçmiş mumlarda aynı piyasa koşulunda tekrarlayan zarar örüntüsü bulundu" :
+        !costStress.passed ? "Maliyet stres testi geçilemedi" :
+        !walkForward.passed ? "Walk-forward ileri dönem tutarlılık testi geçilemedi" :
+        !regimePerformance.ready ? "En az iki piyasa rejiminde yeterli doğrulama işlemi yok" :
+        !regimePerformance.passed ? "Rejim bazlı performans ve risk eşikleri geçilemedi" :
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
-  root.CryptoBeastStrategy = { analyze, backtest, riskProfile, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, configs: CONFIGS.map(x => ({...x})) };
+
+  function walkForwardResearch(input, kind, options = {}) {
+    const bars = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
+    const trainSize = Number.isInteger(options.trainSize) ? options.trainSize : 600;
+    const testSize = Number.isInteger(options.testSize) ? options.testSize : 200;
+    const stepSize = Number.isInteger(options.stepSize) ? options.stepSize : testSize;
+    const minFolds = Number.isInteger(options.minFolds) ? options.minFolds : 3;
+    if (trainSize < 300 || testSize < 100 || stepSize < testSize || minFolds < 3 ||
+        bars.length < trainSize + testSize * minFolds) {
+      return {ready:false,passed:false,reason:"Walk-forward için yeterli, sıralı ve ayrık dönem verisi yok",
+        sampleSize:bars.length,requiredSample:trainSize+testSize*minFolds,folds:[]};
+    }
+    const folds = [];
+    for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
+      const training = bars.slice(testStart-trainSize,testStart);
+      const ranked = CONFIGS.map(cfg => {
+        const trainStartTime=training.length?training[0].time:-Infinity;
+        const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
+        const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
+        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding,options.costOptions||{});
+        return {cfg,stats};
+      }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
+        .sort((a,b)=>b.stats.score-a.stats.score);
+      const best = ranked[0];
+      if (!best) {
+        folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
+          selectedStrategy:null,trainingTrades:0,validationTrades:0,passed:false,
+          reason:"Eğitim penceresinde yeterli işlem kanıtı yok"});
+        continue;
+      }
+      const warmup = best.cfg.slow+16;
+      const validationInput = bars.slice(Math.max(0,testStart-warmup),testStart+testSize);
+      const testStartTime=bars[testStart].time,testEndTime=bars[testStart+testSize-1].time+CANDLE_MS_FOR_TEST;
+      const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
+      const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding,options.costOptions||{});
+      const passed = validation.trades>=5 && validation.netReturn>0 &&
+        validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
+      folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
+        selectedStrategy:best.cfg.id,trainingTrades:best.stats.trades,trainingReturn:best.stats.netReturn,
+        validationTrades:validation.trades,validationReturn:validation.netReturn,
+        validationProfitFactor:validation.profitFactor,validationDrawdown:validation.maxDrawdown,
+        passed,reason:passed?"Bağımsız ileri dönem penceresi geçti":"İleri dönem penceresi kalite eşiklerini geçmedi"});
+    }
+    const validFolds=folds.filter(f=>f.selectedStrategy);
+    const totalTrades=validFolds.reduce((sum,f)=>sum+f.validationTrades,0);
+    const compoundedReturn=validFolds.reduce((value,f)=>value*(1+f.validationReturn),1)-1;
+    const wins=validFolds.filter(f=>f.passed).length;
+    const maxDrawdown=validFolds.reduce((value,f)=>Math.max(value,f.validationDrawdown||0),0);
+    const passed=validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
+      compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04;
+    return {ready:true,passed,reason:passed?"En az üç ayrık ileri dönem penceresinde tutarlı sonuç":"Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi",
+      sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
+      validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
+  }
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, costStressTest, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);

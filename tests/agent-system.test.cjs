@@ -1,86 +1,210 @@
-/* Crypto Beast multi-agent coordinator. Deterministic, free, paper-only agents. */
-(function(root){
- "use strict";
- function average(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
- function regimeAgent(closes,side){
-  if(!Array.isArray(closes)||closes.length<55)return {name:"Piyasa rejimi",ok:false,reason:"Rejim için yeterli veri yok"};
-  const fast=average(closes.slice(-80),20),slow=average(closes.slice(-100),50);
-  const spread=(fast-slow)/slow;
-  if(Math.abs(spread)<0.00025)return {name:"Piyasa rejimi",ok:false,reason:"Piyasa yönsüz; trend net değil"};
-  const aligned=side==="LONG"?spread>0:spread<0;
-  return {name:"Piyasa rejimi",ok:aligned,reason:aligned?"Trend işlem yönüyle uyumlu":"Trend sinyalin ters yönünde"};
- }
- function signalAgent(decision,closes){
-  if(!decision||!decision.side)return {name:"Sinyal analisti",ok:false,reason:"Geçerli giriş sinyali yok"};
-  if(!Array.isArray(closes)||closes.length<80)return {name:"Sinyal analisti",ok:false,reason:"Sinyal geçmişi yetersiz"};
-  const fast=average(closes.slice(-80),9),slow=average(closes.slice(-100),21);
-  const spread=Math.abs(fast-slow)/slow;
-  const ok=Number.isFinite(spread)&&spread>=0.00015&&decision.qualityPass===true;
-  return {name:"Sinyal analisti",ok,reason:ok?"Sinyal ve doğrulama kalitesi yeterli":"Sinyal gücü veya doğrulama puanı yetersiz"};
- }
- function riskAgent(profile,context){
-  if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
-  if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
-  if(!profile||profile.tooVolatile)return {name:"Risk koruyucusu",ok:false,reason:"Volatilite riski yüksek"};
-  if(Number.isFinite(context.openRiskPct)&&Number.isFinite(context.maxOpenRiskPct)&&context.openRiskPct>=context.maxOpenRiskPct)return {name:"Risk koruyucusu",ok:false,reason:"Toplam açık risk bütçesi dolu"};
-  return {name:"Risk koruyucusu",ok:true,reason:"Akış, volatilite ve pozisyon riski uygun"};
- }
- function captureContext(closes,side,profile){
-  const a=Array.isArray(closes)?closes:[];
-  const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
-  const trendStrength=fast&&slow?(fast-slow)/slow:0;
-  const volatilityPct=profile&&Number.isFinite(profile.volatility)?profile.volatility:0;
-  const recent=a.slice(-15);
-  let gains=0,losses=0;
-  for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses-=d;}
-  const rsi=losses===0?100:100-100/(1+gains/losses);
-  return {side,trendStrength,volatilityPct,rsi,
-   trendBucket:Math.abs(trendStrength)<0.0005?"flat":Math.abs(trendStrength)<0.002?"weak":"strong",
-   volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",
-   rsiBucket:rsi<40?"low":rsi>60?"high":"mid"};
- }
- function similarLoss(a,b){
-  if(!a||!b)return false;
-  return a.side===b.side && a.trendBucket===b.trendBucket &&
-   a.volatilityBucket===b.volatilityBucket && a.rsiBucket===b.rsiBucket;
- }
- function criticAgent(decision,history,kind,context){
-  if(!decision||!decision.id)return {name:"Hata öğrenme ajanı",ok:false,reason:"Değerlendirilecek strateji yok"};
-  const all=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&Number.isFinite(t.returnPct));
-  const outcomes=all.slice(0,30);
-  const avg=outcomes.length?outcomes.reduce((sum,t)=>sum+t.returnPct,0)/outcomes.length:0;
-  const comparable=outcomes.filter(t=>similarLoss(t.entryContext,context.entryContext));
-  const losses=comparable.filter(t=>t.net<0 || t.returnPct<0);
-  const lossRate=comparable.length?losses.length/comparable.length:0;
-  if(comparable.length>=4 && lossRate>=0.6){
-   return {name:"Hata öğrenme ajanı",ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
-    samples:outcomes.length,similarSamples:comparable.length,similarLosses:losses.length,similarLossRate:lossRate,averageReturn:avg};
-  }
-  if(outcomes.length<5)return {name:"Hata öğrenme ajanı",ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length,similarSamples:comparable.length};
-  const ok=avg>0.0005;
-  return {name:"Hata öğrenme ajanı",ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
-   samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
- }
- function review(input){
-  const {decision,closes,kind,history,profile,context={}}=input||{};
-  const agents=[
-   regimeAgent(closes,decision&&decision.side),
-   signalAgent(decision,closes),
-   riskAgent(profile,context),
-   criticAgent(decision,history,kind,context)
-  ];
-  const allowed=agents.every(a=>a.ok);
-  return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
-   reason:allowed?"Ajanlar uzlaştı; sanal girişe izin verildi":agents.filter(a=>!a.ok).map(a=>a.name+": "+a.reason).join(" · ")};
- }
- function reviewOutcome(trade){
-  if(!trade)return "İşlem kaydı eksik; neden analizi yapılamadı.";
-  if(/LIQUIDATION|likidasyon/i.test(trade.reason||""))return "Likidasyon: pozisyon büyüklüğü ve kaldıraç fiyat hareketine göre fazla riskliydi.";
-  if(/STOP/i.test(trade.reason||""))return "Stop-loss: giriş sinyalinden sonra fiyat ters yönde ilerledi; rejim ve sinyal gücü tekrar incelenecek.";
-  if(/TAKE|take-profit/i.test(trade.reason||""))return "Take-profit: hedefe ulaşıldı; başarılı örnek olarak strateji geçmişine eklendi.";
-  if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
-  return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
- }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent};
- if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
-})(typeof globalThis!=="undefined"?globalThis:this);
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const agents = require("../agent-system.js");
+
+test("counter-thesis vetoes a long entry after persistent adverse movement", () => {
+  const closes = Array.from({length:20}, (_, i) => 120 - i);
+  const result = agents.counterThesisAgent(closes, "LONG");
+  assert.equal(result.ok, false);
+  assert.ok(result.adverseRatio >= 0.75);
+  assert.match(result.reason, /veto edildi/);
+});
+
+test("counter-thesis fails closed when the price sample is too short", () => {
+  const result = agents.counterThesisAgent([100, 101, 99], "LONG");
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /yeterli/);
+});
+
+test("OHLCV anomaly gate vetoes a joint extreme volume and range spike", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:100.5, low:99.5, close:100, volume:100,
+    time:i
+  }));
+  bars[24] = {open:100, high:103, low:97, close:100, volume:1000, time:24};
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.ok(result.volumeRatio >= 8);
+  assert.ok(result.rangeRatio >= 2.5);
+});
+
+test("OHLCV anomaly gate rejects missing or invalid candle data", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:101, low:99, close:100, volume:100, time:i
+  }));
+  bars[24].volume = 0;
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /geçersiz/);
+});
+
+test("portfolio correlation gate fails closed when risk inputs are absent", () => {
+  const result = agents.portfolioRiskAgent({});
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /hesaplanamadı/);
+});
+
+test("portfolio correlation gate blocks exposure at or above its cap", () => {
+  const result = agents.portfolioRiskAgent({
+    correlatedOpenRiskPct:0.006,
+    maxCorrelatedRiskPct:0.006
+  });
+  assert.equal(result.ok, false);
+});
+
+test("skeptical auditor rejects fallback strategies even if metrics look strong", () => {
+  const result = agents.skepticAgent({
+    ready:true, fallback:true, qualityPass:true, trades:30,
+    profitFactor:2, maxDrawdown:0.01, netReturn:0.1,
+    sampleSize:2000, validationSize:200
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /varsayılan strateji/);
+});
+
+test("skeptical auditor accepts only a sufficiently evidenced validation sample", () => {
+  const result = agents.skepticAgent({
+    ready:true, fallback:false, qualityPass:true, trades:16,
+    profitFactor:1.3, maxDrawdown:0.02, netReturn:0.01,
+    sampleSize:1200, validationSize:100
+  });
+  assert.equal(result.ok, true);
+});
+
+test("historical critic vetoes repeated losses in the same market regime", () => {
+  const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
+  const history = Array.from({length:4}, () => ({
+    kind:"spot", strategyId:"EMA test", returnPct:-0.01, net:-1,
+    entryContext:{...context}
+  }));
+  const result = agents.criticAgent(
+    {id:"EMA test"}, history, "spot", {entryContext:context}
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.similarSamples, 4);
+  assert.equal(result.similarLosses, 4);
+});
+
+test("historical critic uses recent positive outcomes without false regime matches", () => {
+  const history = Array.from({length:5}, (_, i) => ({
+    kind:"spot", strategyId:"EMA test", returnPct:0.002, net:1,
+    entryContext:{side:"SHORT", trendBucket:"strong", volatilityBucket:"high", rsiBucket:"high"}
+  }));
+  const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
+  const result = agents.criticAgent(
+    {id:"EMA test"}, history, "spot", {entryContext:context}
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.samples, 5);
+  assert.equal(result.similarSamples, 0);
+});
+
+test("independent exchange agent fails closed on missing or stale price evidence",()=>{
+ const missing=agents.crossExchangeAgent(null);
+ assert.equal(missing.ok,false);
+ assert.match(missing.reason,/Bağımsız borsa/);
+ const stale=agents.crossExchangeAgent({crossExchangeValid:false,crossExchangeDivergencePct:0.001});
+ assert.equal(stale.ok,false);
+});
+
+test("independent exchange agent accepts only verified divergence within 0.5 percent",()=>{
+ const valid=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.0049});
+ assert.equal(valid.ok,true);
+ const excessive=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.0051});
+ assert.equal(excessive.ok,false);
+});
+
+test("execution auditor fails closed without fresh book depth or accepted partial fill",()=>{
+ const missing=agents.executionAgent(null,null);
+ assert.equal(missing.ok,false);
+ const stale=agents.executionAgent({orderBook:{timestamp:Date.now()-16000,spreadPct:0.001,depthQuote:1000,requestLatencyMs:100}}, {accepted:true,fillRatio:1});
+ assert.equal(stale.ok,false);
+ const wide=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.003,depthQuote:1000,requestLatencyMs:100}}, {accepted:true,fillRatio:1});
+ assert.equal(wide.ok,false);
+ const shallow=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:1000,requestLatencyMs:100}}, {accepted:false,fillRatio:0.65});
+ assert.equal(shallow.ok,false);
+});
+
+test("execution auditor accepts fresh, narrow, sufficiently deep partial fills",()=>{
+ const result=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:5000,requestLatencyMs:100}},
+  {accepted:true,fillRatio:0.82});
+ assert.equal(result.ok,true);
+ assert.equal(result.fillRatio,0.82);
+ const slow=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:5000,requestLatencyMs:5001}},
+  {accepted:true,fillRatio:1});
+ assert.equal(slow.ok,false);
+});
+
+test("performance analyst waits for ten closed strategy-specific paper trades",()=>{
+ const decision={id:"mean-revert-A"};
+ const completed=Array.from({length:9},(_,i)=>({
+  kind:"spot",strategyId:decision.id,positionClosed:true,net:1,returnPct:0.01,closed:new Date(i*1000).toISOString()
+ }));
+ const partials=Array.from({length:20},(_,i)=>({
+  kind:"spot",strategyId:decision.id,positionClosed:false,net:1,returnPct:0.01,closed:new Date((i+10)*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,[...completed,...partials],"spot");
+ assert.equal(result.ok,true);
+ assert.equal(result.ready,false);
+ assert.equal(result.samples,9);
+});
+
+test("performance analyst vetoes mature negative, high-drawdown, and malformed strategy records",()=>{
+ const decision={id:"trend-A"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"spot",strategyId:decision.id,net:i<5?1:-2,returnPct:i<5?0.01:-0.02,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const poor=agents.performanceAnalyst(decision,trades,"spot");
+ assert.equal(poor.ok,false);
+ assert.equal(poor.ready,true);
+ const malformed=trades.map((trade,i)=>i===0?({...trade,returnPct:null}):trade);
+ const invalid=agents.performanceAnalyst(decision,malformed,"spot");
+ assert.equal(invalid.ok,false);
+ assert.equal(invalid.invalidRecords,1);
+});
+
+test("performance analyst accepts mature positive paper outcomes within risk limits",()=>{
+ const decision={id:"trend-B"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"futures",strategyId:decision.id,net:i<8?2:-1,returnPct:i<8?0.01:-0.005,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,trades,"futures");
+ assert.equal(result.ok,true);
+ assert.equal(result.ready,true);
+ assert.equal(result.samples,10);
+ assert.ok(result.profitFactor>=1.1);
+ assert.ok(result.maxDrawdown<=0.05);
+});
+
+test("agent review exposes a complete and internally consistent decision count", () => {
+  const result = agents.review({
+    decision:null, closes:[], kind:"spot", history:[], profile:null, context:{}
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.total, result.agents.length);
+  assert.equal(result.approved, result.agents.filter(agent => agent.ok).length);
+  assert.ok(result.agents.length >= 8);
+});
+
+test("OHLCV anomaly gate rejects impossible candle geometry", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:101, low:99, close:100, volume:100, time:i
+  }));
+  bars[24] = {open:100, high:99, low:101, close:100, volume:100, time:24};
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /geçersiz/);
+});
+
+test("OHLCV anomaly gate rejects candles whose close lies outside the range", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:101, low:99, close:100, volume:100, time:i
+  }));
+  bars[24].close = 102;
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /geçersiz/);
+});

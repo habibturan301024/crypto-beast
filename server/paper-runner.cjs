@@ -3,15 +3,16 @@
 
 // Scheduled, server-side paper trader. No exchange order endpoints or credentials.
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const path = require("node:path");
 const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
-const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
+const SYMBOLS = ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","AVAXUSDT","DOTUSDT","LINKUSDT","LTCUSDT","TRXUSDT","BCHUSDT","SUIUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","FILUSDT","ATOMUSDT","ETCUSDT","UNIUSDT","AAVEUSDT","ICPUSDT","INJUSDT","TONUSDT","SHIBUSDT","PEPEUSDT","POLUSDT","XLMUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_HISTORY_CANDLES = 1800;
-const MAX_HISTORY_BACKFILLS_PER_RUN = 4;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -20,15 +21,16 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], auditTrail: [], evidenceStartedAt: new Date().toISOString(), candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState() {
   try {
     const x = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
     if (!x || x.schemaVersion !== 1 || !Number.isFinite(x.spot) || !Number.isFinite(x.futures)) return fresh();
-    const state = { ...fresh(), ...x, candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
-      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [] };
+    const state = { ...fresh(), ...x, auditTrail:Array.isArray(x.auditTrail)?x.auditTrail:[], evidenceStartedAt:x.evidenceStartedAt||new Date().toISOString(), candles: x.candles || {}, ohlc: x.ohlc || {}, lastProcessed: x.lastProcessed || {}, lastClosedCandle: x.lastClosedCandle || {},
+      positions: Array.isArray(x.positions) ? x.positions : [], history: Array.isArray(x.history) ? x.history : [],
+      errors:Array.isArray(x.errors)?x.errors:[] };
     // Do not mix the previous timeframe candle history with the new 5-minute strategy series.
     if (x.candleInterval !== "5m") {
       state.candles = {};
@@ -57,10 +59,69 @@ async function getJson(url) {
 }
 function parseCandleRows(payload, symbol) {
   if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX candle feed: " + (payload.msg || payload.code) + " " + symbol);
-  return payload.data.filter(r => r[8] === "1").map(r => ({
-    time: Number(r[0]), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4])
-  })).filter(c => [c.time,c.open,c.high,c.low,c.close].every(Number.isFinite) && c.close > 0)
-    .sort((a,b) => a.time - b.time);
+  const byTime = new Map();
+  for (const row of payload.data) {
+    if (!Array.isArray(row) || row[8] !== "1") continue;
+    const candle = { time:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:Number(row[5]), quoteVolume:Number(row[7]) };
+    const prices = [candle.open,candle.high,candle.low,candle.close];
+    if (!Number.isFinite(candle.time) || prices.some(value => !Number.isFinite(value) || value <= 0)) continue;
+    if (candle.high < Math.max(candle.open,candle.close) ||
+        candle.low > Math.min(candle.open,candle.close) || candle.high < candle.low) continue;
+    // Keep the latest valid copy of a timestamp and return a strictly ordered series.
+    byTime.set(candle.time,candle);
+  }
+  return [...byTime.values()].sort((a,b) => a.time - b.time);
+}
+async function fetchLiquidMarkets(kind) {
+  const instType = kind === "futures" ? "SWAP" : "SPOT";
+  const payload = await getJson("https://www.okx.com/api/v5/market/tickers?instType=" + instType);
+  if (payload.code !== "0" || !Array.isArray(payload.data)) throw new Error("OKX ticker feed unavailable for " + kind);
+  const allowed = new Set(SYMBOLS);
+  const ranked = [];
+  for (const row of payload.data) {
+    if (!row || typeof row.instId !== "string") continue;
+    const symbol = row.instId.replace(/-SWAP$/, "").replace(/-/g, "");
+    if (!allowed.has(symbol)) continue;
+    const last = Number(row.last), bid = Number(row.bidPx), ask = Number(row.askPx);
+    const volumeCcy24h = Number(row.volCcy24h), snapshotAt = Number(row.ts);
+    const snapshotAgeMs = Date.now() - snapshotAt;
+    if (![last,bid,ask,volumeCcy24h,snapshotAt].every(Number.isFinite) ||
+        last <= 0 || bid <= 0 || ask < bid || volumeCcy24h <= 0 ||
+        snapshotAgeMs < 0 || snapshotAgeMs > 90000) continue;
+    // OKX volCcy24h is quote-currency volume for SPOT, but base-currency volume for SWAP.
+    // USDT spot pairs already report USDT turnover; SWAP base volume must be marked by last price.
+    const turnover24h = kind === "spot" ? volumeCcy24h : volumeCcy24h * last;
+    const spreadPct = (ask - bid) / ((ask + bid) / 2);
+    if (!Number.isFinite(turnover24h) || !Number.isFinite(spreadPct) ||
+        turnover24h < MIN_24H_TURNOVER_USD || spreadPct > MAX_SPREAD_PCT) continue;
+    const liquidityScore = turnover24h / (1 + spreadPct * 10000);
+    ranked.push({symbol,turnover24h,spreadPct,liquidityScore,snapshotAt,eligible:true});
+  }
+  return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
+}
+async function fetchReferencePrices(kind, symbols = SYMBOLS) {
+  const baseUrl=kind==="spot"?"https://api.binance.com/api/v3/aggTrades":"https://fapi.binance.com/fapi/v1/aggTrades";
+  const targets=[...new Set(Array.isArray(symbols)?symbols:[])].filter(symbol=>SYMBOLS.includes(symbol));
+  const prices=new Map();
+  let cursor=0;
+  const workerCount=kind==="futures"?2:4;
+  const workers=Array.from({length:Math.min(workerCount,targets.length)},async()=>{
+    while(cursor<targets.length){
+      const symbol=targets[cursor++];
+      try{
+        const payload=await getJson(baseUrl+"?symbol="+encodeURIComponent(symbol)+"&limit=1");
+        const trade=Array.isArray(payload)?payload[0]:null;
+        if(!trade)continue;
+        const price=Number(trade.p),timestamp=Number(trade.T),ageMs=Date.now()-timestamp;
+        if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp)||ageMs<0||ageMs>90000)continue;
+        prices.set(symbol,{price,timestamp,ageMs,source:"Binance last aggregate trade"});
+      }catch(error){
+        // A missing reference for one symbol is isolated; the per-market gate will fail closed.
+      }
+    }
+  });
+  await Promise.all(workers);
+  return prices;
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
@@ -74,8 +135,91 @@ async function fetchOlderCandles(kind, symbol, beforeTime) {
     "&bar=5m&after=" + encodeURIComponent(String(beforeTime)) + "&limit=300");
   return parseCandleRows(payload, symbol).filter(c => c.time < beforeTime);
 }
+
+async function fetchOrderBook(kind, symbol) {
+  const requestStartedAt=Date.now();
+  const instId=symbol.replace(/USDT$/,"-USDT")+(kind==="futures"?"-SWAP":"");
+  let contractValue=1,contractValueCurrency=symbol.replace(/USDT$/,"");
+  if(kind==="futures"){
+    const instrumentPayload=await getJson("https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId="+instId);
+    const instrument=instrumentPayload.data&&instrumentPayload.data[0];
+    if(instrumentPayload.code!=="0"||!instrument) throw new Error("Futures contract metadata unavailable for "+instId);
+    contractValue=Number(instrument.ctVal);
+    contractValueCurrency=String(instrument.ctValCcy||"");
+    if(!Number.isFinite(contractValue)||contractValue<=0||
+       ![symbol.replace(/USDT$/,""),"USDT"].includes(contractValueCurrency))
+      throw new Error("Unsupported or invalid Futures contract value currency for "+instId);
+  }
+  const payload=await getJson("https://www.okx.com/api/v5/market/books?instId="+instId+"&sz=20");
+  const data=payload.data&&payload.data[0];
+  if(payload.code!=="0"||!data||!Array.isArray(data.bids)||!Array.isArray(data.asks))
+    throw new Error("Order book unavailable for "+instId);
+  const timestamp=Number(data.ts),ageMs=Date.now()-timestamp;
+  if(!Number.isFinite(timestamp)||ageMs<0||ageMs>15000)
+    throw new Error("Order book snapshot is stale or has an invalid timestamp for "+instId);
+  const convert=(rows)=>{
+    const levels=[];
+    for(const row of rows){
+      if(!Array.isArray(row))continue;
+      const price=Number(row[0]),size=Number(row[1]);
+      if(!Number.isFinite(price)||price<=0||!Number.isFinite(size)||size<=0)continue;
+      const quoteNotional=kind==="spot"?size*price:
+        contractValueCurrency==="USDT"?size*contractValue:size*contractValue*price;
+      if(Number.isFinite(quoteNotional)&&quoteNotional>0)levels.push({price,quoteNotional});
+    }
+    return levels;
+  };
+  const bids=convert(data.bids),asks=convert(data.asks);
+  if(!bids.length||!asks.length)throw new Error("Order book has no convertible quote depth for "+instId);
+  bids.sort((a,b)=>b.price-a.price);asks.sort((a,b)=>a.price-b.price);
+  if(bids[0].price>=asks[0].price)throw new Error("Order book is crossed or locked for "+instId);
+  const midPrice=(bids[0].price+asks[0].price)/2;
+  const spreadPct=(asks[0].price-bids[0].price)/midPrice;
+  const bidDepthQuote=bids.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
+  const askDepthQuote=asks.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
+  return {valid:true,instId,timestamp,bids,asks,midPrice,spreadPct,bidDepthQuote,askDepthQuote,
+    depthQuote:Math.min(bidDepthQuote,askDepthQuote),contractValue,contractValueCurrency,
+    requestLatencyMs:Date.now()-requestStartedAt};
+}
+
+function correlation(a,b){
+  if(!Array.isArray(a)||!Array.isArray(b))return null;
+  const bm=new Map(b.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x.close]));
+  const common=a.filter(x=>x&&bm.has(x.time)).sort((x,y)=>x.time-y.time);
+  if(common.length<32)return null;
+  const x=[],y=[];
+  for(let i=1;i<common.length;i++){
+    const p0=common[i-1],p1=common[i],q0=bm.get(p0.time),q1=bm.get(p1.time);
+    const r1=Math.log(p1.close/p0.close),r2=Math.log(q1/q0);
+    if(Number.isFinite(r1)&&Number.isFinite(r2)){x.push(r1);y.push(r2);}
+  }
+  if(x.length<30)return null;
+  const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
+  let cov=0,vx=0,vy=0;
+  for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
+  return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
+}
+function correlatedRisk(s,kind,symbol,bars,side){
+  return s.positions.reduce((sum,p)=>{
+    if(p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
+    const other=s.ohlc&&s.ohlc[p.kind+":"+p.symbol];
+    const corr=correlation(bars.slice(-80),Array.isArray(other)?other.slice(-80):[]);
+    return Number.isFinite(corr)&&corr>=0.85?sum+p.qty*Math.abs(p.entry-p.stop):sum;
+  },0);
+}
 function equity(s) {
-  return s.spot + s.futures + s.positions.reduce((sum, p) => sum + p.margin + (p.unrealized || 0), 0);
+  // Mark open positions at a conservative executable exit value, not the raw last price.
+  // Entry fees and settled funding are already reflected in wallet/margin balances.
+  return s.spot + s.futures + s.positions.reduce((sum, p) => {
+    const mark = Number.isFinite(p.markPrice) && p.markPrice > 0 ? p.markPrice : p.entry;
+    const exitCost = Number.isFinite(p.estimatedExitCostRate) && p.estimatedExitCostRate >= 0
+      ? p.estimatedExitCostRate : SLIP + MAX_SPREAD_PCT / 2;
+    const direction = p.side === "LONG" ? 1 : -1;
+    const executableExit = mark * (p.side === "LONG" ? 1 - exitCost : 1 + exitCost);
+    const executableUnrealized = (executableExit - p.entry) * p.qty * direction;
+    const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * executableExit * FEE : 0;
+    return sum + p.margin + executableUnrealized - estimatedExitFee;
+  }, 0);
 }
 function tradeCount(s) {
   return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
@@ -103,78 +247,226 @@ function riskReason(s) {
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
-function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null) {
+function appendAuditRecord(s, trade) {
+  s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
+  const previousHash = s.auditTrail.length ? s.auditTrail[s.auditTrail.length-1].hash : "GENESIS";
+  const payload = {sequence:s.auditTrail.length+1,previousHash,trade:{
+    positionId:trade.positionId||null,positionClosed:trade.positionClosed!==false,
+    strategyId:trade.strategyId,kind:trade.kind,symbol:trade.symbol,side:trade.side,
+    notional:trade.notional,qty:trade.qty,opened:trade.opened,closed:trade.closed,
+    net:trade.net,gross:trade.gross,fees:trade.fees,executionCosts:trade.executionCosts,
+    fundingPaid:trade.fundingPaid,returnPct:trade.returnPct,regime:trade.regime,reason:trade.reason
+  }};
+  const hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  s.auditTrail.push({...payload,hash});
+}
+function verifyAuditTrail(records) {
+  let previousHash="GENESIS";
+  for(let i=0;i<records.length;i++){
+    const record=records[i];
+    if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
+    const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
+    const expected=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    if(expected!==record.hash)return {valid:false,records:i,reason:"Kayıt hash doğrulaması başarısız"};
+    previousHash=record.hash;
+  }
+  return {valid:true,records:records.length,head:previousHash};
+}
+function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}, closeQty = p.qty) {
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
   }
+  const originalQty=p.qty;
+  const quantity=Number.isFinite(closeQty)?Math.min(originalQty,Math.max(0,closeQty)):originalQty;
+  const fraction=originalQty>0?quantity/originalQty:0;
+  if(!(fraction>0))return null;
+  const isFinal=fraction>=1-1e-9;
+  const closedNotional=p.notional*fraction;
+  const releasedMargin=p.margin*fraction;
+  const originalInitialMargin=p.initialMargin??p.margin;
+  const allocatedInitialMargin=originalInitialMargin*fraction;
+  const allocatedEntryFee=p.fee*fraction;
   const direction = p.side === "LONG" ? 1 : -1;
-  const exit = price * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
-  const gross = (exit - p.entry) * p.qty * direction;
-  const exitFee = forcedFee || p.qty * exit * FEE;
-  const net = gross - p.fee - exitFee - (p.fundingPaid || 0);
+  const exitSlipRate = SLIP;
+  const exitSpreadRate = Number.isFinite(exitCostRates.spreadRate) && exitCostRates.spreadRate >= 0 ? exitCostRates.spreadRate : 0;
+  const exitImpactRate = Number.isFinite(exitCostRates.impactRate) && exitCostRates.impactRate >= 0 ? exitCostRates.impactRate : 0;
+  const totalExitCost = exitSlipRate + exitSpreadRate + exitImpactRate;
+  const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
+  const realizedGross = (exit - p.entry) * quantity * direction;
+  const benchmarkEntry = Number.isFinite(p.referenceEntryPrice) ? p.referenceEntryPrice : p.entry;
+  const gross = (price - benchmarkEntry) * quantity * direction;
+  const originalBreakdown = p.entryCostBreakdown || {};
+  const entryBreakdown = Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*fraction]));
+  const entryRateTotal = (Number(entryBreakdown.slippage)||0)+(Number(entryBreakdown.spread)||0)+(Number(entryBreakdown.impact)||0);
+  const entryCostTotal = Math.max(0,(p.entry-benchmarkEntry)*quantity*direction);
+  const exitCostTotal = Math.max(0,(price-exit)*quantity*direction);
+  const entryScale = entryRateTotal>0 ? entryCostTotal/entryRateTotal : 0;
+  const exitRateTotal = exitSlipRate+exitSpreadRate+exitImpactRate;
+  const exitScale = exitRateTotal>0 ? exitCostTotal/exitRateTotal : 0;
+  const executionCostBreakdown = {
+    entrySlippage:(Number(entryBreakdown.slippage)||0)*entryScale,
+    entrySpread:(Number(entryBreakdown.spread)||0)*entryScale,
+    entryImpact:(Number(entryBreakdown.impact)||0)*entryScale,
+    exitSlippage:exitSlipRate*exitScale,
+    exitSpread:exitSpreadRate*exitScale,
+    exitImpact:exitImpactRate*exitScale
+  };
+  const executionCosts = Object.values(executionCostBreakdown).reduce((sum,value)=>sum+value,0);
+  const exitFee = forcedFee || quantity * exit * FEE;
+  const fees = allocatedEntryFee + exitFee;
+  const fundingPaid = (p.fundingPaid || 0)*fraction;
+  const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
-  s[wallet] += Math.max(0, p.margin + gross - exitFee);
-  const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
-    notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
-    fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
-    closed:new Date().toISOString(), entryContext:p.entryContext||null };
-  closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
-  s.history.unshift(closedTrade);
-  s.history = s.history.slice(0, 100);
-  s.positions = s.positions.filter(x => x.id !== p.id);
+  s[wallet] += Math.max(0, releasedMargin + realizedGross - exitFee);
+  const sliceTrade = {positionId:p.id,positionClosed:isFinal,kind:p.kind,symbol:p.symbol,side:p.side,strategyId:p.strategyId||null,
+    notional:closedNotional,qty:quantity,margin:allocatedInitialMargin,leverage:p.leverage,
+    returnPct:closedNotional>0?net/closedNotional:0,entry:benchmarkEntry,entryFill:p.entry,exit,exitReference:price,
+    gross,realizedGross,fees,executionCosts,executionCostBreakdown,fundingPaid,net,reason,opened:p.opened,
+    closed:new Date().toISOString(),entryContext:p.entryContext||null,regime:p.entryRegime||"unknown"};
+  const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
+    executionCosts:0,fundingPaid:0,net:0,executionCostBreakdown:{}};
+  const totals={
+    notional:previous.notional+closedNotional,qty:previous.qty+quantity,margin:previous.margin+allocatedInitialMargin,
+    gross:previous.gross+gross,realizedGross:previous.realizedGross+realizedGross,fees:previous.fees+fees,
+    executionCosts:previous.executionCosts+executionCosts,fundingPaid:previous.fundingPaid+fundingPaid,
+    net:previous.net+net,
+    executionCostBreakdown:Object.fromEntries([...new Set([
+      ...Object.keys(previous.executionCostBreakdown||{}),...Object.keys(executionCostBreakdown)
+    ])].map(key=>[key,(Number(previous.executionCostBreakdown&&previous.executionCostBreakdown[key])||0)+
+      (Number(executionCostBreakdown[key])||0)]))
+  };
+  if(isFinal){
+    const closedTrade={...sliceTrade,...totals,positionClosed:true,
+      returnPct:totals.notional>0?totals.net/totals.notional:0};
+    closedTrade.diagnosis=Agents.reviewOutcome(closedTrade);
+    s.history.unshift(closedTrade);
+    s.history=s.history.slice(0,100);
+    appendAuditRecord(s,closedTrade);
+    s.positions=s.positions.filter(x=>x.id!==p.id);
+    return closedTrade;
+  }
+  appendAuditRecord(s,sliceTrade);
+  p.realizedTotals=totals;
+  p.qty=originalQty-quantity;
+  p.notional=Math.max(0,p.notional-closedNotional);
+  p.margin=Math.max(0,p.margin-releasedMargin);
+  p.initialMargin=Math.max(0,originalInitialMargin-allocatedInitialMargin);
+  p.fee=Math.max(0,p.fee-allocatedEntryFee);
+  p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
+  p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
+  p.entryCostBreakdown=Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*(1-fraction)]));
+  return sliceTrade;
 }
-function updatePosition(s, p, candle) {
+function executePaperExit(s,p,referencePrice,reason,candle,marketQuality,exitCostRates,forcedFee=0){
+  const book=marketQuality&&marketQuality.orderBook;
+  if(!book||!candle||!Number.isFinite(candle.time))return null;
+  const closeSide=p.side==="LONG"?"SHORT":"LONG";
+  const requestedNotional=p.qty*book.midPrice;
+  const fill=Strategy.simulateBookFill(book,closeSide,requestedNotional,Date.now(),0.000001,
+    candle.time+CANDLE_MS,60000);
+  if(!(fill.filledQty>0)||!(fill.fillRatio>0))return null;
+  const closeQty=Math.min(p.qty,fill.filledQty);
+  return recordClose(s,p,fill.midPrice,reason,forcedFee*(closeQty/p.qty),candle.time,
+    {spreadRate:fill.spreadPct/2,impactRate:fill.impactRate},closeQty);
+}
+function executionImpactRate(candle, notional) {
+  if (!candle || !Number.isFinite(candle.quoteVolume) || candle.quoteVolume <= 0 ||
+      !Number.isFinite(notional) || notional <= 0) return 0;
+  const participation = Math.min(1, notional / candle.quoteVolume);
+  return Math.min(0.02, 0.0012 * Math.sqrt(participation));
+}
+function updatePosition(s, p, candle, marketQuality = null) {
   const direction = p.side === "LONG" ? 1 : -1;
+  if(p.pendingExit){
+    const pending=p.pendingExit;
+    const remainingFee=Number.isFinite(pending.forcedFee)?pending.forcedFee:0;
+    const remainingQty=p.qty;
+    const trade=executePaperExit(s,p,pending.referencePrice,pending.reason,candle,marketQuality,
+      {spreadRate:0,impactRate:executionImpactRate(candle,p.notional)},remainingFee);
+    if(trade){
+      if(s.positions.includes(p)&&p.qty<remainingQty&&remainingFee>0)
+        p.pendingExit.forcedFee=remainingFee*(p.qty/remainingQty);
+      if(!s.positions.includes(p))return;
+    }
+    const pendingMarkCost=SLIP+MAX_SPREAD_PCT/2+executionImpactRate(candle,p.notional);
+    const pendingExecutableMark=candle.close*(p.side==="LONG"?1-pendingMarkCost:1+pendingMarkCost);
+    p.markPrice=candle.close;
+    p.unrealized=(pendingExecutableMark-p.entry)*p.qty*direction;
+    return;
+  }
+  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
+    ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+  const exitCostRates = {spreadRate:spreadRate/2,impactRate:executionImpactRate(candle,p.notional)};
+  const extraExecutionCostRate = exitCostRates.spreadRate + exitCostRates.impactRate;
+  p.estimatedExitCostRate = SLIP + extraExecutionCostRate;
+  const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
+  p.markPrice = candle.close;
+  p.unrealized = (executableMark - p.entry) * p.qty * direction;
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
-    recordClose(s, p, p.liquidationPrice || adverse, "Tahmini likidasyon", fee, candle.time);
+    p.pendingExit={reason:"Tahmini likidasyon",referencePrice:p.liquidationPrice||adverse,forcedFee:fee,triggeredAt:candle.time};
+    const trade=executePaperExit(s,p,p.pendingExit.referencePrice,p.pendingExit.reason,candle,marketQuality,exitCostRates,fee);
+    if(trade&&s.positions.includes(p)&&p.qty<p.qty+trade.qty)p.pendingExit.forcedFee=fee*(p.qty/(p.qty+trade.qty));
+    if(trade&&!s.positions.includes(p))return;
     return;
   }
   // Conservative candle simulation: if both levels are touched, assume stop first.
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
-    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time);
+    p.pendingExit={reason:"Stop-loss",referencePrice:p.stop,forcedFee:0,triggeredAt:candle.time};
+    executePaperExit(s,p,p.stop,"Stop-loss",candle,marketQuality,exitCostRates);
     return;
   }
   if (takeHit) {
-    recordClose(s, p, p.take, "Take-profit", 0, candle.time);
+    p.pendingExit={reason:"Take-profit",referencePrice:p.take,forcedFee:0,triggeredAt:candle.time};
+    executePaperExit(s,p,p.take,"Take-profit",candle,marketQuality,exitCostRates);
     return;
   }
-  p.unrealized = (candle.close - p.entry) * p.qty * direction;
   const openedAt = Number.isFinite(p.openedAt) ? p.openedAt : Date.parse(p.opened);
   const candleCloseTime = candle.time + CANDLE_MS;
   if (Number.isFinite(openedAt) && candleCloseTime - openedAt >= MAX_HOLD_MS) {
-    const estimatedExit = candle.close * (p.side === "LONG" ? 1 - SLIP : 1 + SLIP);
+    const estimatedExit = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
     const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
       p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
     // The time limit never forces a loss: wait for estimated net breakeven or better.
-    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time);
+    if (estimatedNet >= 0) executePaperExit(s,p,candle.close,"12 mum / 60 dakika süre sınırı",candle,marketQuality,exitCostRates);
   }
 }
-function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null) {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null, entryRegime = "unknown", executionFill = null) {
   if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
   const balance = s[wallet], currentEquity = equity(s);
   const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
-  const openRisk = s.positions.reduce((sum, p) => sum + p.qty * Math.abs(p.entry - p.stop), 0);
-  const remainingRisk = Math.max(0, currentEquity * MAX_OPEN_RISK - openRisk);
-  const riskCash = Math.min(Math.max(0, currentEquity * RISK), remainingRisk);
-  const qtyByRisk = riskCash / (price * stopPct);
-  const maxNotional = balance * (kind === "futures" ? 1 : 0.25);
-  const notional = Math.min(qtyByRisk * price, maxNotional);
+  const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : MAX_SPREAD_PCT;
+  const walletCapFraction = kind === "futures" ? 1 : 0.25;
+  const openRiskCash = s.positions.reduce((sum,p) => sum + (Number.isFinite(p.riskBudgetCash) ? p.riskBudgetCash : p.qty * Math.abs(p.entry-p.stop)),0);
+  // Reserve both-side fees, slippage, the observed spread and a conservative impact estimate before sizing.
+  const impactReserveRate = executionImpactRate(candle,balance*walletCapFraction);
+  const roundTripCostRate = 2*(FEE+SLIP) + spreadRate + 2*impactReserveRate;
+  const sizing = Strategy.calculatePositionSize({equity:currentEquity,balance,price,stopPct,openRiskCash,
+    riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,walletCapFraction,roundTripCostRate,minNotional:5});
+  if (!sizing || (executionFill && executionFill.accepted !== true)) return;
+  const notional = executionFill ? Math.min(sizing.notional,executionFill.filledNotional) : sizing.notional;
+  const qty = executionFill ? notional/executionFill.averagePrice : sizing.qty;
+  if (!(notional>0) || !(qty>0)) return;
   const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
-  if (notional < 5 || balance < margin) return;
-  const entry = price * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
-  const qty = notional / price, fee = notional * FEE;
+  if (balance < margin) return;
+  const bookSpreadRate=executionFill?executionFill.spreadPct/2:spreadRate/2;
+  const bookImpactRate=executionFill?executionFill.impactRate:executionImpactRate(candle,notional);
+  const entryCostBreakdown = {slippage:notional*SLIP,spread:notional*bookSpreadRate,impact:notional*bookImpactRate};
+  const entryExecutionCostRate = SLIP + bookSpreadRate + bookImpactRate;
+  const entry = executionFill ? executionFill.averagePrice*(side==="LONG"?1+SLIP:1-SLIP) :
+    price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
+  const fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
-    notional, margin, leverage, fee, initialMargin: margin, fundingPaid: 0, unrealized: 0,
-    markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext,
+    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash*(notional/sizing.notional), entryExecutionCostRate, referenceEntryPrice:executionFill?executionFill.midPrice:price, entryCostBreakdown, fundingPaid: 0, unrealized: 0,
+    markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext, entryRegime,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
     opened: new Date(openedAt).toISOString(), openedAt });
@@ -186,10 +478,22 @@ async function fetchFundingHistory(symbol) {
   return payload.data.map(x => ({ time:Number(x.fundingTime), rate:Number(x.realizedRate ?? x.fundingRate) }))
     .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
 }
-async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
-  const [rows, fundingEvents] = await Promise.all([
-    fetchCandles(kind, symbol), kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([])
+async function processMarket(s, kind, symbol, allowHistoryBackfill = false, marketQuality = null) {
+  const [rows, fundingEvents, orderBook] = await Promise.all([
+    fetchCandles(kind, symbol),
+    kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([]),
+    fetchOrderBook(kind,symbol).catch(error=>{s.executionWarnings=Array.isArray(s.executionWarnings)?s.executionWarnings:[];s.executionWarnings.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
   ]);
+  const referencePrice=Number(marketQuality&&marketQuality.referencePrice);
+  const referenceTimestamp=Number(marketQuality&&marketQuality.referenceTimestamp);
+  const referenceAgeMs=Date.now()-referenceTimestamp;
+  const crossExchangeDivergencePct=Number.isFinite(referencePrice)&&referencePrice>0&&orderBook?
+    Math.abs(orderBook.midPrice-referencePrice)/referencePrice:Infinity;
+  const crossExchangeValid=!!(orderBook&&Number.isFinite(referenceTimestamp)&&referenceAgeMs>=0&&
+    referenceAgeMs<=90000&&Number.isFinite(crossExchangeDivergencePct)&&crossExchangeDivergencePct<=0.005);
+  marketQuality={...(marketQuality||{}),orderBook,crossExchangeValid,crossExchangeDivergencePct,
+    referenceAgeMs,referenceSource:marketQuality&&marketQuality.referenceSource||null,
+    spreadPct:orderBook?orderBook.spreadPct:(marketQuality&&marketQuality.spreadPct)};
   const key = kind + ":" + symbol;
   s.ohlc = s.ohlc || {};
   const storedBars = Array.isArray(s.ohlc[key]) ? s.ohlc[key] : [];
@@ -221,27 +525,57 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
     if (history.length > MAX_HISTORY_CANDLES) history.shift();
     if (workingBars.length > MAX_HISTORY_CANDLES) workingBars.shift();
     s.ohlc[key] = workingBars.slice();
-    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle);
+    const bookContemporaneous=orderBook&&orderBook.timestamp>=candle.time+CANDLE_MS&&
+      orderBook.timestamp<=candle.time+CANDLE_MS+60000;
+    const candleMarketQuality=bookContemporaneous?marketQuality:null;
+    for (const p of [...s.positions]) if (p.kind === kind && p.symbol === symbol) updatePosition(s, p, candle, candleMarketQuality);
     const closes = history;
     const lastClosedAt = s.lastClosedCandle && s.lastClosedCandle[key];
     const reentryCooldown = Number.isFinite(lastClosedAt) && candle.time - lastClosedAt <= CANDLE_MS;
     if (closes.length >= 80 && !riskReason(s) && !s.paused && !reentryCooldown) {
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
-        const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents);
+        const walletBalance = s[kind === "spot" ? "spot" : "futures"];
+        const openRiskCash = s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
+        const spreadReserve = candleMarketQuality && Number.isFinite(candleMarketQuality.spreadPct) ? candleMarketQuality.spreadPct : MAX_SPREAD_PCT;
+        const impactReserve = executionImpactRate(candle,walletBalance*(kind==="futures"?1:0.25));
+        const sizingEstimate = Strategy.calculatePositionSize({equity:equity(s),balance:walletBalance,price:candle.close,
+          stopPct:profile.stopPct,openRiskCash,riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,
+          walletCapFraction:kind==="futures"?1:0.25,roundTripCostRate:2*(FEE+SLIP)+spreadReserve+2*impactReserve,minNotional:5});
+        const estimatedOrderNotional = sizingEstimate ? sizingEstimate.notional : 0;
+        const executionAssumptions = {spreadRate:candleMarketQuality && Number.isFinite(candleMarketQuality.spreadPct)?candleMarketQuality.spreadPct:undefined,
+          orderNotionalQuote:estimatedOrderNotional,impactCoefficientBps:12,requireLiquidityImpact:true,requireFundingData:kind==="futures"};
+        const decision = Strategy.analyze(workingBars, kind, s.history, fundingEvents, executionAssumptions);
+        const executionFill=decision.side&&orderBook?
+          Strategy.simulateBookFill(orderBook,decision.side,estimatedOrderNotional,Date.now(),0.8,candle.time+CANDLE_MS,60000):null;
+        const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+p.qty*Math.abs(p.entry-p.stop),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });
-        s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed,
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality:candleMarketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, executionFill, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
+        s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
           strategyId:decision.id, qualityPass:decision.qualityPass,
-          historicalLearning:decision.historicalLearning||null };
+          crossExchange:{valid:marketQuality.crossExchangeValid===true,divergencePct:marketQuality.crossExchangeDivergencePct,
+            referenceSource:marketQuality.referenceSource||null,referenceAgeMs:marketQuality.referenceAgeMs},
+          orderBook:orderBook?{valid:true,spreadPct:orderBook.spreadPct,
+            depthQuote:orderBook.depthQuote,snapshotAgeMs:Date.now()-orderBook.timestamp,
+            requestLatencyMs:orderBook.requestLatencyMs}:null,
+          executionFill:executionFill?{accepted:executionFill.accepted,fillRatio:executionFill.fillRatio,
+            filledNotional:executionFill.filledNotional,cancelledNotional:executionFill.cancelledNotional,
+            averagePrice:executionFill.averagePrice,requestLatencyMs:orderBook.requestLatencyMs,reason:executionFill.reason}:null,
+          historicalLearning:decision.historicalLearning||null, regimePerformance:decision.regimePerformance||null };
         s.strategyLearning = s.strategyLearning || {};
         s.strategyLearning[key] = { at:new Date().toISOString(), kind, symbol, strategyId:decision.id,
           qualityPass:decision.qualityPass, reason:decision.reason,
+          researchCandidates:Array.isArray(decision.researchCandidates)?decision.researchCandidates:[],
+          selectedStrategy:decision.id,walkForward:decision.walkForward||null,
+          costStress:decision.costStress||null,regimePerformance:decision.regimePerformance||null,
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
-        if (decision.side && review.allowed) openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile));
+        if (decision.side && review.allowed && marketQuality.crossExchangeValid===true && executionFill && executionFill.accepted) {
+          const entryRegime = Strategy.classifyMarketRegime(workingBars.slice(0,-1).map(bar=>bar.close));
+          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), candleMarketQuality, candle, entryRegime, executionFill);
+        }
       }
     }
     s.lastProcessed[key] = candle.time;
@@ -249,74 +583,123 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
   s.ohlc[key] = workingBars;
   s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
-async function processFunding(s) {
+async function processFunding(s, errors = []) {
   const now = Date.now();
-  for (const p of [...s.positions]) {
-    if (p.kind !== "futures") continue;
-    const instId = p.symbol.replace(/USDT$/, "-USDT-SWAP");
-    const [markPayload, fundingPayload, historyPayload] = await Promise.all([
-      getJson("https://www.okx.com/api/v5/public/mark-price?instType=SWAP&instId=" + instId),
-      getJson("https://www.okx.com/api/v5/public/funding-rate?instId=" + instId),
-      getJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=" + instId + "&limit=20")
-    ]);
-    const markData = markPayload.data && markPayload.data[0];
-    const fundingData = fundingPayload.data && fundingPayload.data[0];
-    if (markPayload.code !== "0" || fundingPayload.code !== "0" || historyPayload.code !== "0" ||
-        !markData || !fundingData || !Array.isArray(historyPayload.data)) {
-      throw new Error("OKX Futures mark/funding feed unavailable for " + instId);
+  const positions = s.positions.filter(p => p.kind === "futures");
+  await Promise.all(positions.map(async p => {
+    await acquireMarketSlot();
+    try {
+      const instId = p.symbol.replace(/USDT$/, "-USDT-SWAP");
+      const [markPayload, fundingPayload, historyPayload] = await Promise.all([
+        getJson("https://www.okx.com/api/v5/public/mark-price?instType=SWAP&instId=" + instId),
+        getJson("https://www.okx.com/api/v5/public/funding-rate?instId=" + instId),
+        getJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=" + instId + "&limit=20")
+      ]);
+      const markData = markPayload.data && markPayload.data[0];
+      const fundingData = fundingPayload.data && fundingPayload.data[0];
+      if (markPayload.code !== "0" || fundingPayload.code !== "0" || historyPayload.code !== "0" ||
+          !markData || !fundingData || !Array.isArray(historyPayload.data)) {
+        throw new Error("OKX Futures mark/funding feed unavailable for " + instId);
+      }
+      const mark = Number(markData.markPx);
+      const rate = Number(fundingData.fundingRate);
+      if (!(mark > 0) || !Number.isFinite(rate)) throw new Error("Invalid mark/funding values for " + instId);
+      const lastSeen = Number.isFinite(p.lastFundingTime) ? p.lastFundingTime : Date.parse(p.opened);
+      const settlements = historyPayload.data
+        .filter(x => Number(x.fundingTime) > lastSeen && Number(x.fundingTime) <= now)
+        .sort((a,b) => Number(a.fundingTime) - Number(b.fundingTime));
+      for (const settlement of settlements) {
+        const realizedRate = Number(settlement.realizedRate ?? settlement.fundingRate);
+        if (!Number.isFinite(realizedRate)) continue;
+        const rawPayment = Strategy.fundingPayment(p, mark, realizedRate);
+        const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
+        p.margin = Math.max(0, p.margin - payment);
+        p.fundingPaid = (p.fundingPaid || 0) + payment;
+        p.lastFundingTime = Number(settlement.fundingTime);
+      }
+      p.markPrice = mark;
+      p.fundingRate = rate;
+      p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
+      p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
+      const direction = p.side === "LONG" ? 1 : -1;
+      p.unrealized = (mark - p.entry) * p.qty * direction;
+      if (Strategy.liquidationTriggered(p, mark, FEE, 0.005) && !p.pendingExit) {
+        // Mark-price liquidation is a trigger, not an executable fill. Defer
+        // accounting until the next fresh order-book-backed exit simulation.
+        const fee = Math.min(p.notional * 0.005, p.margin);
+        p.pendingExit = {reason:"Tahmini likidasyon",referencePrice:mark,forcedFee:fee,triggeredAt:now};
+      }
+    } catch (error) {
+      errors.push("funding " + p.symbol + ": " + error.message);
+    } finally {
+      releaseMarketSlot();
     }
-    const mark = Number(markData.markPx);
-    const rate = Number(fundingData.fundingRate);
-    if (!(mark > 0) || !Number.isFinite(rate)) continue;
-    const lastSeen = Number.isFinite(p.lastFundingTime) ? p.lastFundingTime : Date.parse(p.opened);
-    const settlements = historyPayload.data
-      .filter(x => Number(x.fundingTime) > lastSeen && Number(x.fundingTime) <= now)
-      .sort((a,b) => Number(a.fundingTime) - Number(b.fundingTime));
-    for (const settlement of settlements) {
-      const realizedRate = Number(settlement.realizedRate ?? settlement.fundingRate);
-      if (!Number.isFinite(realizedRate)) continue;
-      const rawPayment = Strategy.fundingPayment(p, mark, realizedRate);
-      const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
-      p.margin = Math.max(0, p.margin - payment);
-      p.fundingPaid = (p.fundingPaid || 0) + payment;
-      p.lastFundingTime = Number(settlement.fundingTime);
-    }
-    p.markPrice = mark;
-    p.fundingRate = rate;
-    p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
-    p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
-    const direction = p.side === "LONG" ? 1 : -1;
-    p.unrealized = (mark - p.entry) * p.qty * direction;
-    if (Strategy.liquidationTriggered(p, mark, FEE, 0.005)) {
-      const fee = Math.min(p.notional * 0.005, p.margin);
-      recordClose(s, p, mark, "Tahmini likidasyon", fee);
-    }
-  }
+  }));
 }
 async function main() {
   const s = loadState();
   rollDay(s);
   const errors = [];
+  s.executionWarnings=[];
   const markets = [];
-  for (const kind of ["spot", "futures"]) for (const symbol of SYMBOLS) markets.push({ kind, symbol });
-  const backfillStart = Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
+  const qualityByMarket = new Map();
+  for (const kind of ["spot","futures"]) {
+    let ranked = [];
+    try { ranked = await fetchLiquidMarkets(kind); }
+    catch (error) { errors.push("liquidity " + kind + ": " + error.message); }
+    let referencePrices=new Map();
+    try {
+      const referenceTargets=[...ranked.map(x=>x.symbol),...s.positions.filter(p=>p.kind===kind).map(p=>p.symbol)];
+      referencePrices=await fetchReferencePrices(kind,referenceTargets);
+    } catch(error) { errors.push("reference "+kind+": "+error.message); }
+    for (const quality of ranked) {
+      const reference=referencePrices.get(quality.symbol);
+      quality.referencePrice=reference?reference.price:null;
+      quality.referenceTimestamp=reference?reference.timestamp:null;
+      quality.referenceSource=reference?reference.source:null;
+      qualityByMarket.set(kind + ":" + quality.symbol, quality);
+      markets.push({kind,symbol:quality.symbol});
+    }
+    // Existing positions must still receive stop/take/funding/mark management,
+    // even when their market drops out of the liquid scan shortlist.
+    for (const position of s.positions.filter(p=>p.kind===kind)) {
+      const key=kind+":"+position.symbol;
+      if (!markets.some(m=>m.kind===kind&&m.symbol===position.symbol)) markets.push({kind,symbol:position.symbol});
+      if(!qualityByMarket.has(key)){
+        const reference=referencePrices.get(position.symbol);
+        qualityByMarket.set(key,{referencePrice:reference?reference.price:null,
+          referenceTimestamp:reference?reference.timestamp:null,referenceSource:reference?reference.source:null});
+      }
+    }
+  }
+  const backfillStart = markets.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
   const backfillKeys = new Set();
   for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, markets.length); i++) {
     const market = markets[(backfillStart + i) % markets.length];
     backfillKeys.add(market.kind + ":" + market.symbol);
   }
-  s.historyBackfillCursor = (backfillStart + backfillKeys.size) % markets.length;
+  s.historyBackfillCursor = markets.length ? (backfillStart + backfillKeys.size) % markets.length : 0;
+  // Refresh mark/funding state first so a liquidation trigger is queued before
+  // this run obtains fresh books and processes the next completed candle.
+  const fundingErrors = [];
+  try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
+  errors.push(...fundingErrors);
   await Promise.all(markets.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
-    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol)); }
+    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
-  try { await processFunding(s); } catch (e) { errors.push("funding: " + e.message); }
+  errors.push(...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
   s.lastRunAt = new Date().toISOString();
   s.updatedAt = s.lastRunAt;
+  const audit = verifyAuditTrail(s.auditTrail);
+  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade) : [];
+  s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
+    {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
+  s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, closedTrades: s.history.length,
     winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
@@ -326,4 +709,5 @@ async function main() {
   console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
   if (errors.length === 10) process.exitCode = 1;
 }
-main().catch(e => { console.error(e); process.exitCode = 1; });
+if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
+module.exports={fresh,verifyAuditTrail,recordClose,executePaperExit,updatePosition,fetchOrderBook};

@@ -2,9 +2,201 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
-test("engine exposes multiple parameter variants", () => {
-  assert.equal(engine.configs.length, 9);
+test("paper runner allocates a partial exit proportionally and preserves the open remainder",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:99,
+  entryCostBreakdown:{slippage:0.3,spread:0.5,impact:0.2},riskBudgetCash:10,opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const trade=Paper.recordClose(state,position,105,"Partial stop",0,123,{spreadRate:0.001,impactRate:0.001},4);
+ assert.equal(trade.qty,4);
+ assert.equal(trade.notional,400);
+ const partialExitFee=trade.fees-0.4;
+ assert.ok(Math.abs(state.spot-(400+trade.realizedGross-partialExitFee))<1e-9,
+  "partial close must release only its proportional margin and realize net execution PnL");
+ assert.equal(position.qty,6);
+ assert.equal(position.notional,600);
+ assert.equal(position.margin,600);
+ assert.equal(position.initialMargin,600);
+ assert.ok(Math.abs(position.fee-0.6)<1e-9);
+ assert.ok(Math.abs(position.riskBudgetCash-6)<1e-9);
+ assert.equal(state.positions.length,1);
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
+ const finalTrade=Paper.recordClose(state,position,106,"Final close",0,124,{spreadRate:0.001,impactRate:0.001});
+ assert.equal(finalTrade.positionClosed,true);
+ assert.equal(finalTrade.qty,10);
+ assert.equal(finalTrade.notional,1000);
+ assert.ok(Math.abs(state.spot-(1000+finalTrade.realizedGross-(finalTrade.fees-1)))<1e-9,
+  "cumulative wallet balance must reconcile to released margin, realized PnL and exit fees");
+ assert.equal(finalTrade.positionId,position.id);
+ assert.ok(Math.abs(finalTrade.returnPct-finalTrade.net/finalTrade.notional)<1e-12);
+ assert.equal(state.positions.length,0);
+ assert.equal(state.history.length,1);
+ assert.equal(state.auditTrail.length,2);
+ assert.equal(Paper.verifyAuditTrail(state.auditTrail).valid,true);
+ const tampered=state.auditTrail.map(x=>({...x,trade:{...x.trade}}));
+ tampered[0].trade.net+=0.01;
+ assert.equal(Paper.verifyAuditTrail(tampered).valid,false,
+  "audit chain must detect a modified partial-exit record");
+});
+
+test("dashboard labels open positions whose exits are waiting for executable liquidity",()=>{
+ const fs=require("node:fs");
+ const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(dashboard,/Çıkış bekliyor/);
+ assert.match(dashboard,/p\.pendingExit\.reason/);
+});
+
+test("paper runner defers stop execution when no fresh executable order book exists",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  stop:95,take:110,entryCostBreakdown:{slippage:0,spread:0,impact:0},riskBudgetCash:10,
+  opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const candle={time:Date.now()-300000,open:100,high:102,low:94,close:96,quoteVolume:100000};
+ Paper.updatePosition(state,position,candle,null);
+ assert.equal(state.history.length,0);
+ assert.equal(state.positions.length,1);
+ assert.equal(position.qty,10);
+ assert.equal(position.markPrice,96);
+ assert.ok(Number.isFinite(position.unrealized));
+ assert.equal(position.pendingExit.reason,"Stop-loss");
+ const now=Date.now();
+ const book={timestamp:now,midPrice:100,spreadPct:0.02,
+  bids:[{price:99,quoteNotional:400}],asks:[{price:101,quoteNotional:1000}]};
+ Paper.updatePosition(state,position,{...candle,time:now-300000},{orderBook:book,spreadPct:0.02});
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
+ assert.ok(state.auditTrail[0].trade.qty>3.9&&state.auditTrail[0].trade.qty<4.1);
+ assert.ok(position.qty>5.9&&position.qty<6.1);
+ assert.equal(position.pendingExit.reason,"Stop-loss");
+});
+
+test("paper runner executes only available order book depth on partial position exits",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const now=Date.now();
+ const position={id:"spot-ETHUSDT",kind:"spot",symbol:"ETHUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  entryCostBreakdown:{slippage:0.3,spread:0.5,impact:0.2},riskBudgetCash:10,opened:new Date(1).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const book={timestamp:now,midPrice:100,spreadPct:0.02,
+  bids:[{price:99,quoteNotional:400}],asks:[{price:101,quoteNotional:1000}]};
+ const candle={time:now-300000,close:95};
+ const trade=Paper.executePaperExit(state,position,95,"Stop-loss",candle,{orderBook:book},{spreadRate:0.01,impactRate:0.001});
+ assert.ok(trade.qty>3.9&&trade.qty<4.2);
+ assert.ok(position.qty>5.8&&position.qty<6.1);
+ assert.equal(state.positions.length,1);
+ assert.equal(state.history.length,0);
+ assert.equal(state.auditTrail.length,1);
+});
+
+test("paper runner uses timestamped order book depth and cancels unfilled entry remainder",()=>{
+ const fs=require("node:fs");
+ const source=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(source,/\/api\/v5\/market\/books\?instId=/);
+ assert.match(source,/\/api\/v5\/public\/instruments\?instType=SWAP/);
+ assert.match(source,/api\.binance\.com\/api\/v3\/aggTrades/);
+ assert.match(source,/fapi\.binance\.com\/fapi\/v1\/aggTrades/);
+ assert.match(source,/Number\(trade\.T\)/);
+ assert.match(source,/Number\(trade\.p\)/);
+ assert.match(source,/crossExchangeDivergencePct<=0\.005/);
+ assert.match(source,/marketQuality\.crossExchangeValid===true/);
+ assert.match(source,/Strategy\.simulateBookFill\(orderBook,decision\.side,estimatedOrderNotional,Date\.now\(\),0\.8,candle\.time\+CANDLE_MS,60000\)/);
+ assert.match(source,/executionFill && executionFill\.accepted/);
+ assert.match(source,/bookContemporaneous/);
+ assert.match(source,/executionWarnings/);
+ assert.match(source,/requestLatencyMs:Date\.now\(\)-requestStartedAt/);
+ assert.match(source,/researchCandidates:Array\.isArray\(decision\.researchCandidates\)/);
+ assert.match(source,/executionFill, entryContext/);
+ const engineSource=fs.readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(engineSource,/researchCandidates:researchRankings\.map/);
+ const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(dashboard,/veri RTT/);
+ assert.match(dashboard,/referans yaş/);
+ assert.match(dashboard,/Emir defteri/);
+ assert.match(dashboard,/topResearchCandidates/);
+ assert.match(dashboard,/selectedResearchCandidate/);
+ assert.match(dashboard,/agentDetails/);
+ assert.match(dashboard,/esc\(agent\.reason\)/);
+ const html=fs.readFileSync(require("node:path").join(__dirname,"../index.html"),"utf8");
+ assert.match(html,/id="agentDetails"/);
+ assert.match(html,/id="profitabilityEvidence"/);
+ assert.match(dashboard,/function renderForwardEvidence/);
+ assert.match(dashboard,/Hash zinciri doğrulandı/);
+});
+
+test("engine exposes trend, range and volatility-breakout research variants", () => {
+  assert.equal(engine.configs.length, 15);
+  assert.equal(engine.configs.filter(x => !x.mode || x.mode === "trend").length, 9);
+  assert.equal(engine.configs.filter(x => x.mode === "range").length, 3);
+  assert.equal(engine.configs.filter(x => x.mode === "breakout").length, 3);
   assert.ok(engine.configs.every(x => x.fast < x.slow));
+});
+
+test("order book simulator prices a marketable buy across multiple ask levels",()=>{
+ const now=100000;
+ const book={timestamp:now,bids:[{price:99,quoteNotional:1000}],asks:[
+  {price:101,quoteNotional:40},{price:102,quoteNotional:100}
+ ]};
+ const fill=engine.simulateBookFill(book,"LONG",80,now);
+ assert.equal(fill.accepted,true);
+ assert.equal(fill.filledNotional,80);
+ assert.ok(fill.averagePrice>101&&fill.averagePrice<102);
+ assert.equal(fill.levelsUsed,2);
+ assert.equal(fill.fillRatio,1);
+ assert.ok(fill.impactRate>0);
+});
+
+test("order book simulator records partial fills and cancels the remainder",()=>{
+ const now=100000;
+ const book={timestamp:now,bids:[{price:99,quoteNotional:100}],asks:[
+  {price:101,quoteNotional:60}
+ ]};
+ const fill=engine.simulateBookFill(book,"LONG",100,now,0.5);
+ assert.equal(fill.accepted,true);
+ assert.equal(fill.filledNotional,60);
+ assert.equal(fill.cancelledNotional,40);
+ assert.equal(fill.fillRatio,0.6);
+ assert.match(fill.reason,/Partial fill/);
+});
+
+test("order book simulator fails closed on stale, crossed, and shallow books",()=>{
+ const now=100000;
+ const valid={timestamp:now,bids:[{price:99,quoteNotional:100}],asks:[{price:101,quoteNotional:100}]};
+ assert.equal(engine.simulateBookFill({...valid,timestamp:now-15001},"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill({...valid,bids:[{price:102,quoteNotional:100}]},"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",100,now).accepted,true);
+ assert.equal(engine.simulateBookFill(valid,"LONG",100,now,0.95).accepted,true);
+ assert.equal(engine.simulateBookFill({...valid,asks:[{price:101,quoteNotional:20}]},"LONG",100,now,0.8).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",50,now,0.8,now-60001).accepted,false);
+ assert.equal(engine.simulateBookFill(valid,"LONG",50,now,0.8,now-1000).accepted,true);
+});
+
+test("order book simulator rejects future snapshots and malformed order sizes",()=>{
+ const now=100000;
+ const book={timestamp:now+1,bids:[{price:99,quoteNotional:100}],asks:[{price:101,quoteNotional:100}]};
+ assert.equal(engine.simulateBookFill(book,"LONG",50,now).accepted,false);
+ assert.equal(engine.simulateBookFill(book,"LONG",0,now).accepted,false);
+ assert.equal(engine.simulateBookFill(book,"BUY",50,now).accepted,false);
+});
+
+test("range breakout candidates use only the prior range and require a confirmed compression regime",()=>{
+ const config=engine.configs.find(x=>x.mode==="breakout");
+ assert.ok(config);
+ const prior=Array.from({length:120},(_,i)=>100+(i%2?0.1:-0.1));
+ assert.equal(engine.classifyMarketRegime(prior),"range");
+ const long=[...prior,100.6];
+ assert.equal(engine.signalAt(long,long.length-1,config,"spot"),"LONG");
+ const short=[...prior,99.4];
+ assert.equal(engine.signalAt(short,short.length-1,config,"futures"),"SHORT");
+ const noBreakout=[...prior,100.15];
+ assert.equal(engine.signalAt(noBreakout,noBreakout.length-1,config,"futures"),null);
+ const trending=Array.from({length:120},(_,i)=>100+i*0.1);
+ const falseBreakout=[...trending,trending[trending.length-1]+1];
+ assert.notEqual(engine.classifyMarketRegime(trending),"range");
+ assert.equal(engine.signalAt(falseBreakout,falseBreakout.length-1,config,"futures"),null);
 });
 
 test("analysis waits for sufficient history", () => {
@@ -43,6 +235,11 @@ test("analysis reports a large independent out-of-sample validation window", () 
   assert.equal(result.validationSize, 720);
   assert.equal(result.validationStart, 1080);
   assert.equal(result.sampleSize, 1800);
+  assert.ok(result.costStress);
+  assert.ok(Array.isArray(result.costStress.scenarios));
+  assert.ok(Array.isArray(result.researchCandidates));
+  assert.ok(result.researchCandidates.length>=8);
+  assert.equal(result.researchCandidates.filter(candidate=>candidate.selected).length,1);
 });
 
 test("paper risk protections and equity accounting remain explicit", () => {
@@ -69,11 +266,97 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
+test("market regime classification uses only the supplied trailing history", () => {
+  const rising=Array.from({length:120},(_,i)=>100+i*0.2);
+  const falling=Array.from({length:120},(_,i)=>124-i*0.2);
+  const flat=Array.from({length:120},()=>100);
+  assert.equal(engine.classifyMarketRegime(rising),"bull_trend");
+  assert.equal(engine.classifyMarketRegime(falling),"bear_trend");
+  assert.equal(engine.classifyMarketRegime(flat),"range");
+  assert.equal(engine.classifyMarketRegime([100,101]),"unknown");
+});
+test("regime attribution reports net performance and requires two sufficiently sampled regimes", () => {
+  const trades=[
+    ...Array.from({length:5},()=>({regime:"bull_trend",netReturn:0.02})),
+    ...Array.from({length:5},()=>({regime:"range",netReturn:-0.01}))
+  ];
+  const report=engine.summarizeRegimePerformance(trades,5);
+  assert.equal(report.ready,true);
+  assert.equal(report.passed,false);
+  assert.equal(report.regimes.find(x=>x.regime==="bull_trend").trades,5);
+  assert.ok(report.regimes.find(x=>x.regime==="bull_trend").netReturn>0);
+  assert.ok(report.regimes.find(x=>x.regime==="range").netReturn<0);
+  const sparse=engine.summarizeRegimePerformance(trades.slice(0,5),5);
+  assert.equal(sparse.ready,false);
+  assert.equal(sparse.passed,false);
+});
+test("browser paper history separates reference gross PnL, slippage, fees and funding", () => {
+  const fs=require("node:fs");
+  const app=fs.readFileSync(require("node:path").join(__dirname,"../app.js"),"utf8");
+  assert.match(app,/referenceEntryPrice:price/);
+  assert.match(app,/executionCostBreakdown/);
+  assert.match(app,/gross-fees-executionCosts-fundingPaid/);
+  assert.match(app,/Kayma maliyeti/);
+});
+test("paper runner separates reference gross PnL, execution costs, fees and funding", () => {
+  const fs=require("node:fs");
+  const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+  assert.match(runner,/referenceEntryPrice:executionFill\?executionFill\.midPrice:price/);
+  assert.match(runner,/executionCostBreakdown/);
+  assert.match(runner,/const net = gross - fees - executionCosts - fundingPaid/);
+  assert.match(runner,/realizedGross/);
+  assert.match(dashboard,/Brüt piyasa K\/Z/);
+  assert.match(dashboard,/Spread \/ kayma \/ etki/);
+});
+test("paper runner persists regime diagnostics and dashboard reports regime coverage", () => {
+  const fs=require("node:fs");
+  const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+  assert.match(runner,/regimePerformance:decision\.regimePerformance\|\|null/);
+  assert.match(dashboard,/Rejim doğrulaması/);
+  assert.match(dashboard,/regimePerformance\.passed/);
+});
+test("backtest trade regime labels are derived from candles before entry", () => {
+  const bars=Array.from({length:160},(_,i)=>({time:i*300000,open:100+i*0.1,high:101+i*0.1,low:99+i*0.1,close:100+i*0.1}));
+  const result=engine.backtest(bars,engine.configs[0],"futures");
+  assert.ok(result.tradeDetails.every(t=>["bull_trend","bear_trend","range"].includes(t.regime)));
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+  assert.match(source,/classifyMarketRegime\(knownCloses\)/);
+  assert.match(source,/regimePerformance\.ready && regimePerformance\.passed/);
+});
+test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
+  const size = engine.calculatePositionSize({equity:1000,balance:1000,price:100,stopPct:0.01,
+    riskFraction:0.0035,maxOpenRiskFraction:0.0105,walletCapFraction:1,roundTripCostRate:0.0026});
+  assert.ok(size);
+  assert.ok(size.riskBudgetCash <= 3.5000001);
+  assert.ok(Math.abs(size.riskBudgetCash-size.notional*0.0126)<1e-9);
+  assert.ok(size.estimatedCostsCash>0);
+});
+test("position sizing shrinks with higher costs and respects remaining portfolio risk", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01,riskFraction:0.0035,
+    maxOpenRiskFraction:0.0105,walletCapFraction:1,minNotional:5};
+  const cheap=engine.calculatePositionSize({...base,roundTripCostRate:0.001});
+  const expensive=engine.calculatePositionSize({...base,roundTripCostRate:0.006});
+  assert.ok(cheap.notional>expensive.notional);
+  const capped=engine.calculatePositionSize({...base,openRiskCash:10,roundTripCostRate:0.001});
+  assert.ok(capped);
+  assert.ok(capped.riskBudgetCash<=1.0000001);
+  assert.ok(capped.riskBudgetCash<=0.5000001);
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:10.5,roundTripCostRate:0.001}),null);
+});
+test("position sizing fails closed on invalid prices, stops, and costs", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01,roundTripCostRate:0.002};
+  assert.equal(engine.calculatePositionSize({...base,price:0}),null);
+  assert.equal(engine.calculatePositionSize({...base,stopPct:0}),null);
+  assert.equal(engine.calculatePositionSize({...base,roundTripCostRate:-0.1}),null);
+});
 test("paper app applies dynamic stop sizing and volatility entry guard", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.match(app, /profile\.tooVolatile/);
-  assert.match(app, /stopDist=price\*stopPct/);
+  assert.match(app, /calculatePositionSize/);
+  assert.match(app, /riskBudgetCash:sizing\.riskBudgetCash/);
   assert.match(app, /takePct:stopPct\*1\.8/);
 });
 
@@ -92,8 +375,8 @@ test("open-position equity does not double-charge entry fee", () => {
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   assert.ok(app.includes("p.unrealized=raw-(p.qty*price*FEE)"));
   assert.ok(!app.includes("p.unrealized=raw-p.fee-"));
-  assert.ok(app.includes("Math.max(0,p.margin+gross-exitFee-liquidationFee)"));
-  assert.ok(app.includes("gross-p.fee-exitFee-liquidationFee-(p.fundingPaid||0)"));
+  assert.ok(app.includes("Math.max(0,p.margin+realizedGross-exitFee-liquidationFee)"));
+  assert.ok(app.includes("gross-fees-executionCosts-fundingPaid"));
 });
 
 test("funding payments debit longs and credit shorts at mark notional", () => {
@@ -118,7 +401,7 @@ test("paper app subscribes to public funding stream and tracks settlements", () 
 test("closed paper PnL includes funding and caps isolated-margin loss", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
-  assert.match(app, /gross-p\.fee-exitFee-liquidationFee-\(p\.fundingPaid\|\|0\)/);
+  assert.match(app, /gross-fees-executionCosts-fundingPaid/);
   assert.match(app, /Math\.max\(-\(p\.initialMargin\?\?p\.margin\)-p\.fee/);
   assert.match(app, /Math\.min\(Math\.max\(0,p\.margin\),p\.notional\*0\.005\)/);
 });
@@ -230,7 +513,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v32/);
+  assert.match(sw, /crypto-beast-v34/);
 });
 
 
@@ -240,8 +523,9 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.match(runner, /www\.okx\.com\/api\/v5\/market\/candles/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
-  assert.match(runner, /r\[8\] === "1"/);
-  assert.doesNotMatch(runner, /api\.binance\.com|fapi\.binance\.com/);
+  assert.match(runner, /row\[8\] !== "1"/);
+  assert.match(runner, /api\.binance\.com\/api\/v3\/aggTrades/);
+  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/aggTrades/);
 });
 
 test("background runner stores compact close-only candle history and migrates older state", () => {
@@ -251,7 +535,7 @@ test("background runner stores compact close-only candle history and migrates ol
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /MAX_HISTORY_BACKFILLS_PER_RUN = 4/);
   assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
-  assert.match(runner, /s\.historyBackfillCursor = \(backfillStart \+ backfillKeys\.size\) % markets\.length/);
+  assert.match(runner, /s\.historyBackfillCursor = markets\.length \? \(backfillStart \+ backfillKeys\.size\) % markets\.length : 0/);
   assert.match(runner, /backfillKeys\.has\(kind \+ ":" \+ symbol\)/);
   assert.match(runner, /s\.ohlc\[key\] = workingBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
@@ -260,10 +544,10 @@ test("background runner stores compact close-only candle history and migrates ol
 test("validation warmup candles are excluded from strategy scoring", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\]\)/);
+  assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
   assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
   assert.match(source, /const validationStart = Math\.max\(0, split - warmup\)/);
-  assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
+  assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions\)/);
 });
 
 test("manual pause survives reload and a new local day resets only automatic risk pause", () => {
@@ -350,29 +634,95 @@ test("adaptive strategy diagnostics are exposed for the app to explain why entri
 });
 
 
+test("forward profitability evidence refuses to certify until both markets pass a 90-day sample",()=>{
+ const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const trades=[];
+ for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
+  kind,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
+  closed:new Date(start+i*86400000*0.92).toISOString()
+ });
+ const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+ assert.equal(result.status,"passed");
+ assert.equal(result.markets.spot.trades,100);
+ assert.equal(result.markets.futures.trades,100);
+ const insufficient=engine.evaluateForwardEvidence(trades.slice(0,199),new Date(start).toISOString(),now);
+ assert.equal(insufficient.status,"insufficient_data");
+ const losing=trades.map(t=>({...t,net:-1,returnPct:-0.01}));
+ assert.equal(engine.evaluateForwardEvidence(losing,new Date(start).toISOString(),now).status,"failed");
+ const missingReturn=trades.map((t,i)=>i===0?({...t,returnPct:undefined}):t);
+ const malformed=engine.evaluateForwardEvidence(missingReturn,new Date(start).toISOString(),now);
+ assert.equal(malformed.status,"failed");
+ assert.equal(malformed.markets.spot.invalidRecords,1);
+ assert.equal(malformed.markets.spot.candidateTrades,100);
+ assert.equal(malformed.markets.spot.sampleReady,false);
+ assert.equal(malformed.markets.spot.passed,false);
+ const impossibleReturn=trades.map((t,i)=>i===0?({...t,returnPct:-1.1}):t);
+ assert.equal(engine.evaluateForwardEvidence(impossibleReturn,new Date(start).toISOString(),now).markets.spot.passed,false);
+ const nullNet=trades.map((t,i)=>i===0?({...t,net:null}):t);
+ assert.equal(engine.evaluateForwardEvidence(nullNet,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
+ const nullReturn=trades.map((t,i)=>i===0?({...t,returnPct:null}):t);
+ assert.equal(engine.evaluateForwardEvidence(nullReturn,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
+ const undated=trades.map((t,i)=>i===0?({...t,closed:"not-a-date"}):t);
+ assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
+});
+
+test("forward evidence excludes partial exit slices until the position is fully closed",()=>{
+ const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const partials=[];
+ for(const kind of ["spot","futures"])for(let i=0;i<100;i++)partials.push({
+  kind,positionId:kind+"-"+i,positionClosed:false,net:1,returnPct:0.01,
+  closed:new Date(start+i*86400000*0.92).toISOString()
+ });
+ const result=engine.evaluateForwardEvidence(partials,new Date(start).toISOString(),now);
+ assert.equal(result.status,"insufficient_data");
+ assert.equal(result.markets.spot.candidateTrades,0);
+ assert.equal(result.markets.futures.candidateTrades,0);
+ const completed=[...partials.map(t=>({...t,positionClosed:true}))];
+ const ready=engine.evaluateForwardEvidence(completed,new Date(start).toISOString(),now);
+ assert.equal(ready.status,"passed");
+});
+
+test("strategy outcome comparison separates market types, regimes and sample confidence",()=>{
+ const summarize=engine.summarizeStrategyOutcomes;
+ const history=[];
+ for(let i=0;i<12;i++)history.push({strategyId:"trend-a",kind:"spot",net:0.4,gross:0.6,fees:0.1,executionCosts:0.05,fundingPaid:0.05,notional:100,returnPct:0.004,regime:i<6?"bull_trend":"range",closed:new Date(1700000000000+i*1000).toISOString()});
+ for(let i=0;i<3;i++)history.push({strategyId:"trend-a",kind:"futures",net:-0.2,gross:0.1,fees:0.1,executionCosts:0.1,fundingPaid:0.1,notional:100,returnPct:-0.002,regime:"bear_trend"});
+ const result=summarize(history);
+ const spot=result.find(x=>x.kind==="spot");
+ const futures=result.find(x=>x.kind==="futures");
+ assert.equal(spot.trades,12);
+ assert.equal(spot.sampleReady,true);
+ assert.equal(spot.passed,true);
+ assert.equal(spot.regimes.find(x=>x.regime==="bull_trend").trades,6);
+ assert.equal(spot.costDragBps,20);
+ assert.equal(futures.sampleReady,false);
+ assert.equal(futures.passed,false);
+});
+
 test("strategy learner consumes only matching attributed paper outcomes after enough samples", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\]\)/);
+  assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
   assert.match(source, /t\.strategyId === cfg\.id/);
   assert.match(source, /outcomes\.length >= 5/);
   assert.match(source, /learningAvgReturn > 0/);
   assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
   assert.match(runner, /strategyId:p\.strategyId\|\|null/);
-  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents, executionAssumptions\)/);
 });
 
 
-test("multi-agent coordinator requires trend, signal, risk, and learning approval", () => {
+test("multi-agent coordinator requires scanner, trend, signal, risk, and learning approval", () => {
   const agents = require("../agent-system.js");
   const closes = Array.from({length:120}, (_, i) => 100 + i * 0.08 + Math.sin(i / 5) * 0.2);
   const decision = {side:"LONG",id:engine.configs[0].id,qualityPass:true};
   const profile = engine.riskProfile(closes);
   const allowed = agents.review({decision,closes,kind:"spot",history:[],profile,
     context:{feedFresh:true,dailyStopped:false,openPositions:0}});
-  assert.equal(allowed.total,4);
+  assert.equal(allowed.total,12);
+  assert.ok(allowed.agents.some(x=>x.name==="Coin tarayıcı"));
   assert.ok(allowed.agents.some(x=>x.name==="Piyasa rejimi"));
   assert.ok(allowed.agents.some(x=>x.name==="Sinyal analisti"));
   assert.ok(allowed.agents.some(x=>x.name==="Risk koruyucusu"));
@@ -418,7 +768,7 @@ test("PWA shows one canonical account and does not load a second device trading 
   assert.doesNotMatch(html, /Nasıl çalışıyor/);
   assert.doesNotMatch(html, /app\.js/);
   assert.match(html, /Tek bot/);
-  assert.match(sw, /crypto-beast-v32/);
+  assert.match(sw, /crypto-beast-v34/);
 });
 
 test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
@@ -495,10 +845,10 @@ test("entry count and simultaneous position caps are removed while aggregate ope
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const agents = fs.readFileSync(require("node:path").join(__dirname, "../agent-system.js"), "utf8");
   assert.match(app, /MAX_OPEN_RISK = 0\.0105/);
-  assert.match(app, /remainingRisk=Math\.max\(0,equity\*MAX_OPEN_RISK/);
+  assert.match(app, /maxOpenRiskFraction:MAX_OPEN_RISK/);
   assert.doesNotMatch(app, /today>=4|state\.positions\.length>=1|lossStreak\(\)>=2/);
   assert.match(runner, /MAX_OPEN_RISK = 0\.0105/);
-  assert.match(runner, /remainingRisk = Math\.max\(0, currentEquity \* MAX_OPEN_RISK/);
+  assert.match(runner, /maxOpenRiskFraction:MAX_OPEN_RISK/);
   assert.match(runner, /lossStreak\(s\) >= 2/);
   assert.match(agents, /context\.openRiskPct>=context\.maxOpenRiskPct/);
 });
@@ -514,7 +864,7 @@ test("dashboard renders detailed data from the single canonical paper account", 
   assert.match(remote, /function render\(data\)/);
   assert.match(remote, /data\.positions/);
   assert.match(remote, /data\.history/);
-  assert.match(runner, /qty:p\.qty/);
+  assert.match(runner, /qty:quantity/);
   assert.match(runner, /p\.markPrice = mark/);
 });
 
@@ -549,9 +899,9 @@ test("background runner blocks same-candle and next-candle re-entry after a clos
   assert.match(runner, /lastClosedCandle/);
   assert.match(runner, /candle\.time - lastClosedAt <= CANDLE_MS/);
   assert.match(runner, /!reentryCooldown/);
-  assert.match(runner, /recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
-  assert.match(runner, /recordClose\(s, p, p\.stop, "Stop-loss", 0, candle\.time\)/);
+  assert.match(runner, /executePaperExit\(s,p,p\.take,"Take-profit",candle,marketQuality,exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,candle\.close,"12 mum \/ 60 dakika süre sınırı",candle,marketQuality,exitCostRates\)/);
+  assert.match(runner, /executePaperExit\(s,p,p\.stop,"Stop-loss",candle,marketQuality,exitCostRates\)/);
 });
 
 test("background runner pauses new entries after two consecutive daily losses", () => {
@@ -566,8 +916,8 @@ test("background runner pauses new entries after two consecutive daily losses", 
 test("strategy training selects parameters before an untouched holdout is scored", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents\)/);
-  assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, fundingEvents\)/);
+  assert.match(source, /const trainingStats = backtest\(sample\.slice\(0, split\), cfg, kind, cfg\.slow \+ 16, fundingEvents, costOptions\)/);
+  assert.match(source, /const validationStats = backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions\)/);
   assert.match(source, /const hasEvidence = hasTrainingEvidence && validationStats\.trades >= MIN_VALIDATION_TRADES/);
   assert.match(source, /validationStats\.netReturn > 0\.001/);
 });
@@ -594,8 +944,8 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /workingBars\.push\(candle\)/);
-  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
-  assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents, executionAssumptions\)/);
+  assert.match(runner, /executePaperExit\(s,p,candle\.close,"12 mum \/ 60 dakika süre sınırı",candle,marketQuality,exitCostRates\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
 });
 
@@ -644,4 +994,574 @@ test("historical entry context uses only candles available before the entry", ()
   const trades = [{side:"LONG",openedAt:bars[120].time,netReturn:-0.01}];
   const changedFuture = bars.map((bar,i)=>i>120?{...bar,open:bar.open*3,high:bar.high*3,low:bar.low*3,close:bar.close*3}:bar);
   assert.equal(engine.buildLossPatterns(trades,bars)[0].key,engine.buildLossPatterns(trades,changedFuture)[0].key);
+});
+
+
+test("risk profile fails closed when recent market prices are invalid", () => {
+  const invalidSamples = [
+    Array(20).fill(100).concat([0]),
+    Array(20).fill(100).concat([NaN]),
+    Array(20).fill(100).concat([-1])
+  ];
+  for (const sample of invalidSamples) {
+    const profile = engine.riskProfile(sample);
+    assert.equal(profile.ready, false);
+    assert.equal(profile.tooVolatile, true);
+    assert.ok(Number.isFinite(profile.stopPct));
+  }
+});
+
+test("bar normalization rejects impossible OHLC values and non-positive prices", () => {
+  const bars = engine.normalizeBars([
+    {time:1,open:100,high:102,low:99,close:101},
+    {time:2,open:100,high:99,low:98,close:101},
+    {time:3,open:100,high:102,low:101,close:99},
+    {time:4,open:0,high:2,low:0,close:1},
+    {time:5,open:100,high:103,low:98,close:102}
+  ]);
+  assert.deepEqual(bars.map(bar => bar.time), [1,5]);
+});
+
+test("bar normalization deduplicates timestamps and keeps chronological order", () => {
+  const bars = engine.normalizeBars([
+    {time:300,open:3,high:4,low:2,close:3},
+    {time:100,open:1,high:2,low:1,close:2},
+    {time:300,open:3,high:5,low:2,close:4}
+  ]);
+  assert.deepEqual(bars.map(bar => bar.time), [100,300]);
+  assert.equal(bars[1].close, 4);
+});
+
+
+test("paper account equity includes estimated exit fees for open positions", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("function equity(s)");
+  const end = runner.indexOf("\nfunction tradeCount", start);
+  const equitySource = runner.slice(start, end);
+  assert.match(equitySource, /estimatedExitFee/);
+  assert.match(equitySource, /p\.qty \* executableExit \* FEE/);
+  assert.match(equitySource, /p\.margin \+ executableUnrealized - estimatedExitFee/);
+  assert.match(equitySource, /SLIP \+ MAX_SPREAD_PCT \/ 2/);
+});
+
+
+test("dashboard drawdown is measured against account equity, not accumulated profit", () => {
+  const fs = require("node:fs");
+  const dashboard = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  assert.match(dashboard, /function stats\(items, initialCapital = 100\)/);
+  assert.match(dashboard, /curve=Number\.isFinite\(initialCapital\)&&initialCapital>0\?initialCapital:100,peak=curve,dd=0/);
+  assert.match(dashboard, /stats\(history,Number\(data\.initial\)\|\|100\)/);
+});
+
+
+test("Futures funding refreshes are concurrency-limited and isolated per position", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("async function processFunding(s, errors = [])");
+  const end = runner.indexOf("\nasync function main()", start);
+  const source = runner.slice(start, end);
+  assert.match(source, /await Promise\.all\(positions\.map/);
+  assert.match(source, /await acquireMarketSlot\(\)/);
+  assert.match(source, /finally \{\s*releaseMarketSlot\(\)/);
+  assert.match(source, /catch \(error\) \{\s*errors\.push\("funding "/);
+});
+
+
+test("exchange candle parser validates raw OHLC before runner stop/take processing", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = runner.indexOf("function parseCandleRows(payload, symbol)");
+  const end = runner.indexOf("\nasync function fetchCandles", start);
+  const source = runner.slice(start, end);
+  assert.match(source, /Array\.isArray\(row\)/);
+  assert.match(source, /prices\.some\(value => !Number\.isFinite\(value\) \|\| value <= 0\)/);
+  assert.match(source, /candle\.high < Math\.max\(candle\.open,candle\.close\)/);
+  assert.match(source, /candle\.low > Math\.min\(candle\.open,candle\.close\)/);
+  assert.match(source, /byTime\.set\(candle\.time,candle\)/);
+  assert.match(source, /\.sort\(\(a,b\) => a\.time - b\.time\)/);
+});
+
+
+test("backtest mark-to-market equity includes entry and estimated exit fees", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.ok(source.includes("- feeRate - (bar.close / position.entry) * feeRate -"));
+});
+
+
+test("risk agent blocks stacking a second position in the same market and symbol", () => {
+  const Agents = require("../agent-system.js");
+  const result = Agents.review({
+    decision:null, closes:Array(100).fill(100), kind:"spot",
+    history:[], profile:{ready:true,tooVolatile:false},
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:true,
+      openRiskPct:0,maxOpenRiskPct:0.01}
+  });
+  const risk = result.agents.find(agent => agent.name === "Risk koruyucusu");
+  assert.equal(risk.ok,false);
+  assert.match(risk.reason,/zaten açık sanal pozisyon/);
+});
+
+test("runner passes same-symbol open-position state into the risk agents", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner,/sameMarketPosition:s\.positions\.some\(p=>p\.kind===kind&&p\.symbol===symbol\)/);
+});
+
+
+test("coin scanner ranks aligned momentum and rejects flat or counter-trend candidates", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const long = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()});
+  const short = Agents.scanCandidate(rising,"SHORT",{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()});
+  const flat = Agents.scanCandidate(Array(100).fill(100),"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()});
+  assert.equal(long.ok,true);
+  assert.ok(long.score>=55&&long.score<=100);
+  assert.equal(short.ok,false);
+  assert.equal(flat.ok,false);
+});
+
+test("agent review includes the coin scanner as a required entry gate", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const marketBars=rising.map((close,i)=>({time:i*300000,open:close,high:close*1.001,low:close*0.999,close,volume:1000}));
+  const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500},closes:rising,
+    kind:"spot",history:[],profile:{ready:true,tooVolatile:false},
+    context:{feedFresh:true,dailyStopped:false,sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001,orderBook:{timestamp:Date.now(),spreadPct:0.0005,depthQuote:5000,requestLatencyMs:100}},executionFill:{accepted:true,fillRatio:1},marketBars,correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006,openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,12);
+  assert.equal(review.agents[0].name,"Coin tarayıcı");
+  assert.equal(review.allowed,true);
+});
+
+
+test("coin scanner requires fresh liquidity metadata and rejects thin or wide-spread markets", () => {
+  const Agents = require("../agent-system.js");
+  const rising = Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+  const healthy = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()});
+  const thin = Agents.scanCandidate(rising,"LONG",{eligible:false,turnover24h:500000,spreadPct:0.0005,snapshotAt:Date.now()});
+  const wide = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.01,snapshotAt:Date.now()});
+  const missing = Agents.scanCandidate(rising,"LONG",null);
+  const stale = Agents.scanCandidate(rising,"LONG",{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now()-120000});
+  assert.equal(healthy.ok,true);
+  assert.equal(thin.ok,false);
+  assert.equal(wide.ok,false);
+  assert.equal(missing.ok,false);
+  assert.equal(stale.ok,false);
+});
+
+test("runner ranks OKX ticker liquidity and continues managing open positions outside shortlist", () => {
+  const fs = require("node:fs");
+  const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  assert.match(runner,/market\/tickers\?instType=/);
+  assert.match(runner,/MIN_24H_TURNOVER_USD/);
+  assert.match(runner,/MAX_SPREAD_PCT/);
+  assert.match(runner,/liquidityScore/);
+  assert.match(runner,/Existing positions must still receive stop\/take\/funding\/mark management/);
+  assert.match(runner,/qualityByMarket\.get\(kind \+ ":" \+ symbol\) \|\| null/);
+});
+
+
+test("skeptical auditor blocks fallback strategies and weak out-of-sample evidence", () => {
+  const Agents = require("../agent-system.js");
+  const robust = {ready:true,qualityPass:true,fallback:false,trades:18,profitFactor:1.4,
+    maxDrawdown:0.02,netReturn:0.015,sampleSize:1500,validationSize:500};
+  assert.equal(Agents.skepticAgent(robust).ok,true);
+  assert.equal(Agents.skepticAgent({...robust,fallback:true}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,profitFactor:1.1}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,maxDrawdown:0.05}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,validationSize:20}).ok,false);
+  assert.equal(Agents.skepticAgent({...robust,qualityPass:false}).ok,false);
+});
+
+test("multi-agent review includes an independent skeptical auditor as a required gate", () => {
+  const Agents = require("../agent-system.js");
+  const closes = Array.from({length:120},(_,i)=>100+i*0.08+Math.sin(i/5)*0.2);
+  const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,
+    fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,
+    sampleSize:1500,validationSize:500},closes,kind:"spot",history:[],
+    profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
+      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
+      openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,12);
+  assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
+  assert.equal(review.agents.at(-1).ok,true);
+});
+
+
+test("counter-thesis agent vetoes strong adverse movement and fails closed on weak samples", () => {
+  const Agents = require("../agent-system.js");
+  const adverseLong = Array.from({length:30},(_,i)=>100-i*0.12);
+  const supportiveLong = Array.from({length:30},(_,i)=>100+i*0.12);
+  assert.equal(Agents.counterThesisAgent(adverseLong,"LONG").ok,false);
+  assert.equal(Agents.counterThesisAgent(supportiveLong,"LONG").ok,true);
+  assert.equal(Agents.counterThesisAgent(Array(10).fill(100),"LONG").ok,false);
+  assert.equal(Agents.counterThesisAgent(adverseLong,"SIDEWAYS").ok,false);
+});
+
+test("counter-thesis agent remains mandatory alongside portfolio and anomaly gates", () => {
+  const Agents = require("../agent-system.js");
+  const closes = Array.from({length:120},(_,i)=>100+i*0.08+Math.sin(i/5)*0.2);
+  const review = Agents.review({decision:{side:"LONG",id:"test",qualityPass:true,ready:true,
+    fallback:false,trades:18,profitFactor:1.4,maxDrawdown:0.02,netReturn:0.015,
+    sampleSize:1500,validationSize:500},closes,kind:"spot",history:[],
+    profile:{ready:true,tooVolatile:false},context:{feedFresh:true,dailyStopped:false,
+      sameMarketPosition:false,marketQuality:{eligible:true,turnover24h:5000000,spreadPct:0.0005,snapshotAt:Date.now(),crossExchangeValid:true,crossExchangeDivergencePct:0.001},
+      openRiskPct:0,maxOpenRiskPct:1}});
+  assert.equal(review.total,12);
+  assert.ok(review.agents.some(agent=>agent.name==="Karşı-tez araştırmacısı"));
+  assert.equal(review.agents.at(-1).name,"Şüpheci denetçi");
+});
+
+test("anomaly auditor vetoes joint extreme volume and candle-range spikes",()=>{
+ const Agents=require("../agent-system.js");
+ const bars=Array.from({length:25},()=>({open:100,high:100.5,low:99.5,close:100,volume:1000}));
+ bars[24]={open:100,high:106,low:94,close:105,volume:12000};
+ assert.equal(Agents.anomalyAgent(bars).ok,false);
+ assert.equal(Agents.anomalyAgent(bars.slice(0,24)).ok,false);
+});
+test("portfolio auditor blocks correlated exposure at its configured limit",()=>{
+ const Agents=require("../agent-system.js");
+ assert.equal(Agents.portfolioRiskAgent({correlatedOpenRiskPct:0.004,maxCorrelatedRiskPct:0.006}).ok,true);
+ assert.equal(Agents.portfolioRiskAgent({correlatedOpenRiskPct:0.006,maxCorrelatedRiskPct:0.006}).ok,false);
+ assert.equal(Agents.portfolioRiskAgent({}).ok,false);
+});
+test("runner derives relative volume anomaly checks from OHLCV and correlates simultaneous positions",()=>{
+ const fs=require("node:fs");
+ const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/volume:Number\(row\[5\]\)/);
+ assert.match(runner,/snapshotAt = Number\(row\.ts\)/);
+ assert.match(runner,/kind === "spot" \? volumeCcy24h : volumeCcy24h \* last/);
+ assert.match(runner,/snapshotAgeMs > 90000/);
+ assert.match(runner,/function correlation\(a,b\)/);
+ assert.match(runner,/corr>=0\.85/);
+ assert.match(runner,/marketBars:workingBars/);
+ assert.match(runner,/maxCorrelatedRiskPct:0\.006/);
+});
+
+test("coin scanner rejects missing and stale liquidity snapshot timestamps",()=>{
+ const Agents=require("../agent-system.js");
+ const rising=Array.from({length:100},(_,i)=>100+i*0.08+Math.sin(i*0.7)*0.03);
+ const base={eligible:true,turnover24h:5000000,spreadPct:0.0005};
+ assert.equal(Agents.scanCandidate(rising,"LONG",{...base,snapshotAt:Date.now()}).ok,true);
+ assert.equal(Agents.scanCandidate(rising,"LONG",base).ok,false);
+ assert.equal(Agents.scanCandidate(rising,"LONG",{...base,snapshotAt:Date.now()-90001}).ok,false);
+});
+
+test("OKX ticker liquidity uses quote turnover for spot and marked base volume for swaps",()=>{
+ const fs=require("node:fs");
+ const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/kind === "spot" \? volumeCcy24h : volumeCcy24h \* last/);
+ assert.match(runner,/const volumeCcy24h = Number\(row\.volCcy24h\), snapshotAt = Number\(row\.ts\)/);
+ assert.match(runner,/snapshotAgeMs < 0 \|\| snapshotAgeMs > 90000/);
+});
+
+test("walk-forward research fails closed when there are too few independent periods",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const result=Strategy.walkForwardResearch(Array.from({length:1000},(_,i)=>100+i*0.01),"spot");
+ assert.equal(result.ready,false);
+ assert.equal(result.passed,false);
+ assert.ok(result.requiredSample>=1200);
+});
+test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const bars=Array.from({length:1800},(_,i)=>({
+  time:i*300000,open:100+Math.sin(i/11)*2+i*0.001,
+  high:102+Math.sin(i/11)*2+i*0.001,low:98+Math.sin(i/11)*2+i*0.001,
+  close:100+Math.sin(i/11)*2+i*0.001
+ }));
+ const result=Strategy.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3});
+ assert.equal(result.ready,true);
+ assert.ok(result.folds.length>=3);
+ for(const fold of result.folds){
+  assert.equal(fold.trainEnd,fold.testStart);
+  assert.ok(fold.trainStart<fold.trainEnd);
+  assert.ok(fold.testEnd>fold.testStart);
+ }
+ for(let i=1;i<result.folds.length;i++)assert.ok(result.folds[i].testStart>=result.folds[i-1].testEnd);
+});
+
+
+test("backtest exposes explicit fee and slippage overrides while preserving defaults",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/costOptions\.feeRate/);
+ assert.match(source,/costOptions\.slippageRate/);
+ assert.match(source,/function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
+});
+test("cost stress research reports base, moderate and severe execution-cost scenarios",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot");
+ assert.equal(result.ready,true);
+ assert.deepEqual(result.scenarios.map(x=>x.id),["base","moderate_cost","severe_cost"]);
+ assert.ok(result.scenarios.every(x=>Number.isFinite(x.netReturn)));
+ assert.ok(result.scenarios[1].feeRate>result.scenarios[0].feeRate);
+ assert.ok(result.scenarios[2].slippageRate>result.scenarios[1].slippageRate);
+});
+test("snapshot spread is multiplied exactly once in execution-cost stress",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:0.001,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.scenarios[0].spreadRate,0.001);
+ assert.equal(result.scenarios[1].spreadRate,0.0015);
+ assert.equal(result.scenarios[2].spreadRate,0.002);
+});
+test("futures cost stress only claims funding stress when historical funding events are supplied",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const without=engine.costStressTest(bars,engine.configs[0],"futures");
+ assert.equal(without.assumptions.fundingStressTested,false);
+ assert.equal(without.scenarios.some(x=>x.id==="funding_2x"),false);
+ const withEvents=engine.costStressTest(bars,engine.configs[0],"futures",{
+  fundingEvents:[{time:200*300000,rate:0.0002}]
+ });
+ assert.equal(withEvents.assumptions.fundingStressTested,true);
+ assert.equal(withEvents.scenarios.at(-1).id,"funding_2x");
+});
+test("walk-forward funding events are separated into their historical train and test windows",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/trainFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=trainStartTime&&event\.time<trainEndTime\)/);
+ assert.match(source,/testFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=testStartTime&&event\.time<testEndTime\)/);
+});
+
+
+test("strategy approval requires passing validation-window cost stress",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const costStress = costStressTest\(validation, cfg, kind/);
+ assert.match(source,/costStress\.passed && walkForward\.passed/);
+ assert.match(source,/costStress:\{passed:costStress\.passed/);
+});
+
+
+test("cost stress fails closed for a flat market without a minimum trade sample",()=>{
+ const flat=Array.from({length:500},(_,i)=>({time:i*300000,open:100,high:100,low:100,close:100}));
+ const result=engine.costStressTest(flat,engine.configs[0],"spot");
+ assert.equal(result.ready,true);
+ assert.equal(result.passed,false);
+ assert.ok(result.scenarios.every(x=>x.trades===0));
+});
+test("doubled funding scenario is explicitly separated from execution-cost multipliers",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{fundingEvents:[{time:200*300000,rate:0.0002}]});
+ const funding=result.scenarios.find(x=>x.id==="funding_2x");
+ assert.equal(funding.fundingMultiplier,2);
+ assert.equal(funding.feeRate,result.scenarios[1].feeRate);
+ assert.equal(funding.slippageRate,result.scenarios[1].slippageRate);
+});
+
+
+test("OHLCV normalization preserves spread and quote-volume microstructure fields",()=>{
+ const bars=engine.normalizeBars([{time:1,open:10,high:11,low:9,close:10.5,volume:120,quoteVolume:1260,bidAskSpreadRate:0.001}]);
+ assert.equal(bars[0].volume,120);
+ assert.equal(bars[0].quoteVolume,1260);
+ assert.equal(bars[0].bidAskSpreadRate,0.001);
+});
+test("execution cost stress reports spread and liquidity impact assumptions",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,
+    quoteVolume:250000,bidAskSpreadRate:0.0008};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  orderNotionalQuote:1000,impactCoefficientBps:12
+ });
+ assert.equal(result.assumptions.spreadDataProvided,true);
+ assert.equal(result.assumptions.quoteVolumeCoverage,1);
+ assert.equal(result.assumptions.marketImpactTested,true);
+ assert.ok(result.scenarios[1].spreadMultiplier>result.scenarios[0].spreadMultiplier);
+ assert.ok(result.scenarios[2].impactCoefficientBps>result.scenarios[1].impactCoefficientBps);
+});
+test("cost stress does not claim liquidity impact was tested without order size and quote volume",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{impactCoefficientBps:12});
+ assert.equal(result.assumptions.marketImpactTested,false);
+ assert.equal(result.assumptions.quoteVolumeCoverage,0);
+});
+
+
+test("strategy analysis forwards measured execution-cost inputs into holdout stress",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
+ assert.match(source,/\.\.\.costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents/);
+});
+
+
+test("paper runner parses quote-currency candle turnover for liquidity impact estimates",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/quoteVolume:Number\(row\[7\]\)/);
+ assert.match(runner,/function executionImpactRate\(candle, notional\)/);
+ assert.match(runner,/notional \/ candle\.quoteVolume/);
+});
+test("paper runner includes spread and market impact in entry, exit and open-position marks",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/const entryExecutionCostRate = SLIP \+ bookSpreadRate \+ bookImpactRate/);
+ assert.match(runner,/executePaperExit\(s,p,p\.take,"Take-profit",candle,marketQuality,exitCostRates\)/);
+ assert.match(runner,/const estimatedExit = candle\.close/);
+ assert.match(runner,/const executableMark = candle\.close/);
+ assert.match(runner,/updatePosition\(s, p, candle, candleMarketQuality\)/);
+ assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*candleMarketQuality, candle, entryRegime, executionFill\)/);
+});
+test("cost research labels current spread as a proxy rather than historical spread data",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const spreadSource=historicalSpreadCoverage===1\?"historical_candle_data"/);
+});
+
+
+test("production cost approval fails closed when quote-volume coverage is insufficient",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.assumptions.spreadDataProvided,true);
+ assert.equal(result.assumptions.marketImpactTested,false);
+ assert.equal(result.passed,false);
+ assert.match(result.reason,/kotasyon hacmi/);
+});
+
+
+test("futures cost approval fails closed without sufficient historical funding observations",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,
+  requireLiquidityImpact:true,requireFundingData:true,fundingEvents:[]
+ });
+ assert.equal(result.assumptions.fundingDataPass,false);
+ assert.equal(result.assumptions.fundingStressPass,false);
+ assert.equal(result.passed,false);
+ assert.match(result.reason,/fonlama geçmişi yetersiz/);
+});
+test("futures cost stress adds a doubled-funding scenario when observations exist",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const fundingEvents=[1,2,3].map((n)=>({time:n*10000000,rate:0.0001}));
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  spreadRate:0.0008,orderNotionalQuote:1000,impactCoefficientBps:12,
+  requireLiquidityImpact:true,requireFundingData:true,fundingEvents
+ });
+ assert.equal(result.assumptions.fundingDataPass,true);
+ const doubled=result.scenarios.find(x=>x.id==="funding_2x");
+ assert.ok(doubled);
+ assert.equal(result.assumptions.fundingStressPass,doubled.trades>=5&&doubled.netReturn>0&&doubled.profitFactor>=1.05&&doubled.maxDrawdown<=0.05);
+});
+
+
+test("negative spread inputs are not accepted as execution evidence",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close,quoteVolume:250000};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"spot",{
+  spreadRate:-0.001,orderNotionalQuote:1000,impactCoefficientBps:12,requireLiquidityImpact:true
+ });
+ assert.equal(result.assumptions.spreadDataProvided,false);
+ assert.equal(result.passed,false);
+});
+
+
+test("paper account equity marks positions at conservative executable exit value",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(runner,/function equity\(s\)[\s\S]*const exitCost = Number\.isFinite\(p\.estimatedExitCostRate\)/);
+ assert.match(runner,/const executableUnrealized = \(executableExit - p\.entry\) \* p\.qty \* direction/);
+ assert.match(runner,/return sum \+ p\.margin \+ executableUnrealized - estimatedExitFee/);
+});
+test("paper runner persists executable exit cost and dashboard uses it in floating PnL",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ const dashboard=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(runner,/p\.estimatedExitCostRate = SLIP \+ extraExecutionCostRate/);
+ assert.match(dashboard,/const executableExit=mark\*/);
+ assert.match(dashboard,/const executableExit=current\*/);
+ assert.match(dashboard,/qty\*executableExit\*0\.001/);
+ assert.match(dashboard,/Tahmini çıkış maliyeti/);
+});
+
+test("walk-forward uses execution costs in training and forward validation",()=>{
+ const bars=Array.from({length:1800},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const result=engine.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3,
+  costOptions:{feeRate:0.001,slippageRate:0.0003}});
+ assert.equal(result.ready,true);
+ assert.ok(result.folds.length>=3);
+ const selected=result.folds.filter(fold=>fold.selectedStrategy);
+ assert.ok(selected.every(fold=>Number.isFinite(fold.trainingReturn)&&Number.isFinite(fold.validationReturn)));
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/backtest\(training,cfg,kind,cfg\.slow\+16,trainFunding,options\.costOptions\|\|\{\}\)/);
+ assert.match(source,/backtest\(validationInput,best\.cfg,kind,testStart-Math\.max\(0,testStart-warmup\),testFunding,options\.costOptions\|\|\{\}\)/);
+});
+
+test("range mean-reversion candidates only signal in a confirmed range regime",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const config=Strategy.configs.find(item=>item.mode==="range");
+ assert.ok(config);
+ const lower=Array.from({length:120},(_,i)=>100+(i%2?0.3:-0.3));
+ lower[119]=99.4;
+ assert.equal(Strategy.classifyMarketRegime(lower),"range");
+ assert.equal(Strategy.signalAt(lower,lower.length-1,config,"spot"),"LONG");
+ const upper=Array.from({length:120},(_,i)=>100+(i%2?0.3:-0.3));
+ upper[119]=100.6;
+ assert.equal(Strategy.classifyMarketRegime(upper),"range");
+ assert.equal(Strategy.signalAt(upper,upper.length-1,config,"futures"),"SHORT");
+ const trending=Array.from({length:120},(_,i)=>100+i*0.1);
+ assert.notEqual(Strategy.classifyMarketRegime(trending),"range");
+ assert.equal(Strategy.signalAt(trending,trending.length-1,config,"futures"),null);
+});
+
+test("automatic strategy approval requires independent walk-forward consistency",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const walkForward = walkForwardResearch\(sample, kind, \{ fundingEvents, costOptions \}\)/);
+ assert.match(source,/costStress\.passed && walkForward\.passed/);
+ assert.match(source,/walkForward:\{ready:walkForward\.ready,passed:walkForward\.passed/);
+});
+
+
+test("funding mark-price liquidation is queued for a fresh order-book-backed exit",()=>{
+ const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ const start=runner.indexOf("async function processFunding");
+ const end=runner.indexOf("\nasync function main()",start);
+ assert.ok(start>=0&&end>start);
+ const funding=runner.slice(start,end);
+ assert.match(funding,/p\.pendingExit\s*=\s*\{reason:"Tahmini likidasyon"/);
+ assert.doesNotMatch(funding,/recordClose\(s,\s*p,\s*mark,\s*"Tahmini likidasyon"/);
+ assert.match(runner,/if\(p\.pendingExit\)[\s\S]*executePaperExit\(s,p,pending\.referencePrice/);
+});
+
+
+test("paper runner derives floating PnL from spread and quote-volume impact costs",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const now=Date.now();
+ const position={id:"spot-BTCUSDT",kind:"spot",symbol:"BTCUSDT",side:"LONG",qty:10,notional:1000,
+  margin:1000,initialMargin:1000,fee:1,fundingPaid:0,entry:100,referenceEntryPrice:100,
+  stop:90,take:110,entryCostBreakdown:{slippage:0,spread:0,impact:0},riskBudgetCash:10,
+  opened:new Date(now-1000).toISOString(),leverage:1};
+ const state={spot:0,futures:0,positions:[position],history:[],auditTrail:[],lastClosedCandle:{}};
+ const candle={time:now-300000,open:100,high:101,low:99,close:100,quoteVolume:1000};
+ Paper.updatePosition(state,position,candle,{spreadPct:0.02});
+ const expectedExitCostRate=0.0003+0.01+0.0012;
+ assert.ok(Math.abs(position.estimatedExitCostRate-expectedExitCostRate)<1e-12);
+ const expectedExecutableExit=100*(1-expectedExitCostRate);
+ assert.ok(Math.abs(position.unrealized-(expectedExecutableExit-100)*10)<1e-9);
+ assert.equal(state.history.length,0);
 });

@@ -18,9 +18,136 @@
   const ok=Number.isFinite(spread)&&spread>=0.00015&&decision.qualityPass===true;
   return {name:"Sinyal analisti",ok,reason:ok?"Sinyal ve doğrulama kalitesi yeterli":"Sinyal gücü veya doğrulama puanı yetersiz"};
  }
+ function scanCandidate(closes,side,marketQuality){
+  const a=Array.isArray(closes)?closes:[];
+  if(a.length<60||!["LONG","SHORT"].includes(side))
+   return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
+  const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
+  if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
+   return {name:"Coin tarayıcı",ok:false,score:0,reason:"Trend verisi geçersiz"};
+  const spread=(fast-slow)/slow;
+  const aligned=side==="LONG"?spread>0.00025:spread< -0.00025;
+  const recent=a.slice(-13);
+  let alignedMoves=0,totalMoves=0;
+  for(let i=1;i<recent.length;i++){
+   const move=recent[i]-recent[i-1];
+   if(move!==0){totalMoves++;if((side==="LONG"&&move>0)||(side==="SHORT"&&move<0))alignedMoves++;}
+  }
+  const consistency=totalMoves?alignedMoves/totalMoves:0;
+  const returns=[];
+  for(let i=Math.max(1,a.length-20);i<a.length;i++)returns.push(Math.log(a[i]/a[i-1]));
+  const mean=returns.reduce((sum,x)=>sum+x,0)/(returns.length||1);
+  const volatility=Math.sqrt(returns.reduce((sum,x)=>sum+(x-mean)**2,0)/(returns.length||1));
+  const trendScore=aligned?35:0;
+  const momentumScore=35*consistency;
+  const stabilityScore=Number.isFinite(volatility)?30*Math.max(0,1-volatility/0.008):0;
+  const score=Math.round(Math.max(0,Math.min(100,trendScore+momentumScore+stabilityScore)));
+  const liquidity=marketQuality&&Number.isFinite(marketQuality.turnover24h)?marketQuality.turnover24h:0;
+  const spreadPct=marketQuality&&Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:null;
+  const snapshotAgeMs=marketQuality&&Number.isFinite(marketQuality.snapshotAt)?Date.now()-marketQuality.snapshotAt:Infinity;
+  const snapshotFresh=snapshotAgeMs>=0&&snapshotAgeMs<=90000;
+  const liquidityOk=!!(marketQuality&&marketQuality.eligible===true&&snapshotFresh&&liquidity>=2000000&&Number.isFinite(spreadPct)&&spreadPct<=0.002);
+  const ok=aligned&&score>=55&&liquidityOk;
+  const reason=!marketQuality?"Likidite verisi yok; yeni giriş engellendi":!snapshotFresh?"Likidite verisi 90 saniyeden eski veya zaman damgası geçersiz":!liquidityOk?"24 saatlik hacim veya alış-satış makası uygun değil":ok?"Trend, momentum ve likidite tarama eşiklerini geçti":"Coin tarama puanı düşük; trend/momentum uyumu veya volatilite uygun değil";
+  return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
+   volatility,turnover24h:liquidity,spreadPct,reason};
+ }
+ function counterThesisAgent(closes,side){
+  const name="Karşı-tez araştırmacısı";
+  if(!Array.isArray(closes)||closes.length<20||!["LONG","SHORT"].includes(side))
+   return {name,ok:false,reason:"Karşı-tez için yeterli ve geçerli fiyat verisi yok"};
+  const recent=closes.slice(-13);
+  let adverse=0,observed=0,adverseMagnitude=0,totalMagnitude=0;
+  for(let i=1;i<recent.length;i++){
+   const before=recent[i-1],after=recent[i];
+   if(!Number.isFinite(before)||!Number.isFinite(after)||before<=0||after<=0)
+    return {name,ok:false,reason:"Karşı-tez verisinde geçersiz fiyat bulundu"};
+   const move=Math.log(after/before);
+   if(Math.abs(move)<0.00001)continue;
+   observed++;totalMagnitude+=Math.abs(move);
+   const against=side==="LONG"?move<0:move>0;
+   if(against){adverse++;adverseMagnitude+=Math.abs(move);}
+  }
+  if(observed<8)return {name,ok:false,reason:"Son 12 mumda karşı-tez için en az 8 anlamlı fiyat hareketi yok",observed};
+  const adverseRatio=adverse/observed;
+  const adverseMagnitudeRatio=totalMagnitude?adverseMagnitude/totalMagnitude:0;
+  const blocked=adverseRatio>=0.75&&adverseMagnitudeRatio>=0.65;
+  return {name,ok:!blocked,adverseMoves:adverse,observedMoves:observed,
+   adverseRatio,adverseMagnitudeRatio,
+   reason:blocked?"Son fiyat hareketlerinin sıklığı ve büyüklüğü işlem yönüne güçlü biçimde karşı; sinyal veto edildi":
+    "Son fiyat hareketleri sinyale karşı yeterince güçlü bir kanıt oluşturmuyor"};
+ }
+ function crossExchangeAgent(marketQuality){
+  const name="Bağımsız borsa doğrulayıcı";
+  if(!marketQuality||marketQuality.crossExchangeValid!==true)
+   return {name,ok:false,reason:"Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi"};
+  const divergence=Number(marketQuality.crossExchangeDivergencePct);
+  if(!Number.isFinite(divergence)||divergence>0.005)
+   return {name,ok:false,reason:"Bağımsız borsa fiyat farkı %0,5 sınırını aşıyor"};
+  return {name,ok:true,divergencePct:divergence,reason:"Bağımsız borsa fiyatı güncel ve OKX ile uyumlu"};
+ }
+ function executionAgent(marketQuality,executionFill){
+  const name="Emir yürütme denetçisi";
+  const book=marketQuality&&marketQuality.orderBook;
+  if(!book||!Number.isFinite(book.timestamp)||!Number.isFinite(book.spreadPct)||
+     !Number.isFinite(book.depthQuote)||book.depthQuote<=0)
+   return {name,ok:false,reason:"Güncel ve ölçülebilir emir defteri derinliği yok"};
+  const ageMs=Date.now()-book.timestamp;
+  if(ageMs<0||ageMs>15000||book.spreadPct>0.002||
+     !Number.isFinite(book.requestLatencyMs)||book.requestLatencyMs<0||book.requestLatencyMs>5000)
+   return {name,ok:false,reason:"Emir defteri eski, veri RTT 5 saniyeyi aşıyor veya spread %0,2 sınırını geçiyor",
+    snapshotAgeMs:ageMs,spreadPct:book.spreadPct,requestLatencyMs:book.requestLatencyMs};
+  if(!executionFill||executionFill.accepted!==true||!Number.isFinite(executionFill.fillRatio)||executionFill.fillRatio<0.8)
+   return {name,ok:false,reason:"Simüle edilen yürütme en az %80 dolum eşiğini geçemedi",
+    fillRatio:executionFill&&executionFill.fillRatio};
+  return {name,ok:true,reason:"Emir defteri derinliği ve kısmi dolum eşiği uygun",
+   fillRatio:executionFill.fillRatio,depthQuote:book.depthQuote,spreadPct:book.spreadPct,snapshotAgeMs:ageMs};
+ }
+ function performanceAnalyst(decision,history,kind){
+  const name="Performans analisti";
+  if(!decision||!decision.id)return {name,ok:false,reason:"Performans için strateji kimliği yok"};
+  const candidates=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false);
+  const invalidRecords=candidates.filter(t=>!Number.isFinite(t.net)||!Number.isFinite(t.returnPct)||
+    t.returnPct<=-1||!Number.isFinite(Date.parse(t.closed||""))).length;
+  if(invalidRecords>0)return {name,ok:false,ready:false,samples:candidates.length,invalidRecords,
+    reason:"Strateji paper geçmişinde eksik veya geçersiz işlem kaydı var; performans onayı reddedildi"};
+  const rows=candidates.sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)).slice(-30);
+  if(rows.length<10)return {name,ok:true,ready:false,samples:rows.length,
+    reason:"Gerçek paper işlem geçmişinde en az 10 örnek bekleniyor; bu kapı henüz veto üretmiyor"};
+  let wins=0,losses=0,net=0,equity=1,peak=1,maxDrawdown=0;
+  for(const trade of rows){
+    net+=trade.net;
+    if(trade.net>0)wins+=trade.net;else if(trade.net<0)losses+=Math.abs(trade.net);
+    equity*=1+trade.returnPct;
+    peak=Math.max(peak,equity);
+    maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:1);
+  }
+  const profitFactor=losses>0?wins/losses:wins>0?Infinity:0;
+  const passed=net>0&&profitFactor>=1.1&&maxDrawdown<=0.05;
+  return {name,ok:passed,ready:true,samples:rows.length,net,profitFactor,maxDrawdown,
+    reason:passed?"Son paper işlemlerinde net sonuç, kâr faktörü ve düşüş eşiği uygun":
+      "Son paper işlemlerinde net sonuç, kâr faktörü veya düşüş eşiği başarısız"};
+ }
+ function skepticAgent(decision){
+  const name="Şüpheci denetçi";
+  if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
+  if(decision.fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
+  const trades=Number(decision.trades),pf=Number(decision.profitFactor),dd=Number(decision.maxDrawdown);
+  const net=Number(decision.netReturn),sample=Number(decision.sampleSize),validation=Number(decision.validationSize);
+  if(!decision.qualityPass)return {name,ok:false,reason:decision.reason||"Bağımsız doğrulama kalite eşiğini geçmedi"};
+  if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
+  if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
+  if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
+  if(!Number.isFinite(net)||net<=0.001)return {name,ok:false,reason:"Masraf sonrası doğrulama getirisi anlamlı pozitif değil"};
+  if(!Number.isFinite(sample)||sample<1200||!Number.isFinite(validation)||validation<100)
+   return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
+  return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
+   validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
+ }
  function riskAgent(profile,context){
   if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
   if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
+  if(context.sameMarketPosition)return {name:"Risk koruyucusu",ok:false,reason:"Aynı coin ve piyasa türünde zaten açık sanal pozisyon var"};
   if(!profile||profile.tooVolatile)return {name:"Risk koruyucusu",ok:false,reason:"Volatilite riski yüksek"};
   if(Number.isFinite(context.openRiskPct)&&Number.isFinite(context.maxOpenRiskPct)&&context.openRiskPct>=context.maxOpenRiskPct)return {name:"Risk koruyucusu",ok:false,reason:"Toplam açık risk bütçesi dolu"};
   return {name:"Risk koruyucusu",ok:true,reason:"Akış, volatilite ve pozisyon riski uygun"};
@@ -61,13 +188,49 @@
   return {name:"Hata öğrenme ajanı",ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
    samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
  }
+
+ function anomalyAgent(bars){
+  const name="Anomali ve manipülasyon denetçisi";
+  if(!Array.isArray(bars)||bars.length<25)return {name,ok:false,reason:"Hacim anomalisi için en az 25 mum gerekli"};
+  const sample=bars.slice(-25);
+  if(sample.some(b=>!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0||b.high<b.low||b.open<b.low||b.open>b.high||b.close<b.low||b.close>b.high))
+   return {name,ok:false,reason:"Mum/hacim verisi eksik veya geçersiz; yeni giriş reddedildi"};
+  const baseline=sample.slice(0,24).map(b=>b.volume).sort((x,y)=>x-y);
+  const median=baseline[Math.floor(baseline.length/2)];
+  const last=sample[24], volumeRatio=last.volume/median;
+  const ranges=sample.slice(0,24).map(b=>(b.high-b.low)/b.close).sort((x,y)=>x-y);
+  const medianRange=ranges[Math.floor(ranges.length/2)];
+  const rangePct=(last.high-last.low)/last.close;
+  const rangeRatio=medianRange>0?rangePct/medianRange:0;
+  const blocked=volumeRatio>=8&&rangeRatio>=2.5;
+  return {name,ok:!blocked,volumeRatio,rangeRatio,rangePct,
+   reason:blocked?"Hacim ve mum aralığı birlikte olağandışı; olası haber/manipülasyon hareketi nedeniyle giriş veto edildi":"Hacim ve mum aralığında kritik eşzamanlı anomali yok"};
+ }
+ function portfolioRiskAgent(context){
+  const name="Portföy korelasyon denetçisi";
+  const exposure=Number(context&&context.correlatedOpenRiskPct);
+  const limit=Number(context&&context.maxCorrelatedRiskPct);
+  if(!Number.isFinite(exposure)||!Number.isFinite(limit)||limit<=0)
+   return {name,ok:false,reason:"Korelasyon bazlı portföy riski hesaplanamadı; yeni giriş reddedildi"};
+  const ok=exposure<limit;
+  return {name,ok,correlatedOpenRiskPct:exposure,maxCorrelatedRiskPct:limit,
+   reason:ok?"Yüksek korelasyonlu aynı yönlü açık risk sınır içinde":"Yüksek korelasyonlu aynı yönlü pozisyon riski sınırı dolu"};
+ }
  function review(input){
   const {decision,closes,kind,history,profile,context={}}=input||{};
   const agents=[
+   scanCandidate(closes,decision&&decision.side,context.marketQuality),
+   crossExchangeAgent(context.marketQuality),
+   executionAgent(context.marketQuality,context.executionFill),
    regimeAgent(closes,decision&&decision.side),
    signalAgent(decision,closes),
    riskAgent(profile,context),
-   criticAgent(decision,history,kind,context)
+   criticAgent(decision,history,kind,context),
+   performanceAnalyst(decision,history,kind),
+   counterThesisAgent(closes,decision&&decision.side),
+   portfolioRiskAgent(context),
+   anomalyAgent(context.marketBars),
+   skepticAgent(decision)
   ];
   const allowed=agents.every(a=>a.ok);
   return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
@@ -81,6 +244,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent,performanceAnalyst};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);

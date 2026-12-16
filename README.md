@@ -38,11 +38,11 @@ Cihazdaki canlı WebSocket taraması uygulama açıkken çalışır. Arka plan b
 
 
 ## Strateji araştırma motoru
-Motor son 300 kapanmış mumu kullanarak üç EMA/RSI varyantını karşılaştırır. Sinyaller, testte sonraki mum fiyatından değerlendirilir; komisyon, kayma, stop-loss ve take-profit varsayımları dahildir. En az üç tamamlanmış test işlemi yoksa sistem varsayılan EMA 9/21 varyantına döner. Bu basit araştırma/backtest modülüdür; makine öğrenmesi veya kâr garantisi değildir.
+Motor en fazla 1.800 kapanmış mumu kullanarak 15 deterministik araştırma adayını karşılaştırır: dokuz EMA/RSI trend devam varyantı, üç Bollinger-z-skoru/RSI ortalamaya dönüş varyantı ve üç önceki yatay sıkışma aralığından volatilite kırılımı varyantı. Ortalamaya dönüş ve kırılım adayları yalnızca girişten önceki kapanmış mumlarla yatay rejim doğrulandığında sinyal üretebilir; Spot uzun yönle, Futures uzun/kısa yönlerle test edilir. Sinyaller sonraki mum açılışında değerlendirilir; komisyon, kayma, spread, kotasyon hacmine bağlı tahmini piyasa etkisi, stop-loss, take-profit ve mevcutsa fonlama maliyeti testlere dahil edilir. Bu parametre araması deterministik araştırmadır; makine öğrenmesi veya kâr garantisi değildir.
 
 
 ### Ayrı doğrulama penceresi
-Strateji varyantları, son 300 mumun ilk %60'ı dışında kalan son %40'lık bölümde (indikatör ısınma geçmişi korunarak) puanlanır. Spot ve Futures için ayrı mum serileri ve ayrı strateji panelleri kullanılır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş fill varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
+Strateji seçimi, en az 1.200 mumluk örneklemde ilk %60 eğitim ve sonraki %40 doğrulama pencerelerini ayırır; ayrıca 600 mum eğitim / 200 mum ileri test / 200 mum adım varsayılanlarıyla en az üç ayrık walk-forward katı aranır. Her katmanda parametreler yalnızca geçmiş eğitim penceresinde seçilir; daha sonraki test penceresi bağımsız değerlendirilir. Spot ve Futures ayrı araştırılır. Üretim adayı onayı ayrıca maliyet stresini, en az iki yeterli örnekli piyasa rejimini ve çok ajanlı risk/kanıt denetimini geçmek zorundadır. Bu ayrım geçmişe aşırı uyumu azaltmaya yardımcı olur; küçük örneklem, piyasa rejimi değişimi ve basitleştirilmiş dolum varsayımları nedeniyle sonuçlar yine de güvenilir gelecek tahmini değildir.
 
 
 ## Risk and performance controls
@@ -92,3 +92,27 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - Uygulama yeniden görünür olduğunda kopmuş WebSocket bağlantıları kontrollü biçimde yeniden kurulur; aynı piyasa akışı için yinelenen yeniden bağlanma zamanlayıcıları temizlenir.
 - Uygulama kapalıyken veya askıya alınmışken gerçekleşen ve gözlemlenemeyen Futures fonlama tahsilatları sonradan uydurulmaz; bu dönemlerin fonlama kaydı eksik kalabilir.
 - Piyasa verisi sağlayıcısı, ağ, cihaz veya tarayıcı kısıtları nedeniyle fiyat akışında kesinti olabilir. Uygulama arka planda veya kapalıyken 7/24 çalışma garantisi yoktur.
+
+
+## İleri dönem kârlılık kanıtı ve denetim izi
+- Backtest ve sanal işlem sonuçları gerçek para kârı olarak sunulmaz. Sunucu botu yalnızca OKX herkese açık piyasa verileriyle sanal dolum simülasyonu yapar.
+- İleri dönem doğrulama dönemi, denetim izinin ilk oluşturulduğu tarihte başlar; bu tarihten önceki geçmiş işlemler kanıt örneklemine dahil edilmez.
+- Her yeni kapanmış sanal işlem, önceki kaydın SHA-256 özetiyle zincirlenen bir denetim kaydına yazılır. Zincir doğrulaması bozulursa kârlılık kanıtı geçersiz sayılır.
+- İleri dönem kârlılık durumu ancak en az 90 gün ve hem Spot hem Futures için en az 100 kapanmış işlem biriktikten sonra değerlendirilebilir. Her piyasa türü için net sonuç pozitif, kâr faktörü en az 1,20 ve işlem serisi azami düşüşü en fazla %10 olmalıdır.
+- Bu eşikler geçilse bile sonuç yalnızca canlı piyasa verisiyle yürütülen ileri dönem paper trading kanıtıdır; gerçek borsa dolumlarını, likidite etkisini veya gerçek para kârlılığını kanıtlamaz. Gerçek para performansı ancak doğrulanabilir borsa emir/dolum ekstresi ve hesap hareketleriyle ayrıca denetlenebilir.
+
+
+### Forward evidence integrity
+- The 90-day profitability gate fails closed if any in-window closed trade for a market is missing a finite net result or a finite per-trade return in the valid range (> -100%). Such records are counted as invalid and prevent that market from passing; they are not silently skipped when calculating the evidence threshold.
+- Drawdown is calculated from the complete ordered per-trade return sequence. A missing return must never be interpreted as zero drawdown.
+
+## Order-book-aware paper execution and independent price checks
+- The server paper runner reads the top 20 OKX order-book levels for each scanned market. Spot quantities are converted from base units to quote notional; linear Futures contract sizes are converted using public instrument contract-value metadata. Unsupported contract-value currencies fail closed for new entries.
+- Marketable paper orders walk the executable side of the book across price levels. Entry fills require at least 80% of requested quote notional; any unfilled remainder is cancelled and only the filled quantity/notional is opened. Exit and simulated liquidation fills consume available depth; partially closed positions retain their unfilled remainder, proportional margin, fees, funding, risk budget, and entry-cost attribution. Partial execution slices stay in the hash-chained audit trail but do not count as separate trades: only a fully closed position is aggregated into one performance/evidence sample.
+- Book snapshots must be no older than 15 seconds and must correspond to the signal candle close (no more than 60 seconds after it). Current order-book prices are never applied to historical candles; unavailable or stale depth prevents new entries.
+- Binance's public aggregate-trades endpoint supplies the latest independent Spot/Futures trade price and its actual trade timestamp. The timestamp must be no older than 90 seconds and its price must be within 0.5% of the OKX order-book midpoint. Missing, stale, or divergent reference data vetoes new entries through the cross-exchange verifier.
+- An eleventh deterministic agent audits order-book freshness (<=15 seconds), public-data request RTT (<=5 seconds), spread, executable depth, and the simulated fill ratio; it independently blocks entries that do not meet the 80% minimum fill rule.
+- A twelfth sample-aware performance analyst evaluates each strategy's own Spot/Futures paper history after ten closed trades, requiring positive net PnL, profit factor >=1.10, and drawdown <=5%. It fails closed on malformed records and waits without vetoing while the sample is immature.
+- Each research pass persists the top eight strategy candidates plus the selected fallback when it falls outside that ranking, with training score, trade count, net return, profit factor, drawdown, historical-learning adjustment, and selected-candidate flag. The dashboard surfaces the leading candidates and the selected fallback for the most recently evaluated market so a single chosen strategy is not a black box.
+- The dashboard reports all twelve agent verdicts and veto reasons, the independent-price check, simulated fill ratio, filled notional, cancelled remainder, order-book snapshot age, and measured public-data request round-trip time. This is market-data retrieval latency, not a measurement of private order-routing or matching-engine execution latency.
+- These controls improve paper-execution realism; they do not reproduce queue priority, hidden liquidity, private order-routing latency, or guaranteed live fills.
