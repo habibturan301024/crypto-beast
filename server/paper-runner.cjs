@@ -8,8 +8,8 @@ const Strategy = require("../strategy-engine.js");
 const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "BCHUSDT", "SUIUSDT", "NEARUSDT"];
-const FEE = 0.001, SLIP = 0.0003, RISK = 0.01, DAILY_STOP = 0.03;
-const MAX_TRADES_PER_DAY = 30, MAX_POSITIONS = 2;
+const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015;
+const MAX_TRADES_PER_DAY = 4, MAX_POSITIONS = 1;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -88,7 +88,7 @@ function riskReason(s) {
   const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
   if (loss >= DAILY_STOP) return "Günlük %3 sanal zarar sınırı";
   if (tradeCount(s) >= MAX_TRADES_PER_DAY) return "Günlük 30 işlem sınırı";
-  if (lossStreak(s) >= 3) return "Arka arkaya 3 kayıp";
+  if (lossStreak(s) >= 2) return "Arka arkaya 3 kayıp";
   return null;
 }
 function recordClose(s, p, price, reason, forcedFee = 0) {
@@ -132,9 +132,9 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null) 
   const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
   const riskCash = Math.max(0, currentEquity * RISK);
   const qtyByRisk = riskCash / (price * stopPct);
-  const maxNotional = balance * (kind === "futures" ? 2 : 0.25);
+  const maxNotional = balance * (kind === "futures" ? 1 : 0.25);
   const notional = Math.min(qtyByRisk * price, maxNotional);
-  const leverage = kind === "futures" ? 2 : 1, margin = notional / leverage;
+  const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
   if (notional < 5 || balance < margin) return;
   const entry = price * (side === "LONG" ? 1 + SLIP : 1 - SLIP);
   const qty = notional / price, fee = notional * FEE;
