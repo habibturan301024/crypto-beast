@@ -79,7 +79,7 @@
     } catch (error) {
       showError("Sunucu durumu alınamadı: " + error.message);
       if ($("remoteBotErrors")) $("remoteBotErrors").textContent = "Sunucu işlem/pozisyon verisi yüklenemedi; boş veri gibi gösterilmiyor. Sonraki otomatik denemede yeniden kontrol edilecek.";
-      for(const id of ["remotePositions","remoteHistory","remotePerformance"]){const node=$(id);if(node)node.innerHTML="<div class=\\"empty-state\\">Sunucu verisi şu anda alınamıyor. Bağlantı yeniden denenecek.</div>";}
+      for(const id of ["remotePositions","remoteHistory","remotePerformance"]){const node=$(id);if(node)node.innerHTML='<div class="empty-state">Sunucu verisi şu anda alınamıyor. Bağlantı yeniden denenecek.</div>';}
     }
   }
   refresh();
