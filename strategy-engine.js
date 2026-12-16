@@ -13,7 +13,7 @@
     { id: "EMA 14/35 · RSI 44–64", fast: 14, slow: 35, longMin: 44, longMax: 64, shortMin: 36, shortMax: 56 },
     { id: "EMA 6/28 · RSI 50–70", fast: 6, slow: 28, longMin: 50, longMax: 70, shortMin: 30, shortMax: 50 },
     { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 },
-    { id: "Range MR · BB20 z1.4 RSI≤48", mode:"range", fast:5, slow:20, rangeWindow:20, entryZ:1.4, longRsiMax:48, shortRsiMin:52 },
+    { id: "Range MR · BB20 z1.4 RSI≤48", mode:"range", fast:5, slow:20, rangeWindow:20, entryZ:1.4, longRsiMax:48, shortRsiMin:50 },
     { id: "Range MR · BB24 z1.6 RSI≤45", mode:"range", fast:6, slow:24, rangeWindow:24, entryZ:1.6, longRsiMax:45, shortRsiMin:55 },
     { id: "Range MR · BB30 z1.8 RSI≤42", mode:"range", fast:8, slow:30, rangeWindow:30, entryZ:1.8, longRsiMax:42, shortRsiMin:58 }
   ];
