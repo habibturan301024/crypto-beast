@@ -1165,7 +1165,8 @@ test("paper runner parses quote-currency candle turnover for liquidity impact es
 test("paper runner includes spread and market impact in entry, exit and open-position marks",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
  assert.match(runner,/const entryExecutionCostRate = SLIP \+ spreadRate \/ 2 \+ executionImpactRate\(candle,notional\)/);
- assert.match(runner,/extraExecutionCostRate\);/);
+ assert.match(runner,/recordClose\(s, p, p\.take, "Take-profit", 0, candle\.time, exitCostRates\)/);
+ assert.match(runner,/const estimatedExit = candle\.close/);
  assert.match(runner,/const executableMark = candle\.close/);
  assert.match(runner,/updatePosition\(s, p, candle, marketQuality\)/);
  assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*marketQuality, candle\)/);
