@@ -15,6 +15,8 @@
     { id: "EMA 11/24 · RSI 43–63", fast: 11, slow: 24, longMin: 43, longMax: 63, shortMin: 37, shortMax: 57 }
   ];
   const FEE = 0.001, SLIP = 0.0003;
+  const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
+  const MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15;
   function riskProfile(closes) {
     const sample = closes.slice(-21);
     if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: false };
@@ -171,8 +173,8 @@
   }
   const CANDLE_MS_FOR_TEST = 5 * 60 * 1000;
   function analyze(input, kind, tradeHistory = [], fundingEvents = []) {
-    const sample = normalizeBars(input).slice(-300);
-    if (sample.length < 80) return { ready:false, id:"Veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0 };
+    const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
+    if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES };
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
     const ranked = CONFIGS.map(cfg => {
@@ -188,7 +190,8 @@
         score:trainingStats.score + learningAdjustment };
     }).sort((a,b)=>b.score-a.score);
     const best = ranked[0];
-    const hasTrainingEvidence = Number.isFinite(best.score);
+    const hasTrainingEvidence = Number.isFinite(best.score) && best.trainingStats.trades >= MIN_TRAINING_TRADES &&
+      best.trainingStats.netReturn > 0.001 && best.trainingStats.profitFactor >= 1.15 && best.trainingStats.maxDrawdown <= 0.04;
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
     const chosen = hasTrainingEvidence ? best : fallback;
     const cfg = chosen.cfg;
@@ -196,22 +199,24 @@
     const validation = sample.slice(Math.max(0, split - warmup));
     const validationStart = Math.max(0, split - warmup);
     const validationStats = backtest(validation, cfg, kind, split - validationStart, fundingEvents);
-    const hasEvidence = hasTrainingEvidence && validationStats.trades >= 5;
+    const hasEvidence = hasTrainingEvidence && validationStats.trades >= MIN_VALIDATION_TRADES;
     const learningPass = chosen.learningTrades < 5 || chosen.learningAvgReturn > 0;
     const qualityPass = hasEvidence && validationStats.netReturn > 0.001 &&
-      validationStats.profitFactor >= 1.2 && validationStats.maxDrawdown <= 0.035 && learningPass;
+      validationStats.profitFactor >= 1.25 && validationStats.maxDrawdown <= 0.035 && learningPass;
     const signalProfile = riskProfile(closes);
     return { ready:true, id:cfg.id, side:qualityPass && !signalProfile.tooVolatile
         ? signalAt(closes, closes.length - 1, cfg, kind) : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
       trainingTrades:chosen.trainingStats.trades, trainingReturn:chosen.trainingStats.netReturn,
-      sampleSize:sample.length, validationSize:sample.length-split, validationStart:split,
+      sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, maxResearchCandles:MAX_RESEARCH_CANDLES,
+      validationSize:sample.length-split, validationStart:split, trainingMinTrades:MIN_TRAINING_TRADES, validationMinTrades:MIN_VALIDATION_TRADES,
       tested:ranked.length, adaptive:true, qualityPass, learningTrades:chosen.learningTrades,
       learningAvgReturn:chosen.learningAvgReturn, learningAdjustment:chosen.learningAdjustment,
       fallback:!hasTrainingEvidence,
       reason:!hasTrainingEvidence ? "Eğitim verisinde yeterli kanıt yok" :
-        validationStats.trades < 5 ? "Bağımsız doğrulama döneminde en az 5 işlem oluşmadı" :
+        !hasTrainingEvidence ? "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı" :
+        validationStats.trades < MIN_VALIDATION_TRADES ? "Bağımsız doğrulama döneminde en az 15 işlem oluşmadı" :
         !learningPass ? "Bu stratejinin gerçek sanal işlem sonuçları negatif" :
         !qualityPass ? "Bağımsız doğrulama kalitesi risk eşiğini geçmedi" :
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
