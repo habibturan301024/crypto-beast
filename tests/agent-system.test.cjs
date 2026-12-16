@@ -109,3 +109,23 @@ test("agent review exposes a complete and internally consistent decision count",
   assert.equal(result.approved, result.agents.filter(agent => agent.ok).length);
   assert.ok(result.agents.length >= 8);
 });
+
+test("OHLCV anomaly gate rejects impossible candle geometry", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:101, low:99, close:100, volume:100, time:i
+  }));
+  bars[24] = {open:100, high:99, low:101, close:100, volume:100, time:24};
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /geçersiz/);
+});
+
+test("OHLCV anomaly gate rejects candles whose close lies outside the range", () => {
+  const bars = Array.from({length:25}, (_, i) => ({
+    open:100, high:101, low:99, close:100, volume:100, time:i
+  }));
+  bars[24].close = 102;
+  const result = agents.anomalyAgent(bars);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /geçersiz/);
+});
