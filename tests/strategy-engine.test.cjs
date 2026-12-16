@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v26/);
+  assert.match(sw, /crypto-beast-v27/);
 });
 
 
@@ -406,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v26/);
+  assert.match(sw, /crypto-beast-v27/);
 });
 
 
@@ -506,4 +506,19 @@ test("dashboard renders detailed local and background positions, histories and p
   assert.match(remote, /data\.history/);
   assert.match(runner, /qty:p\.qty/);
   assert.match(runner, /p\.markPrice = mark/);
+});
+
+
+test("background dashboard falls back across public state mirrors and separates local/server position counts", () => {
+  const fs = require("node:fs");
+  const remote = fs.readFileSync(require("node:path").join(__dirname, "../server-status.js"), "utf8");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+  assert.ok(remote.includes("cdn.jsdelivr.net/gh/habibturan301024/crypto-beast@bot-state/bot-state.json"));
+  assert.ok(remote.includes("Array.isArray(candidate.positions)"));
+  assert.ok(remote.includes("data.history.length"));
+  assert.ok(remote.includes("data.positions.length"));
+  assert.match(remote, /Sunucu verisi şu anda alınamıyor/);
+  assert.ok(app.includes("dataset.localCount=String(state.positions.length)"));
+  assert.match(html, /Cihaz: 0 · Sunucu: —/);
 });

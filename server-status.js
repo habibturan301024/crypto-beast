@@ -1,6 +1,9 @@
 (() => {
   "use strict";
-  const endpoint = "https://raw.githubusercontent.com/habibturan301024/crypto-beast/bot-state/bot-state.json";
+  const endpoints = [
+    "https://raw.githubusercontent.com/habibturan301024/crypto-beast/bot-state/bot-state.json",
+    "https://cdn.jsdelivr.net/gh/habibturan301024/crypto-beast@bot-state/bot-state.json"
+  ];
   const $ = id => document.getElementById(id);
   const money = n => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n) || 0).toFixed(2);
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -33,6 +36,8 @@
     ].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış sunucu işlemi yok.</div>';
     const performance=$("remotePerformance");if(performance)performance.innerHTML=statMarkup(stats(history));
     const updated=$("remotePositionUpdated");if(updated)updated.textContent="Sunucu pozisyon ve işlem verisi · Son güncelleme: "+date(data.lastRunAt)+" · Yaklaşık 5 dakikalık arka plan döngüsü.";
+    const localCount=Number($("openCount")?.dataset.localCount||0);
+    const count=$("openCount");if(count){count.dataset.remoteCount=String(positions.length);count.textContent="Cihaz: "+localCount+" · Sunucu: "+positions.length;}
   }
   function showError(message) {
     const status = $("remoteBotStatus");
@@ -40,9 +45,17 @@
   }
   async function refresh() {
     try {
-      const response = await fetch(endpoint + "?t=" + Date.now(), { cache: "no-store" });
-      if (!response.ok) throw new Error("Sunucu durumu henüz yayımlanmadı.");
-      const data = await response.json();
+      let data=null,lastError=null;
+      for(const endpoint of endpoints){
+        try{
+          const response=await fetch(endpoint+"?t="+Date.now(),{cache:"no-store",mode:"cors"});
+          if(!response.ok)throw new Error("HTTP "+response.status);
+          const candidate=await response.json();
+          if(!candidate||!Array.isArray(candidate.positions)||!Array.isArray(candidate.history))throw new Error("Sunucu kayıt biçimi geçersiz");
+          data=candidate;break;
+        }catch(error){lastError=error;}
+      }
+      if(!data)throw new Error("Sunucu verisi alınamadı: "+(lastError?.message||"bilinmeyen hata"));
       const metrics = data.metrics || {};
       renderRemoteDetails(data);
       const lastRunMs = Date.parse(data.lastRunAt || "");
@@ -58,14 +71,15 @@
         ? new Date(data.lastRunAt).toLocaleString("tr-TR") : "Henüz çalışmadı";
       $("remoteBotEquity").textContent = money(metrics.equity ?? 100);
       $("remoteBotPnl").textContent = money(metrics.pnl ?? 0);
-      $("remoteBotTrades").textContent = String(metrics.closedTrades ?? 0);
-      $("remoteBotOpen").textContent = String(metrics.openPositions ?? 0);
+      $("remoteBotTrades").textContent = String(data.history.length);
+      $("remoteBotOpen").textContent = String(data.positions.length);
       $("remoteBotErrors").textContent = Array.isArray(data.errors) && data.errors.length
         ? data.errors.join(" · ") : "Veri akışı hatası bildirilmedi.";
       $("remoteBotErrors").className = "note " + (data.errors && data.errors.length ? "red" : "muted");
     } catch (error) {
       showError("Sunucu durumu alınamadı: " + error.message);
-      if ($("remoteBotErrors")) $("remoteBotErrors").textContent = "Sonraki otomatik denemede yeniden kontrol edilecek.";
+      if ($("remoteBotErrors")) $("remoteBotErrors").textContent = "Sunucu işlem/pozisyon verisi yüklenemedi; boş veri gibi gösterilmiyor. Sonraki otomatik denemede yeniden kontrol edilecek.";
+      for(const id of ["remotePositions","remoteHistory","remotePerformance"]){const node=$(id);if(node)node.innerHTML='<div class="empty-state">Sunucu verisi şu anda alınamıyor. Bağlantı yeniden denenecek.</div>';}
     }
   }
   refresh();
