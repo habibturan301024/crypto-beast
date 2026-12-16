@@ -151,3 +151,10 @@ test("accounting reconciliation detects malformed open positions without mutatio
  const s=Paper.fresh(),p={...samplePosition(),kind:"futures"};s.positions.push(p);p.qty=NaN;const before=structuredClone(s);
  const r=Paper.reconcileAccounting(s);assert.equal(r.valid,false);assert.ok(r.issues.some(x=>/Invalid qty/.test(x)));assert.deepEqual(s,before);
 });
+
+test("accounting reconciliation accepts legacy closed history without fabricating audit evidence",()=>{
+ const s=Paper.fresh(),p=samplePosition();s.positions.push(p);Paper.recordClose(s,p,102,"legacy fixture");
+ const legacy=s.history[0];delete legacy.executionCosts;delete legacy.positionClosed;delete legacy.positionId;s.auditTrail=[];
+ const r=Paper.reconcileAccounting(s);assert.equal(r.valid,true,r.issues.join("; "));
+ assert.equal(r.history.legacyUnverifiedRecords,1);assert.equal(r.audit.records,0);
+});
