@@ -62,7 +62,13 @@
     const learningSummary=(trainedRows.length
       ? " · Geçmiş eğitim: "+trainedRows.length+" pazar, "+historicalTrades+" sanal işlem, "+historicalLosses+" zarar, "+blockedPatterns+" tekrarlayan zarar örüntüsü"
       : " · Geçmiş eğitim için yeterli mum verisi bekleniyor")+regimeSummary;
-    $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||9)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+learningSummary;
+    const executionSummary=data.agentDecisions
+      ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid?"uyumlu":"doğrulanamadı")+
+          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")):"")+
+        (data.agentDecisions.executionFill?(" · Emir dolumu: "+(data.agentDecisions.executionFill.fillRatio*100).toFixed(1)+"% · gerçekleşen "+money(data.agentDecisions.executionFill.filledNotional)+
+          (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")):"")
+      : "";
+    $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||10)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+executionSummary+learningSummary;
     $("remotePositions").innerHTML=positions.length?positions.map(p=>{
       const dir=p.side==="LONG"?1:-1, current=Number(p.markPrice)||Number(p.entry), qty=Number(p.qty)||0;
       const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
