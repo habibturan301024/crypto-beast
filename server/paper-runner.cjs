@@ -256,6 +256,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false) {
   s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
 async function processFunding(s) {
+  s.errors = Array.isArray(s.errors) ? s.errors : [];
   const now = Date.now();
   const positions = s.positions.filter(p => p.kind === "futures");
   await Promise.all(positions.map(async p => {
