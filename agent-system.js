@@ -46,7 +46,7 @@
   const spreadPct=marketQuality&&Number.isFinite(marketQuality.spreadPct)?marketQuality.spreadPct:null;
   const snapshotAgeMs=marketQuality&&Number.isFinite(marketQuality.snapshotAt)?Date.now()-marketQuality.snapshotAt:Infinity;
   const snapshotFresh=snapshotAgeMs>=0&&snapshotAgeMs<=90000;
-  const liquidityOk=!!(marketQuality&&marketQuality.eligible===true&&snapshotFresh&&liquidity>=2000000&&Number.isFinite(spreadPct)&&spreadPct<=0.002);
+  const liquidityOk=!!(marketQuality&&marketQuality.eligible===true&&snapshotFresh&&liquidity>=2000000&&Number.isFinite(spreadPct)&&spreadPct>=0&&spreadPct<=0.002);
   const ok=aligned&&score>=55&&liquidityOk;
   const reason=!marketQuality?"Likidite verisi yok; yeni giriş engellendi":!snapshotFresh?"Likidite verisi 90 saniyeden eski veya zaman damgası geçersiz":!liquidityOk?"24 saatlik hacim veya alış-satış makası uygun değil":ok?"Trend, momentum ve likidite tarama eşiklerini geçti":"Coin tarama puanı düşük; trend/momentum uyumu veya volatilite uygun değil";
   return {name:"Coin tarayıcı",ok,score,trendStrength:spread,momentumConsistency:consistency,
