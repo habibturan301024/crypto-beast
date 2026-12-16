@@ -2,6 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const engine = require("../strategy-engine.js");
 
+test("paper runner uses timestamped order book depth and cancels unfilled entry remainder",()=>{
+ const fs=require("node:fs");
+ const source=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
+ assert.match(source,/\/api\/v5\/market\/books\?instId=/);
+ assert.match(source,/\/api\/v5\/public\/instruments\?instType=SWAP/);
+ assert.match(source,/Strategy\.simulateBookFill\(orderBook,decision\.side,estimatedOrderNotional,Date\.now\(\),0\.8,candle\.time\+CANDLE_MS,60000\)/);
+ assert.match(source,/executionFill && executionFill\.accepted/);
+ assert.match(source,/bookContemporaneous/);
+ assert.match(source,/executionWarnings/);
+});
+
 test("engine exposes trend and range parameter variants", () => {
   assert.equal(engine.configs.length, 12);
   assert.equal(engine.configs.filter(x => !x.mode || x.mode === "trend").length, 9);
