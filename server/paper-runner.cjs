@@ -111,6 +111,50 @@ async function fetchOlderCandles(kind, symbol, beforeTime) {
   return parseCandleRows(payload, symbol).filter(c => c.time < beforeTime);
 }
 
+async function fetchOrderBook(kind, symbol) {
+  const instId=symbol.replace(/USDT$/,"-USDT")+(kind==="futures"?"-SWAP":"");
+  let contractValue=1,contractValueCurrency=symbol.replace(/USDT$/,"");
+  if(kind==="futures"){
+    const instrumentPayload=await getJson("https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId="+instId);
+    const instrument=instrumentPayload.data&&instrumentPayload.data[0];
+    if(instrumentPayload.code!=="0"||!instrument) throw new Error("Futures contract metadata unavailable for "+instId);
+    contractValue=Number(instrument.ctVal);
+    contractValueCurrency=String(instrument.ctValCcy||"");
+    if(!Number.isFinite(contractValue)||contractValue<=0||
+       ![symbol.replace(/USDT$/,""),"USDT"].includes(contractValueCurrency))
+      throw new Error("Unsupported or invalid Futures contract value currency for "+instId);
+  }
+  const payload=await getJson("https://www.okx.com/api/v5/market/books?instId="+instId+"&sz=20");
+  const data=payload.data&&payload.data[0];
+  if(payload.code!=="0"||!data||!Array.isArray(data.bids)||!Array.isArray(data.asks))
+    throw new Error("Order book unavailable for "+instId);
+  const timestamp=Number(data.ts),ageMs=Date.now()-timestamp;
+  if(!Number.isFinite(timestamp)||ageMs<0||ageMs>15000)
+    throw new Error("Order book snapshot is stale or has an invalid timestamp for "+instId);
+  const convert=(rows)=>{
+    const levels=[];
+    for(const row of rows){
+      if(!Array.isArray(row))continue;
+      const price=Number(row[0]),size=Number(row[1]);
+      if(!Number.isFinite(price)||price<=0||!Number.isFinite(size)||size<=0)continue;
+      const quoteNotional=kind==="spot"?size*price:
+        contractValueCurrency==="USDT"?size*contractValue:size*contractValue*price;
+      if(Number.isFinite(quoteNotional)&&quoteNotional>0)levels.push({price,quoteNotional});
+    }
+    return levels;
+  };
+  const bids=convert(data.bids),asks=convert(data.asks);
+  if(!bids.length||!asks.length)throw new Error("Order book has no convertible quote depth for "+instId);
+  bids.sort((a,b)=>b.price-a.price);asks.sort((a,b)=>a.price-b.price);
+  if(bids[0].price>=asks[0].price)throw new Error("Order book is crossed or locked for "+instId);
+  const midPrice=(bids[0].price+asks[0].price)/2;
+  const spreadPct=(asks[0].price-bids[0].price)/midPrice;
+  const bidDepthQuote=bids.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
+  const askDepthQuote=asks.slice(0,10).reduce((sum,x)=>sum+x.quoteNotional,0);
+  return {valid:true,instId,timestamp,bids,asks,midPrice,spreadPct,bidDepthQuote,askDepthQuote,
+    depthQuote:Math.min(bidDepthQuote,askDepthQuote),contractValue,contractValueCurrency};
+}
+
 function correlation(a,b){
   if(!Array.isArray(a)||!Array.isArray(b))return null;
   const bm=new Map(b.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x.close]));
@@ -289,7 +333,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
     if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, exitCostRates);
   }
 }
-function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null, entryRegime = "unknown") {
+function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null, entryRegime = "unknown", executionFill = null) {
   if (s.paused || riskReason(s)) return;
   if (kind === "spot" && side !== "LONG") return;
   const wallet = kind === "spot" ? "spot" : "futures";
@@ -303,18 +347,23 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const roundTripCostRate = 2*(FEE+SLIP) + spreadRate + 2*impactReserveRate;
   const sizing = Strategy.calculatePositionSize({equity:currentEquity,balance,price,stopPct,openRiskCash,
     riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,walletCapFraction,roundTripCostRate,minNotional:5});
-  if (!sizing) return;
-  const notional = sizing.notional, qty = sizing.qty;
+  if (!sizing || (executionFill && executionFill.accepted !== true)) return;
+  const notional = executionFill ? Math.min(sizing.notional,executionFill.filledNotional) : sizing.notional;
+  const qty = executionFill ? notional/executionFill.averagePrice : sizing.qty;
+  if (!(notional>0) || !(qty>0)) return;
   const leverage = kind === "futures" ? 1 : 1, margin = notional / leverage;
   if (balance < margin) return;
-  const entryCostBreakdown = {slippage:notional*SLIP,spread:notional*spreadRate/2,impact:notional*executionImpactRate(candle,notional)};
-  const entryExecutionCostRate = SLIP + spreadRate / 2 + executionImpactRate(candle,notional);
-  const entry = price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
+  const bookSpreadRate=executionFill?executionFill.spreadPct/2:spreadRate/2;
+  const bookImpactRate=executionFill?executionFill.impactRate:executionImpactRate(candle,notional);
+  const entryCostBreakdown = {slippage:notional*SLIP,spread:notional*bookSpreadRate,impact:notional*bookImpactRate};
+  const entryExecutionCostRate = SLIP + bookSpreadRate + bookImpactRate;
+  const entry = executionFill ? executionFill.averagePrice*(side==="LONG"?1+SLIP:1-SLIP) :
+    price * (side === "LONG" ? 1 + entryExecutionCostRate : 1 - entryExecutionCostRate);
   const fee = notional * FEE;
   if (balance < margin + fee) return;
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
-    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash, entryExecutionCostRate, referenceEntryPrice:price, entryCostBreakdown, fundingPaid: 0, unrealized: 0,
+    notional, margin, leverage, fee, initialMargin: margin, riskBudgetCash:sizing.riskBudgetCash*(notional/sizing.notional), entryExecutionCostRate, referenceEntryPrice:executionFill?executionFill.midPrice:price, entryCostBreakdown, fundingPaid: 0, unrealized: 0,
     markPrice: price, stopPct, takePct: stopPct * 1.8, entryContext, entryRegime,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
@@ -328,9 +377,13 @@ async function fetchFundingHistory(symbol) {
     .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
 }
 async function processMarket(s, kind, symbol, allowHistoryBackfill = false, marketQuality = null) {
-  const [rows, fundingEvents] = await Promise.all([
-    fetchCandles(kind, symbol), kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([])
+  const [rows, fundingEvents, orderBook] = await Promise.all([
+    fetchCandles(kind, symbol),
+    kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([]),
+    fetchOrderBook(kind,symbol).catch(error=>{s.errors.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
   ]);
+  marketQuality={...(marketQuality||{}),orderBook,
+    spreadPct:orderBook?orderBook.spreadPct:(marketQuality&&marketQuality.spreadPct)};
   const key = kind + ":" + symbol;
   s.ohlc = s.ohlc || {};
   const storedBars = Array.isArray(s.ohlc[key]) ? s.ohlc[key] : [];
@@ -383,9 +436,15 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
         const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
           context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
+        const executionFill=decision.side&&orderBook?
+          Strategy.simulateBookFill(orderBook,decision.side,estimatedOrderNotional,Date.now(),0.8,candle.time+CANDLE_MS,60000):null;
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
-          strategyId:decision.id, qualityPass:decision.qualityPass,
+          strategyId:decision.id, qualityPass:decision.qualityPass, orderBook:orderBook?{valid:true,spreadPct:orderBook.spreadPct,
+            depthQuote:orderBook.depthQuote,snapshotAgeMs:Date.now()-orderBook.timestamp}:null,
+          executionFill:executionFill?{accepted:executionFill.accepted,fillRatio:executionFill.fillRatio,
+            filledNotional:executionFill.filledNotional,cancelledNotional:executionFill.cancelledNotional,
+            averagePrice:executionFill.averagePrice,reason:executionFill.reason}:null,
           historicalLearning:decision.historicalLearning||null, regimePerformance:decision.regimePerformance||null };
         s.strategyLearning = s.strategyLearning || {};
         s.strategyLearning[key] = { at:new Date().toISOString(), kind, symbol, strategyId:decision.id,
@@ -393,9 +452,9 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           historicalLearning:decision.historicalLearning||null };
         const learningKeys = Object.keys(s.strategyLearning);
         if (learningKeys.length > 30) for (const oldKey of learningKeys.slice(0, learningKeys.length-30)) delete s.strategyLearning[oldKey];
-        if (decision.side && review.allowed) {
+        if (decision.side && review.allowed && executionFill && executionFill.accepted) {
           const entryRegime = Strategy.classifyMarketRegime(workingBars.slice(0,-1).map(bar=>bar.close));
-          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle, entryRegime);
+          openPosition(s, kind, symbol, decision.side, candle.close, profile, decision.id, candle.time + CANDLE_MS, Agents.captureContext(closes, decision.side, profile), marketQuality, candle, entryRegime, executionFill);
         }
       }
     }
