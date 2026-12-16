@@ -135,6 +135,34 @@
   return {name:"Hata öğrenme ajanı",ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
    samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
  }
+
+ function anomalyAgent(bars){
+  const name="Anomali ve manipülasyon denetçisi";
+  if(!Array.isArray(bars)||bars.length<25)return {name,ok:false,reason:"Hacim anomalisi için en az 25 mum gerekli"};
+  const sample=bars.slice(-25);
+  if(sample.some(b=>!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0))
+   return {name,ok:false,reason:"Mum/hacim verisi eksik veya geçersiz; yeni giriş reddedildi"};
+  const baseline=sample.slice(0,24).map(b=>b.volume).sort((x,y)=>x-y);
+  const median=baseline[Math.floor(baseline.length/2)];
+  const last=sample[24], volumeRatio=last.volume/median;
+  const ranges=sample.slice(0,24).map(b=>(b.high-b.low)/b.close).sort((x,y)=>x-y);
+  const medianRange=ranges[Math.floor(ranges.length/2)];
+  const rangePct=(last.high-last.low)/last.close;
+  const rangeRatio=medianRange>0?rangePct/medianRange:0;
+  const blocked=volumeRatio>=8&&rangeRatio>=2.5;
+  return {name,ok:!blocked,volumeRatio,rangeRatio,rangePct,
+   reason:blocked?"Hacim ve mum aralığı birlikte olağandışı; olası haber/manipülasyon hareketi nedeniyle giriş veto edildi":"Hacim ve mum aralığında kritik eşzamanlı anomali yok"};
+ }
+ function portfolioRiskAgent(context){
+  const name="Portföy korelasyon denetçisi";
+  const exposure=Number(context&&context.correlatedOpenRiskPct);
+  const limit=Number(context&&context.maxCorrelatedRiskPct);
+  if(!Number.isFinite(exposure)||!Number.isFinite(limit)||limit<=0)
+   return {name,ok:false,reason:"Korelasyon bazlı portföy riski hesaplanamadı; yeni giriş reddedildi"};
+  const ok=exposure<limit;
+  return {name,ok,correlatedOpenRiskPct:exposure,maxCorrelatedRiskPct:limit,
+   reason:ok?"Yüksek korelasyonlu aynı yönlü açık risk sınır içinde":"Yüksek korelasyonlu aynı yönlü pozisyon riski sınırı dolu"};
+ }
  function review(input){
   const {decision,closes,kind,history,profile,context={}}=input||{};
   const agents=[
@@ -144,6 +172,8 @@
    riskAgent(profile,context),
    criticAgent(decision,history,kind,context),
    counterThesisAgent(closes,decision&&decision.side),
+   portfolioRiskAgent(context),
+   anomalyAgent(context.marketBars),
    skepticAgent(decision)
   ];
   const allowed=agents.every(a=>a.ok);
@@ -158,6 +188,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
