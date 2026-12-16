@@ -233,20 +233,25 @@
     const elapsedDays = Number.isFinite(start) ? Math.max(0,(now-start)/86400000) : 0;
     const markets = {};
     for (const kind of ["spot","futures"]) {
-      const rows=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&
-        Number.isFinite(Number(t.net))&&Number.isFinite(Date.parse(t.closed||""))&&Date.parse(t.closed)>=start)
+      const candidates=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&
+        Number.isFinite(Date.parse(t.closed||""))&&Number.isFinite(start)&&Date.parse(t.closed)>=start);
+      const invalidRecords=candidates.filter(t=>!Number.isFinite(Number(t.net))||
+        !Number.isFinite(Number(t.returnPct))||Number(t.returnPct)<=-1).length;
+      const rows=candidates.filter(t=>Number.isFinite(Number(t.net))&&
+        Number.isFinite(Number(t.returnPct))&&Number(t.returnPct)>-1)
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
       let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
       for(const trade of rows){
         const value=Number(trade.net);net+=value;
         if(value>0)gains+=value;else if(value<0)losses+=Math.abs(value);
         const pct=Number(trade.returnPct);
-        if(Number.isFinite(pct)&&pct>-1){curve*=1+pct;peak=Math.max(peak,curve);drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);}
+        curve*=1+pct;peak=Math.max(peak,curve);
+        drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
       }
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
-      const passed=enough&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
-      markets[kind]={trades:rows.length,net,profitFactor,drawdown,sampleReady:enough,passed};
+      const passed=enough&&invalidRecords===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
+      markets[kind]={trades:rows.length,invalidRecords,net,profitFactor,drawdown,sampleReady:enough&&invalidRecords===0,passed};
     }
     const ready=Number.isFinite(start)&&elapsedDays>=minimumDays&&
       markets.spot.trades>=minimumTrades&&markets.futures.trades>=minimumTrades;
