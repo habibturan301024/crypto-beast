@@ -342,7 +342,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
       !exitCostRates || typeof exitCostRates !== "object" ||
       (exitCostRates.spreadRate !== undefined && (!Number.isFinite(exitCostRates.spreadRate) || exitCostRates.spreadRate < 0)) ||
       (exitCostRates.impactRate !== undefined && (!Number.isFinite(exitCostRates.impactRate) || exitCostRates.impactRate < 0)) ||
-      (p.fundingPaid !== undefined && (!Number.isFinite(p.fundingPaid) || p.fundingPaid < 0))) return null;
+      (p.fundingPaid !== undefined && !Number.isFinite(p.fundingPaid))) return null;
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
@@ -682,9 +682,10 @@ async function processFunding(s, errors = []) {
       for (const settlement of settlements) {
         const realizedRate = Number(settlement.realizedRate ?? settlement.fundingRate);
         if (!Number.isFinite(realizedRate)) continue;
-        const rawPayment = Strategy.fundingPayment(p, mark, realizedRate);
-        const payment = rawPayment > 0 ? Math.min(rawPayment, p.margin) : rawPayment;
-        p.margin = Math.max(0, p.margin - payment);
+        const payment = Strategy.fundingPayment(p, mark, realizedRate);
+        if (!Number.isFinite(payment)) throw new Error("Invalid realized funding payment for " + instId);
+        // Keep collateral unchanged; signed funding is tracked once as a liability/credit
+        // and settled against the wallet when the position closes.
         p.fundingPaid = (p.fundingPaid || 0) + payment;
         p.lastFundingTime = Number(settlement.fundingTime);
       }
