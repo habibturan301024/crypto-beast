@@ -260,24 +260,33 @@ function verifyAuditTrail(records) {
   }
   return {valid:true,records:records.length,head:previousHash};
 }
-function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}) {
+function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}, closeQty = p.qty) {
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
   }
+  const originalQty=p.qty;
+  const quantity=Number.isFinite(closeQty)?Math.min(originalQty,Math.max(0,closeQty)):originalQty;
+  const fraction=originalQty>0?quantity/originalQty:0;
+  if(!(fraction>0))return null;
+  const closedNotional=p.notional*fraction;
+  const releasedMargin=p.margin*fraction;
+  const allocatedInitialMargin=(p.initialMargin??p.margin)*fraction;
+  const allocatedEntryFee=p.fee*fraction;
   const direction = p.side === "LONG" ? 1 : -1;
   const exitSlipRate = SLIP;
   const exitSpreadRate = Number.isFinite(exitCostRates.spreadRate) && exitCostRates.spreadRate >= 0 ? exitCostRates.spreadRate : 0;
   const exitImpactRate = Number.isFinite(exitCostRates.impactRate) && exitCostRates.impactRate >= 0 ? exitCostRates.impactRate : 0;
   const totalExitCost = exitSlipRate + exitSpreadRate + exitImpactRate;
   const exit = price * (p.side === "LONG" ? 1 - totalExitCost : 1 + totalExitCost);
-  const realizedGross = (exit - p.entry) * p.qty * direction;
+  const realizedGross = (exit - p.entry) * quantity * direction;
   const benchmarkEntry = Number.isFinite(p.referenceEntryPrice) ? p.referenceEntryPrice : p.entry;
-  const gross = (price - benchmarkEntry) * p.qty * direction;
-  const entryBreakdown = p.entryCostBreakdown || {};
+  const gross = (price - benchmarkEntry) * quantity * direction;
+  const originalBreakdown = p.entryCostBreakdown || {};
+  const entryBreakdown = Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*fraction]));
   const entryRateTotal = (Number(entryBreakdown.slippage)||0)+(Number(entryBreakdown.spread)||0)+(Number(entryBreakdown.impact)||0);
-  const entryCostTotal = Math.max(0,(p.entry-benchmarkEntry)*p.qty*direction);
-  const exitCostTotal = Math.max(0,(price-exit)*p.qty*direction);
+  const entryCostTotal = Math.max(0,(p.entry-benchmarkEntry)*quantity*direction);
+  const exitCostTotal = Math.max(0,(price-exit)*quantity*direction);
   const entryScale = entryRateTotal>0 ? entryCostTotal/entryRateTotal : 0;
   const exitRateTotal = exitSlipRate+exitSpreadRate+exitImpactRate;
   const exitScale = exitRateTotal>0 ? exitCostTotal/exitRateTotal : 0;
@@ -289,22 +298,49 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const exitImpact = exitImpactRate*exitScale;
   const executionCostBreakdown = {entrySlippage,entrySpread,entryImpact,exitSlippage,exitSpread,exitImpact};
   const executionCosts = Object.values(executionCostBreakdown).reduce((sum,value)=>sum+value,0);
-  const exitFee = forcedFee || p.qty * exit * FEE;
-  const fees = p.fee + exitFee;
-  const fundingPaid = p.fundingPaid || 0;
+  const exitFee = forcedFee || quantity * exit * FEE;
+  const fees = allocatedEntryFee + exitFee;
+  const fundingPaid = (p.fundingPaid || 0)*fraction;
   const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
-  s[wallet] += Math.max(0, p.margin + realizedGross - exitFee);
+  s[wallet] += Math.max(0, releasedMargin + realizedGross - exitFee);
   const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
-    notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage,
-    returnPct:p.notional>0?net/p.notional:0, entry:benchmarkEntry, entryFill:p.entry, exit, exitReference:price,
+    notional:closedNotional, qty:quantity, margin:allocatedInitialMargin, leverage:p.leverage,
+    returnPct:closedNotional>0?net/closedNotional:0, entry:benchmarkEntry, entryFill:p.entry, exit, exitReference:price,
     gross, realizedGross, fees, executionCosts, executionCostBreakdown, fundingPaid, net, reason, opened:p.opened,
     closed:new Date().toISOString(), entryContext:p.entryContext||null, regime:p.entryRegime||"unknown" };
   closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
   s.history.unshift(closedTrade);
   s.history = s.history.slice(0, 100);
   appendAuditRecord(s,closedTrade);
-  s.positions = s.positions.filter(x => x.id !== p.id);
+  if(fraction>=1-1e-9){
+    s.positions = s.positions.filter(x => x.id !== p.id);
+  }else{
+    p.qty=originalQty-quantity;
+    p.notional=Math.max(0,p.notional-closedNotional);
+    p.margin=Math.max(0,p.margin-releasedMargin);
+    p.initialMargin=Math.max(0,(p.initialMargin??p.margin)-allocatedInitialMargin);
+    p.fee=Math.max(0,p.fee-allocatedEntryFee);
+    p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
+    p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
+    p.entryCostBreakdown=Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*(1-fraction)]));
+  }
+  return closedTrade;
+}
+function executePaperExit(s,p,referencePrice,reason,candle,marketQuality,exitCostRates,forcedFee=0){
+  const book=marketQuality&&marketQuality.orderBook;
+  if(book&&candle&&Number.isFinite(candle.time)){
+    const closeSide=p.side==="LONG"?"SHORT":"LONG";
+    const requestedNotional=p.qty*book.midPrice;
+    const fill=Strategy.simulateBookFill(book,closeSide,requestedNotional,Date.now(),0.000001,
+      candle.time+CANDLE_MS,60000);
+    if(fill.filledQty>0&&fill.fillRatio>0){
+      const closeQty=Math.min(p.qty,fill.filledQty);
+      return recordClose(s,p,fill.midPrice,reason,forcedFee*(closeQty/p.qty),candle.time,
+        {spreadRate:fill.spreadPct/2,impactRate:fill.impactRate},closeQty);
+    }
+  }
+  return recordClose(s,p,referencePrice,reason,forcedFee,candle&&candle.time,exitCostRates);
 }
 function executionImpactRate(candle, notional) {
   if (!candle || !Number.isFinite(candle.quoteVolume) || candle.quoteVolume <= 0 ||
@@ -329,11 +365,11 @@ function updatePosition(s, p, candle, marketQuality = null) {
   const stopHit = direction === 1 ? candle.low <= p.stop : candle.high >= p.stop;
   const takeHit = direction === 1 ? candle.high >= p.take : candle.low <= p.take;
   if (stopHit) {
-    recordClose(s, p, p.stop, "Stop-loss", 0, candle.time, exitCostRates);
+    executePaperExit(s,p,p.stop,"Stop-loss",candle,marketQuality,exitCostRates);
     return;
   }
   if (takeHit) {
-    recordClose(s, p, p.take, "Take-profit", 0, candle.time, exitCostRates);
+    executePaperExit(s,p,p.take,"Take-profit",candle,marketQuality,exitCostRates);
     return;
   }
   const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
@@ -346,7 +382,7 @@ function updatePosition(s, p, candle, marketQuality = null) {
     const estimatedNet = (estimatedExit - p.entry) * p.qty * direction -
       p.fee - p.qty * estimatedExit * FEE - (p.fundingPaid || 0);
     // The time limit never forces a loss: wait for estimated net breakeven or better.
-    if (estimatedNet >= 0) recordClose(s, p, candle.close, "12 mum / 60 dakika süre sınırı", 0, candle.time, exitCostRates);
+    if (estimatedNet >= 0) executePaperExit(s,p,candle.close,"12 mum / 60 dakika süre sınırı",candle,marketQuality,exitCostRates);
   }
 }
 function openPosition(s, kind, symbol, side, price, profile, strategyId = null, openedAt = Date.now(), entryContext = null, marketQuality = null, candle = null, entryRegime = "unknown", executionFill = null) {
@@ -612,4 +648,5 @@ async function main() {
   console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
   if (errors.length === 10) process.exitCode = 1;
 }
-main().catch(e => { console.error(e); process.exitCode = 1; });
+if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
+module.exports={fresh,verifyAuditTrail,recordClose,executePaperExit,fetchOrderBook};
