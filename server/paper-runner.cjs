@@ -302,15 +302,25 @@ function reconcileAccounting(s) {
   if(!audit.valid) issues.push("Audit chain invalid: "+audit.reason);
   const terminal=new Map();
   if(audit.valid) for(const r of trail) if(r.trade&&r.trade.positionId&&r.trade.positionClosed===true) terminal.set(r.trade.positionId,r.trade);
-  let net=0,fees=0,funding=0;
+  let net=0,fees=0,funding=0,legacyUnverifiedRecords=0;
   for(const t of history){
     if(!t||typeof t!=="object"){issues.push("Malformed closed trade");continue;}
-    for(const k of ["net","gross","fees","executionCosts","fundingPaid"]) if(!finite(t[k])) issues.push("Invalid "+k+" in history");
-    if(["net","gross","fees","executionCosts","fundingPaid"].every(k=>finite(t[k]))){
-      if(!near(t.net,t.gross-t.fees-t.executionCosts-t.fundingPaid)) issues.push("Net P&L formula mismatch "+(t.positionId||t.symbol||"unknown"));
+    const legacy=!t.positionId&&t.positionClosed===undefined&&t.executionCosts===undefined;
+    const required=["net","gross","fees","fundingPaid"];
+    for(const k of required) if(!finite(t[k])) issues.push("Invalid "+k+" in history");
+    let executionCosts=t.executionCosts;
+    if(legacy&&required.every(k=>finite(t[k]))){
+      // Legacy history predates execution-cost and per-position audit fields.
+      // Infer only the arithmetic residual; never manufacture an audit record.
+      executionCosts=t.gross-t.fees-t.fundingPaid-t.net;
+      if(executionCosts < -1e-8) issues.push("Legacy net P&L residual is negative "+(t.symbol||"unknown"));
+      else legacyUnverifiedRecords++;
+    } else if(!finite(executionCosts)) issues.push("Invalid executionCosts in history");
+    if(required.every(k=>finite(t[k]))&&finite(executionCosts)){
+      if(!near(t.net,t.gross-t.fees-executionCosts-t.fundingPaid)) issues.push("Net P&L formula mismatch "+(t.positionId||t.symbol||"unknown"));
       net+=t.net;fees+=t.fees;funding+=t.fundingPaid;
     }
-    if(t.positionClosed!==true) issues.push("Non-final record in closed history");
+    if(t.positionClosed===false||(!legacy&&t.positionClosed!==true)) issues.push("Non-final record in closed history");
     if(t.positionId){
       const a=terminal.get(t.positionId);
       if(!a) issues.push("Missing terminal audit "+t.positionId);
@@ -321,7 +331,7 @@ function reconcileAccounting(s) {
   if(!finite(currentEquity)) issues.push("Equity is not finite");
   return {valid:issues.length===0,issues,wallets:{spot:s.spot,futures:s.futures},
     positions:{open:positions.length,spot:positions.filter(p=>p&&p.kind==="spot").length,futures:positions.filter(p=>p&&p.kind==="futures").length},
-    history:{closed:history.length,net,fees,fundingPaid:funding},equity:currentEquity,
+    history:{closed:history.length,net,fees,fundingPaid:funding,legacyUnverifiedRecords},equity:currentEquity,
     audit:{valid:audit.valid,records:audit.records,head:audit.head||null}};
 }
 function tradeCount(s) {
