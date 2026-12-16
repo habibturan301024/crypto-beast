@@ -443,7 +443,7 @@ test("forward profitability evidence refuses to certify until both markets pass 
  const trades=[];
  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
   kind,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
-  closed:new Date(start+i*86400000*0.9).toISOString()
+  closed:new Date(start+i*86400000*0.92).toISOString()
  });
  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
  assert.equal(result.status,"passed");
