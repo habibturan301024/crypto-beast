@@ -115,6 +115,13 @@ test("independent exchange agent accepts only verified divergence within 0.5 per
  assert.equal(excessive.ok,false);
 });
 
+test("independent exchange agent rejects null or non-numeric divergence despite a valid flag",()=>{
+ const missing=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:null});
+ assert.equal(missing.ok,false);
+ const textValue=agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:"0.001"});
+ assert.equal(textValue.ok,false);
+});
+
 test("execution auditor fails closed without fresh book depth or accepted partial fill",()=>{
  const missing=agents.executionAgent(null,null);
  assert.equal(missing.ok,false);
