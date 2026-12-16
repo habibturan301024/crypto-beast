@@ -95,6 +95,14 @@ test("regime attribution reports net performance and requires two sufficiently s
   assert.equal(sparse.ready,false);
   assert.equal(sparse.passed,false);
 });
+test("browser paper history separates reference gross PnL, slippage, fees and funding", () => {
+  const fs=require("node:fs");
+  const app=fs.readFileSync(require("node:path").join(__dirname,"../app.js"),"utf8");
+  assert.match(app,/referenceEntryPrice:price/);
+  assert.match(app,/executionCostBreakdown/);
+  assert.match(app,/gross-fees-executionCosts-fundingPaid/);
+  assert.match(app,/Kayma maliyeti/);
+});
 test("paper runner separates reference gross PnL, execution costs, fees and funding", () => {
   const fs=require("node:fs");
   const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
