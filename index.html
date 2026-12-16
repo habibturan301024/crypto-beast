@@ -41,6 +41,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:18p
 <div class="card"><div class="row"><h2>İşlem geçmişi</h2><span class="tag">SON 100 İŞLEM</span></div><div id="remoteHistory"><div class="empty-state">İşlem geçmişi yükleniyor…</div></div></div>
 <div class="card"><h2>Son karar</h2><p id="agentSummary" class="note">Botun son piyasa değerlendirmesi bekleniyor.</p></div>
 <footer>Crypto Beast · Sanal işlem · Gerçek para ve gerçek emir yoktur.</footer>
+<script src="./strategy-engine.js"></script>
 <script src="./server-status.js"></script>
 <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body></html>
