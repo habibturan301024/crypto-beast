@@ -97,7 +97,7 @@ function recordClose(s, p, price, reason, forcedFee = 0) {
   const wallet = p.kind === "spot" ? "spot" : "futures";
   s[wallet] += Math.max(0, p.margin + gross - exitFee);
   const closedTrade = { kind:p.kind, symbol:p.symbol, side:p.side, strategyId:p.strategyId||null,
-    notional:p.notional, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
+    notional:p.notional, qty:p.qty, margin:p.initialMargin??p.margin, leverage:p.leverage, returnPct:p.notional>0?net/p.notional:0, entry:p.entry, exit, gross,
     fees:p.fee+exitFee, fundingPaid:p.fundingPaid||0, net, reason, opened:p.opened,
     closed:new Date().toISOString() };
   closedTrade.diagnosis = Agents.reviewOutcome(closedTrade);
@@ -141,7 +141,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null) 
   s[wallet] -= margin + fee;
   s.positions.push({ id: kind + "-" + symbol + "-" + Date.now(), kind, symbol, side, strategyId, entry, qty,
     notional, margin, leverage, fee, initialMargin: margin, fundingPaid: 0, unrealized: 0,
-    stopPct, takePct: stopPct * 1.8,
+    markPrice: price, stopPct, takePct: stopPct * 1.8,
     stop: entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
     take: entry * (side === "LONG" ? 1 + stopPct * 1.8 : 1 - stopPct * 1.8),
     opened: new Date().toISOString() });
@@ -210,6 +210,7 @@ async function processFunding(s) {
       p.fundingPaid = (p.fundingPaid || 0) + payment;
       p.lastFundingTime = Number(settlement.fundingTime);
     }
+    p.markPrice = mark;
     p.fundingRate = rate;
     p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
     p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
