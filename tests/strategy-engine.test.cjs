@@ -55,9 +55,13 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  assert.match(source,/bookContemporaneous/);
  assert.match(source,/executionWarnings/);
  assert.match(source,/requestLatencyMs:Date\.now\(\)-requestStartedAt/);
+ assert.match(source,/researchCandidates:Array\.isArray\(decision\.researchCandidates\)/);
  assert.match(source,/executionFill, entryContext/);
+ const engineSource=fs.readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(engineSource,/researchCandidates:ranked\.slice\(0,8\)/);
  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
  assert.match(dashboard,/veri RTT/);
+ assert.match(dashboard,/topResearchCandidates/);
 });
 
 test("engine exposes trend, range and volatility-breakout research variants", () => {
