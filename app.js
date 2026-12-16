@@ -43,6 +43,13 @@ function load(){
  }catch{return fresh()}
 }
 function save(){try{state.schemaVersion=2;state.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state))}catch(e){log("Yerel kayıt yapılamadı: "+e.message)}}
+function resetPaperAccount(){
+ state=fresh();running=true;
+ for(const bucket of [lastSignal,lastEval,decisionCache,agentStatus,prices,candles,fundingRates,nextFundingTimes,markPrices,feedUpdated,markUpdated,staleNotice,reconnects])for(const key of Object.keys(bucket))delete bucket[key];
+ logs=[];
+ $("toggle").textContent="Botu durdur";
+ save();render();log("Bu cihazdaki 100 USD sanal hesap sıfırlandı. Sunucu hesabı ayrıdır.");
+}
 function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
 function log(s){const t=new Date().toLocaleTimeString("tr-TR");logs.unshift(t+" · "+s);logs=logs.slice(0,70);$("logs").innerHTML=logs.map(x=>`<div>${esc(x)}</div>`).join("")}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -239,7 +246,7 @@ function render(){
  $("history").innerHTML=state.history.length?state.history.slice(0,15).map(p=>`<div class="item"><div><b>${p.symbol} · ${p.side} · ${p.kind.toUpperCase()}</b><small>${new Date(p.closed).toLocaleString("tr-TR")} · ${p.reason} · ${esc(p.diagnosis||"Analiz bekliyor")}</small></div><b class="${p.net>=0?"green":"red"}">${money(p.net)}</b></div>`).join(""):'<div class="muted">Henüz işlem yok.</div>';
 }
 $("toggle").onclick=()=>{running=!running;state.paused=!running;$("toggle").textContent=running?"Botu durdur":"Botu başlat";save();log(running?"Bot taramaya devam ediyor.":"Bot kullanıcı tarafından durduruldu.")};
-$("reset").onclick=()=>{if(!confirm("100 USD sanal hesap ve işlem geçmişi sıfırlansın mı?"))return;state=fresh();running=true;$("toggle").textContent="Botu durdur";save();render();log("Sanal hesap sıfırlandı.")};
+$("reset").addEventListener("click",resetPaperAccount);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){save()}else{updateConn();render()}});
 window.addEventListener("pagehide",save);
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});

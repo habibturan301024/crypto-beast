@@ -227,7 +227,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v23/);
+  assert.match(sw, /crypto-beast-v24/);
 });
 
 
@@ -406,7 +406,7 @@ test("PWA loads and caches the multi-agent coordinator", () => {
   assert.match(html, /agent-system\.js/);
   assert.match(html, /agentSummary/);
   assert.match(sw, /agent-system\.js/);
-  assert.match(sw, /crypto-beast-v23/);
+  assert.match(sw, /crypto-beast-v24/);
 });
 
 
@@ -461,4 +461,15 @@ test("optimizer demands stronger out-of-sample evidence before a new entry", () 
   assert.match(source, /stats\.profitFactor >= 1\.2/);
   assert.match(source, /stats\.maxDrawdown <= 0\.035/);
   assert.match(source, /volatility > 0\.008/);
+});
+
+
+test("manual account reset clears all local paper state and immediately redraws", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function resetPaperAccount\(\)/);
+  assert.match(app, /state=fresh\(\);running=true/);
+  assert.match(app, /lastSignal,lastEval,decisionCache,agentStatus,prices,candles/);
+  assert.match(app, /addEventListener\("click",resetPaperAccount\)/);
+  assert.doesNotMatch(app, /\$\("reset"\)\.onclick/);
 });
