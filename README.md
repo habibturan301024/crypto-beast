@@ -92,3 +92,11 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 - Uygulama yeniden görünür olduğunda kopmuş WebSocket bağlantıları kontrollü biçimde yeniden kurulur; aynı piyasa akışı için yinelenen yeniden bağlanma zamanlayıcıları temizlenir.
 - Uygulama kapalıyken veya askıya alınmışken gerçekleşen ve gözlemlenemeyen Futures fonlama tahsilatları sonradan uydurulmaz; bu dönemlerin fonlama kaydı eksik kalabilir.
 - Piyasa verisi sağlayıcısı, ağ, cihaz veya tarayıcı kısıtları nedeniyle fiyat akışında kesinti olabilir. Uygulama arka planda veya kapalıyken 7/24 çalışma garantisi yoktur.
+
+
+## İleri dönem kârlılık kanıtı ve denetim izi
+- Backtest ve sanal işlem sonuçları gerçek para kârı olarak sunulmaz. Sunucu botu yalnızca OKX herkese açık piyasa verileriyle sanal dolum simülasyonu yapar.
+- İleri dönem doğrulama dönemi, denetim izinin ilk oluşturulduğu tarihte başlar; bu tarihten önceki geçmiş işlemler kanıt örneklemine dahil edilmez.
+- Her yeni kapanmış sanal işlem, önceki kaydın SHA-256 özetiyle zincirlenen bir denetim kaydına yazılır. Zincir doğrulaması bozulursa kârlılık kanıtı geçersiz sayılır.
+- İleri dönem kârlılık durumu ancak en az 90 gün ve hem Spot hem Futures için en az 100 kapanmış işlem biriktikten sonra değerlendirilebilir. Her piyasa türü için net sonuç pozitif, kâr faktörü en az 1,20 ve işlem serisi azami düşüşü en fazla %10 olmalıdır.
+- Bu eşikler geçilse bile sonuç yalnızca canlı piyasa verisiyle yürütülen ileri dönem paper trading kanıtıdır; gerçek borsa dolumlarını, likidite etkisini veya gerçek para kârlılığını kanıtlamaz. Gerçek para performansı ancak doğrulanabilir borsa emir/dolum ekstresi ve hesap hareketleriyle ayrıca denetlenebilir.
