@@ -591,7 +591,7 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
   assert.match(runner, /ohlc: x\.ohlc \|\| \{\}/);
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /workingBars\.push\(candle\)/);
-  assert.match(runner, /Strategy\.analyze\(s\.ohlc\[key\], kind, s\.history, fundingEvents\)/);
+  assert.match(runner, /Strategy\.analyze\(workingBars, kind, s\.history, fundingEvents\)/);
   assert.match(runner, /12 mum \/ 60 dakika süre sınırı", 0, candle\.time\)/);
   assert.match(runner, /async function fetchFundingHistory\(symbol\)/);
 });
