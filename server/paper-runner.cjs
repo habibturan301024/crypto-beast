@@ -275,8 +275,8 @@ function equity(s) {
     const executableExit = mark * (p.side === "LONG" ? 1 - exitCost : 1 + exitCost);
     const executableUnrealized = (executableExit - p.entry) * p.qty * direction;
     const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * executableExit * FEE : 0;
-    const fundingLiability = Number.isFinite(p.fundingPaid) && p.fundingPaid > 0 ? p.fundingPaid : 0;
-    return sum + p.margin + executableUnrealized - estimatedExitFee - fundingLiability;
+    const accruedFunding = Number.isFinite(p.fundingPaid) ? p.fundingPaid : 0;
+    return sum + p.margin + executableUnrealized - estimatedExitFee - accruedFunding;
   }, 0);
 }
 function reconcileAccounting(s) {
