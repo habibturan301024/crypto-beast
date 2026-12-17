@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-17T18:10:47.943Z",
-  "lastRunAt": "2026-12-17T18:10:47.943Z",
+  "updatedAt": "2026-12-17T18:11:27.855Z",
+  "lastRunAt": "2026-12-17T18:11:27.855Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -575644,7 +575644,7 @@
       ]
     }
   },
-  "historyBackfillCursor": 4,
+  "historyBackfillCursor": 8,
   "strategyLearning": {
     "spot:XRPUSDT": {
       "at": "2026-12-17T18:10:23.077Z",
@@ -587170,7 +587170,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 0.9098424652777778,
+    "elapsedDays": 0.9103044097222223,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -587231,7 +587231,7 @@
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-17T18:10:47.944Z",
+    "updatedAt": "2026-12-17T18:11:27.855Z",
     "latestDecisionAt": "2026-12-17T18:10:46.761Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
