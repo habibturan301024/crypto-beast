@@ -461,6 +461,8 @@ function verifyAuditTrail(records) {
       typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
       typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
+    if(typeof record.hash!=="string"||!/^[a-f0-9]{64}$/.test(record.hash))
+      return {valid:false,records:i,reason:"Audit hash format is invalid"};
     const openedAt=Date.parse(trade.opened), closedAt=Date.parse(trade.closed);
     if(closedAt<openedAt)return {valid:false,records:i,reason:"Audit close precedes position open"};
     if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
