@@ -404,11 +404,16 @@ function riskReason(s) {
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
+function auditTradeSignature(trade) {
+  if(!trade||typeof trade!=="object") return "";
+  const {closed,...stable}=trade;
+  return JSON.stringify(stable);
+}
 function appendAuditRecord(s, trade) {
   s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
   if (s.auditTrail.some(record => record && record.trade &&
       (record.trade.positionId === trade.positionId && record.trade.positionClosed === true ||
-       JSON.stringify(record.trade) === JSON.stringify(trade)))) return false;
+       auditTradeSignature(record.trade) === auditTradeSignature(trade)))) return false;
   const previousHash = s.auditTrail.length ? s.auditTrail[s.auditTrail.length-1].hash : "GENESIS";
   const payload = {sequence:s.auditTrail.length+1,previousHash,trade:{
     positionId:trade.positionId||null,positionClosed:trade.positionClosed!==false,
@@ -441,7 +446,7 @@ function verifyAuditTrail(records) {
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
     const openedAt=Date.parse(trade.opened), closedAt=Date.parse(trade.closed);
     if(closedAt<openedAt)return {valid:false,records:i,reason:"Audit close precedes position open"};
-    const signature=JSON.stringify(trade);
+    const signature=auditTradeSignature(trade);
     if(tradeSignatures.has(signature))return {valid:false,records:i,reason:"Duplicate audit trade record"};
     tradeSignatures.add(signature);
     if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
@@ -517,13 +522,14 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   const fundingPaid = (p.fundingPaid || 0)*fraction;
   const net = gross - fees - executionCosts - fundingPaid;
   const wallet = p.kind === "spot" ? "spot" : "futures";
-  // Funding is accrued on the position and settled against the wallet only as quantity closes.
-  s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
   const sliceTrade = {positionId:p.id,positionClosed:isFinal,kind:p.kind,symbol:p.symbol,side:p.side,strategyId:p.strategyId||null,
     notional:closedNotional,qty:quantity,margin:allocatedInitialMargin,leverage:p.leverage,
     returnPct:closedNotional>0?net/closedNotional:0,entry:benchmarkEntry,entryFill:p.entry,exit,exitReference:price,
     gross,realizedGross,fees,executionCosts,executionCostBreakdown,fundingPaid,net,reason,opened:p.opened,
     closed:new Date().toISOString(),entryContext:p.entryContext||null,regime:p.entryRegime||"unknown"};
+  if(existingTrail.some(record=>record&&record.trade&&auditTradeSignature(record.trade)===auditTradeSignature(sliceTrade))) return null;
+  // Funding is accrued on the position and settled against the wallet only after duplicate checks.
+  s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
   const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
     executionCosts:0,fundingPaid:0,net:0,executionCostBreakdown:{}};
   const totals={
