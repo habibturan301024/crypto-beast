@@ -340,6 +340,19 @@ function reconcileAccounting(s) {
   for(const t of history){
     if(!t||typeof t!=="object"){issues.push("Malformed closed trade");continue;}
     const legacy=!t.positionId&&t.positionClosed===undefined&&t.executionCosts===undefined;
+    if(!legacy){
+      if(typeof t.positionId!=="string"||!t.positionId) issues.push("Invalid history positionId");
+      if(!["spot","futures"].includes(t.kind)||!["LONG","SHORT"].includes(t.side)) issues.push("Invalid history kind/side "+(t.positionId||"unknown"));
+      if(typeof t.symbol!=="string"||!/^[A-Z0-9]{3,15}$/.test(t.symbol)) issues.push("Invalid history symbol "+(t.positionId||"unknown"));
+      if(typeof t.opened!=="string"||!finite(Date.parse(t.opened))||typeof t.closed!=="string"||!finite(Date.parse(t.closed))||Date.parse(t.closed)<Date.parse(t.opened))
+        issues.push("Invalid history timestamps "+(t.positionId||"unknown"));
+      if(!finite(t.qty)||t.qty<=0||!finite(t.notional)||t.notional<=0) issues.push("Invalid history quantity/notional "+(t.positionId||"unknown"));
+      if(!finite(t.returnPct)||!near(t.returnPct,t.net/t.notional)) issues.push("Invalid history returnPct "+(t.positionId||"unknown"));
+      if(t.executionCostBreakdown!==undefined&&(!t.executionCostBreakdown||typeof t.executionCostBreakdown!=="object"||
+        Object.values(t.executionCostBreakdown).some(value=>!finite(value)||value<0)||
+        !near(Object.values(t.executionCostBreakdown).reduce((sum,value)=>sum+value,0),t.executionCosts)))
+        issues.push("Invalid history execution cost breakdown "+(t.positionId||"unknown"));
+    }
     const required=["net","gross","fees","fundingPaid"];
     for(const k of required) if(!finite(t[k])) issues.push("Invalid "+k+" in history");
     let executionCosts=t.executionCosts;
@@ -441,6 +454,11 @@ function verifyAuditTrail(records) {
       typeof trade.symbol==="string"&&/^[A-Z0-9]{3,15}$/.test(trade.symbol)&&
       ["notional","qty","net","gross","fees","executionCosts","fundingPaid","returnPct"].every(key=>Number.isFinite(trade[key]))&&
       trade.notional>0&&trade.qty>0&&trade.fees>=0&&trade.executionCosts>=0&&
+      trade.fundingPaid!==undefined&&
+      (!trade.executionCostBreakdown||(typeof trade.executionCostBreakdown==="object"&&
+        Object.values(trade.executionCostBreakdown).every(value=>Number.isFinite(value)&&value>=0)&&
+        Math.abs(Object.values(trade.executionCostBreakdown).reduce((sum,value)=>sum+value,0)-trade.executionCosts)<=1e-8*Math.max(1,Math.abs(trade.executionCosts))))&&
+      Math.abs(trade.net-(trade.gross-trade.fees-trade.executionCosts-trade.fundingPaid))<=1e-8*Math.max(1,Math.abs(trade.net))&&
       typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
       typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
