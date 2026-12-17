@@ -1052,8 +1052,8 @@ test("paper account equity includes estimated exit fees for open positions", () 
   const end = runner.indexOf("\nfunction tradeCount", start);
   const equitySource = runner.slice(start, end);
   assert.match(equitySource, /estimatedExitFee/);
-  assert.match(equitySource, /p\.qty \* executableExit \* FEE/);
-  assert.match(equitySource, /p\.margin \+ executableUnrealized - estimatedExitFee/);
+  assert.match(equitySource, /estimateUnrealizedPosition\(p,mark\)/);
+  assert.match(equitySource, /p\.margin \+ \(estimate\.valid \? estimate\.net : 0\)/);
   assert.match(equitySource, /SLIP \+ MAX_SPREAD_PCT \/ 2/);
 });
 
@@ -1423,7 +1423,7 @@ test("paper runner includes spread and market impact in entry, exit and open-pos
  assert.match(runner,/const entryExecutionCostRate = SLIP \+ bookSpreadRate \+ bookImpactRate/);
  assert.match(runner,/executePaperExit\(s,p,p\.take,"Take-profit",candle,marketQuality,exitCostRates\)/);
  assert.match(runner,/const estimatedExit = candle\.close/);
- assert.match(runner,/const executableMark = candle\.close/);
+ assert.match(runner,/estimateUnrealizedPosition\(p,candle\.close\)/);
  assert.match(runner,/updatePosition\(s, p, candle, candleMarketQuality\)/);
  assert.match(runner,/openPosition\(s, kind, symbol, decision\.side,[\s\S]*candleMarketQuality, candle, entryRegime, executionFill\)/);
 });
@@ -1494,9 +1494,9 @@ test("negative spread inputs are not accepted as execution evidence",()=>{
 
 test("paper account equity marks positions at conservative executable exit value",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
- assert.match(runner,/function equity\(s\)[\s\S]*const exitCost = Number\.isFinite\(p\.estimatedExitCostRate\)/);
- assert.match(runner,/const executableUnrealized = \(executableExit - p\.entry\) \* p\.qty \* direction/);
- assert.match(runner,/return sum \+ p\.margin \+ executableUnrealized - estimatedExitFee/);
+ assert.match(runner,/function estimateUnrealizedPosition\(p,[\s\S]*estimatedExitFee/);
+ assert.match(runner,/const executableGross = \(executableExitPrice - p\.entry\) \* p\.qty \* direction/);
+ assert.match(runner,/return sum \+ p\.margin \+ \(estimate\.valid \? estimate\.net : 0\)/);
 });
 test("paper runner persists executable exit cost and dashboard uses it in floating PnL",()=>{
  const runner=require("node:fs").readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
