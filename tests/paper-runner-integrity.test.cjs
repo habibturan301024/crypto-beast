@@ -492,3 +492,36 @@ test("partial Futures funding credits retain their sign and settle once across t
   assert.equal(final.positionClosed, true);
   assert.equal(Paper.reconcileAccounting(state).valid, true);
 });
+
+test("realized net P&L reconciles benchmark gross, fill gross and every cost component", () => {
+  for (const kind of ["spot", "futures"]) {
+    for (const side of ["LONG", "SHORT"]) {
+      const state = Paper.fresh();
+      const position = {
+        ...samplePosition(),
+        id: kind + "-" + side + "-net-pnl-reconciliation",
+        kind,
+        side,
+        entry: side === "LONG" ? 100.03 : 99.97,
+        referenceEntryPrice: 100,
+        fee: 0.1,
+        fundingPaid: kind === "futures" ? 1.25 : 0,
+        entryCostBreakdown: {slippage:0.03,spread:0.01,impact:0.005}
+      };
+      state.positions.push(position);
+      const trade = Paper.recordClose(state, position, 103, "net P&L component reconciliation", 0, null,
+        {spreadRate:0.0002,impactRate:0.0001});
+      assert.ok(trade, kind + " " + side + " trade should close");
+      const breakdownTotal = Object.values(trade.executionCostBreakdown).reduce((sum, value) => sum + value, 0);
+      assert.ok(Math.abs(trade.gross - trade.realizedGross - trade.executionCosts) < 1e-9,
+        kind + " " + side + " benchmark gross less fill gross must equal execution costs");
+      assert.ok(Math.abs(trade.executionCosts - breakdownTotal) < 1e-9,
+        kind + " " + side + " execution cost breakdown must reconcile");
+      assert.ok(Math.abs(trade.net - (trade.gross - trade.fees - trade.executionCosts - trade.fundingPaid)) < 1e-9,
+        kind + " " + side + " net P&L must deduct all costs exactly once");
+      assert.ok(Math.abs(trade.net - (trade.realizedGross - trade.fees - trade.fundingPaid)) < 1e-9,
+        kind + " " + side + " net P&L must also reconcile from executable fills");
+      assert.equal(Paper.reconcileAccounting(state).valid, true);
+    }
+  }
+});
