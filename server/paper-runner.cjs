@@ -476,11 +476,8 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
       (exitCostRates.impactRate !== undefined && (!Number.isFinite(exitCostRates.impactRate) || exitCostRates.impactRate < 0)) ||
       (p.fundingPaid !== undefined && !Number.isFinite(p.fundingPaid))) return null;
   const existingTrail=Array.isArray(s.auditTrail)?s.auditTrail:[];
+  if(!verifyAuditTrail(existingTrail).valid) return null;
   if(existingTrail.some(record=>record&&record.trade&&record.trade.positionId===p.id&&record.trade.positionClosed===true)) return null;
-  if (Number.isFinite(exitCandleTime)) {
-    s.lastClosedCandle = s.lastClosedCandle || {};
-    s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
-  }
   const originalQty=p.qty;
   const quantity=Number.isFinite(closeQty)?Math.min(originalQty,Math.max(0,closeQty)):originalQty;
   const fraction=originalQty>0?quantity/originalQty:0;
@@ -528,8 +525,6 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     gross,realizedGross,fees,executionCosts,executionCostBreakdown,fundingPaid,net,reason,opened:p.opened,
     closed:new Date().toISOString(),entryContext:p.entryContext||null,regime:p.entryRegime||"unknown"};
   if(existingTrail.some(record=>record&&record.trade&&auditTradeSignature(record.trade)===auditTradeSignature(sliceTrade))) return null;
-  // Funding is accrued on the position and settled against the wallet only after duplicate checks.
-  s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
   const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
     executionCosts:0,fundingPaid:0,net:0,executionCostBreakdown:{}};
   const totals={
@@ -546,13 +541,21 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     const closedTrade={...sliceTrade,...totals,positionClosed:true,
       returnPct:totals.notional>0?totals.net/totals.notional:0};
     closedTrade.diagnosis=Agents.reviewOutcome(closedTrade);
+    if(!appendAuditRecord(s,closedTrade)) return null;
+    // Commit wallet/history/position changes only after the terminal audit is durable in state.
+    s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
     s.history.unshift(closedTrade);
     s.history=s.history.slice(0,MAX_CLOSED_HISTORY);
-    appendAuditRecord(s,closedTrade);
     s.positions=s.positions.filter(x=>x.id!==p.id);
+    if(Number.isFinite(exitCandleTime)){
+      s.lastClosedCandle=s.lastClosedCandle||{};
+      s.lastClosedCandle[p.kind+":"+p.symbol]=exitCandleTime;
+    }
     return closedTrade;
   }
-  appendAuditRecord(s,sliceTrade);
+  if(!appendAuditRecord(s,sliceTrade)) return null;
+  // Partial settlement also follows a successfully appended audit record.
+  s[wallet] += releasedMargin + realizedGross - exitFee - fundingPaid;
   p.realizedTotals=totals;
   p.qty=originalQty-quantity;
   p.notional=Math.max(0,p.notional-closedNotional);
@@ -562,6 +565,10 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   p.fundingPaid=(p.fundingPaid||0)-fundingPaid;
   p.riskBudgetCash=Math.max(0,(Number(p.riskBudgetCash)||0)*(1-fraction));
   p.entryCostBreakdown=Object.fromEntries(Object.entries(originalBreakdown).map(([key,value])=>[key,(Number(value)||0)*(1-fraction)]));
+  if(Number.isFinite(exitCandleTime)){
+    s.lastClosedCandle=s.lastClosedCandle||{};
+    s.lastClosedCandle[p.kind+":"+p.symbol]=exitCandleTime;
+  }
   return sliceTrade;
 }
 function executePaperExit(s,p,referencePrice,reason,candle,marketQuality,exitCostRates,forcedFee=0){
