@@ -201,3 +201,28 @@ test("accounting reconciliation accepts legacy closed history without fabricatin
  const r=Paper.reconcileAccounting(s);assert.equal(r.valid,true,r.issues.join("; "));
  assert.equal(r.history.legacyUnverifiedRecords,1);assert.equal(r.audit.records,0);
 });
+
+test("entry gate diagnostics separate Spot/Futures quality approvals and explain blocked candidates", () => {
+  const diagnostics = Paper.summarizeEntryGateDiagnostics({
+    "spot:BTCUSDT": {kind:"spot",symbol:"BTCUSDT",strategyId:"trend-a",qualityPass:false,
+      reason:"Walk-forward test failed",at:"2026-12-17T04:00:00.000Z",
+      historicalLearning:{trainingTrades:22},walkForward:{passed:false},
+      costStress:{passed:false},regimePerformance:{passed:false}},
+    "spot:ETHUSDT": {kind:"spot",symbol:"ETHUSDT",strategyId:"trend-b",qualityPass:true,
+      reason:"All strategy gates passed",at:"2026-12-17T04:01:00.000Z",
+      historicalLearning:{trainingTrades:30},walkForward:{passed:true},
+      costStress:{passed:true},regimePerformance:{passed:true}},
+    "futures:BTCUSDT": {kind:"futures",symbol:"BTCUSDT",strategyId:"trend-a",qualityPass:false,
+      reason:"Walk-forward test failed",at:"2026-12-17T04:02:00.000Z",
+      historicalLearning:{trainingTrades:18},walkForward:{passed:false},
+      costStress:{passed:false},regimePerformance:{passed:false}}
+  }, "2026-12-17T04:03:00.000Z");
+  assert.equal(diagnostics.evaluatedMarkets,3);
+  assert.equal(diagnostics.qualityPassedMarkets,1);
+  assert.equal(diagnostics.qualityBlockedMarkets,2);
+  assert.deepEqual(diagnostics.byMarket.spot,{evaluated:2,qualityPassed:1,qualityBlocked:1});
+  assert.deepEqual(diagnostics.byMarket.futures,{evaluated:1,qualityPassed:0,qualityBlocked:1});
+  assert.equal(diagnostics.topBlockReasons.filter(x=>x.reason==="Walk-forward test failed").reduce((sum,x)=>sum+x.count,0),2);
+  assert.equal(diagnostics.markets[0].symbol,"BTCUSDT");
+  assert.equal(diagnostics.markets[0].walkForwardPassed,false);
+});
