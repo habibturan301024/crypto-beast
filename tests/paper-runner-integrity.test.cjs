@@ -321,6 +321,39 @@ test("audit verification rejects a rehashed close timestamp before the position 
   assert.match(result.reason, /close precedes position open/i);
 });
 
+test("accounting reconciliation rejects closed history when its terminal audit record is missing", () => {
+  const state=Paper.fresh();
+  const position=samplePosition();
+  state.positions.push(position);
+  const closed=Paper.recordClose(state,position,102,"missing terminal audit fixture");
+  assert.ok(closed);
+  state.auditTrail=[];
+  const result=Paper.reconcileAccounting(state);
+  assert.equal(result.valid,false);
+  assert.ok(result.issues.some(issue=>issue.includes("Missing terminal audit "+position.id)));
+});
+
+test("recordClose fails closed on an invalid audit chain without settling or removing a position", () => {
+  const state=Paper.fresh();
+  const prior=samplePosition();
+  state.positions.push(prior);
+  assert.ok(Paper.recordClose(state,prior,102,"corrupt chain seed"));
+  state.auditTrail[0].hash="invalid-hash";
+  const next={...samplePosition(),id:"spot-ETHUSDT-audit-block"};
+  state.positions.push(next);
+  const before={spot:state.spot,futures:state.futures,history:structuredClone(state.history),
+    auditTrail:structuredClone(state.auditTrail),positions:structuredClone(state.positions),
+    lastClosedCandle:structuredClone(state.lastClosedCandle)};
+  const result=Paper.recordClose(state,next,103,"must not settle",0,123456);
+  assert.equal(result,null);
+  assert.equal(state.spot,before.spot);
+  assert.equal(state.futures,before.futures);
+  assert.deepEqual(state.history,before.history);
+  assert.deepEqual(state.auditTrail,before.auditTrail);
+  assert.deepEqual(state.positions,before.positions);
+  assert.deepEqual(state.lastClosedCandle,before.lastClosedCandle);
+});
+
 test("accounting reconciliation rejects orphan terminal audit records", () => {
   const state = Paper.fresh();
   const position = samplePosition();
