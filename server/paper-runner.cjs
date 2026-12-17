@@ -335,7 +335,12 @@ function reconcileAccounting(s) {
       matchedAuditPositions.add(t.positionId);
       const a=terminal.get(t.positionId);
       if(!a) issues.push("Missing terminal audit "+t.positionId);
-      else for(const k of ["net","gross","fees","executionCosts","fundingPaid","qty","notional"]) if(!near(t[k],a[k])) issues.push("History/audit mismatch "+t.positionId+" "+k);
+      else {
+        for(const k of ["kind","symbol","side","opened","closed"])
+          if(t[k]!==a[k]) issues.push("History/audit identity mismatch "+t.positionId+" "+k);
+        for(const k of ["net","gross","fees","executionCosts","fundingPaid","qty","notional"])
+          if(!near(t[k],a[k])) issues.push("History/audit mismatch "+t.positionId+" "+k);
+      }
     }
   }
   for(const positionId of terminal.keys()) if(!matchedAuditPositions.has(positionId))
