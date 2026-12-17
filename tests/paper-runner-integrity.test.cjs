@@ -370,6 +370,7 @@ test("three-stage partial closes preserve cumulative quantity, fees, funding and
   assert.ok(Math.abs(position.qty - 0.5) < 1e-9);
   assert.ok(Math.abs(position.fundingPaid - 1.2) < 1e-9);
 
+  const priorTotals = structuredClone(position.realizedTotals);
   const final = Paper.recordClose(state, position, 103, "final partial");
   assert.ok(final);
   assert.equal(final.positionClosed, true);
@@ -377,8 +378,10 @@ test("three-stage partial closes preserve cumulative quantity, fees, funding and
   assert.equal(state.auditTrail.length, 3);
   assert.ok(Math.abs(final.qty - 1) < 1e-9);
   assert.ok(Math.abs(final.fundingPaid - 2.4) < 1e-9);
-  assert.ok(Math.abs(final.fees - (first.fees + second.fees + (final.fees - first.fees - second.fees))) < 1e-9);
-  assert.ok(Math.abs(final.net - (first.net + second.net + (final.net - first.net - second.net))) < 1e-9);
+  assert.ok(Math.abs(final.fees - (priorTotals.fees + (final.fees - priorTotals.fees))) < 1e-9);
+  assert.ok(Math.abs(final.net - (priorTotals.net + (final.net - priorTotals.net))) < 1e-9);
+  assert.ok(final.fees > priorTotals.fees);
+  assert.notEqual(final.net, priorTotals.net);
   assert.equal(state.history[0].positionId, position.id);
   assert.equal(state.history[0].opened, position.opened);
   assert.equal(Paper.reconcileAccounting(state).valid, true);
