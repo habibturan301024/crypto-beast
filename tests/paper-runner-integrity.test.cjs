@@ -371,17 +371,20 @@ test("three-stage partial closes preserve cumulative quantity, fees, funding and
   assert.ok(Math.abs(position.fundingPaid - 1.2) < 1e-9);
 
   const priorTotals = structuredClone(position.realizedTotals);
+  const finalSliceState = Paper.fresh();
+  const finalSlicePosition = structuredClone(position);
+  delete finalSlicePosition.realizedTotals;
+  finalSliceState.positions.push(finalSlicePosition);
+  const finalSlice = Paper.recordClose(finalSliceState, finalSlicePosition, 103, "isolated final slice");
   const final = Paper.recordClose(state, position, 103, "final partial");
-  assert.ok(final);
+  assert.ok(final && finalSlice);
   assert.equal(final.positionClosed, true);
   assert.equal(state.history.length, 1);
   assert.equal(state.auditTrail.length, 3);
-  assert.ok(Math.abs(final.qty - 1) < 1e-9);
-  assert.ok(Math.abs(final.fundingPaid - 2.4) < 1e-9);
-  assert.ok(Math.abs(final.fees - (priorTotals.fees + (final.fees - priorTotals.fees))) < 1e-9);
-  assert.ok(Math.abs(final.net - (priorTotals.net + (final.net - priorTotals.net))) < 1e-9);
-  assert.ok(final.fees > priorTotals.fees);
-  assert.notEqual(final.net, priorTotals.net);
+  assert.ok(Math.abs(final.qty - (priorTotals.qty + finalSlice.qty)) < 1e-9);
+  assert.ok(Math.abs(final.fundingPaid - (priorTotals.fundingPaid + finalSlice.fundingPaid)) < 1e-9);
+  assert.ok(Math.abs(final.fees - (priorTotals.fees + finalSlice.fees)) < 1e-9);
+  assert.ok(Math.abs(final.net - (priorTotals.net + finalSlice.net)) < 1e-9);
   assert.equal(state.history[0].positionId, position.id);
   assert.equal(state.history[0].opened, position.opened);
   assert.equal(Paper.reconcileAccounting(state).valid, true);
