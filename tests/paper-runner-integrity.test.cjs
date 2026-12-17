@@ -182,6 +182,36 @@ test("funding credits increase equity and are credited once on close", () => {
   assert.equal(closed.fundingPaid, -1.25);
 });
 
+test("open Spot and Futures unrealized PnL reconciles mark, executable exit, all costs and signed funding", () => {
+  for (const kind of ["spot","futures"]) {
+    for (const side of ["LONG","SHORT"]) {
+      const state=Paper.fresh();
+      const position={...samplePosition(),kind,side,markPrice:103,
+        fundingPaid:kind==="futures"?(side==="LONG"?1.25:-0.5):0,
+        estimatedExitCostRates:{slippage:0.0003,spread:0.0002,impact:0.0001}};
+      state.positions.push(position);
+      const estimate=Paper.estimateUnrealizedPosition(position);
+      assert.equal(estimate.valid,true);
+      const direction=side==="LONG"?1:-1;
+      const rate=0.0006;
+      const expectedExit=103*(1-direction*rate);
+      const expectedGross=(103-position.entry)*position.qty*direction;
+      const expectedExecution=103*position.qty*rate;
+      const expectedFee=expectedExit*position.qty*0.001;
+      assert.ok(Math.abs(estimate.markPrice-103)<1e-9);
+      assert.ok(Math.abs(estimate.executableExitPrice-expectedExit)<1e-9);
+      assert.ok(Math.abs(estimate.gross-expectedGross)<1e-9);
+      assert.ok(Math.abs(estimate.executionCosts-expectedExecution)<1e-9);
+      assert.ok(Math.abs(estimate.executionCostBreakdown.slippage+estimate.executionCostBreakdown.spread+
+        estimate.executionCostBreakdown.impact-estimate.executionCosts)<1e-9);
+      assert.ok(Math.abs(estimate.estimatedExitFee-expectedFee)<1e-9);
+      assert.ok(Math.abs(estimate.net-(expectedGross-expectedExecution-expectedFee-position.fundingPaid))<1e-9);
+      assert.ok(Math.abs(Paper.equity(state)-(state.spot+state.futures+position.margin+estimate.net))<1e-9);
+    }
+  }
+  assert.equal(Paper.estimateUnrealizedPosition({...samplePosition(),qty:0},100).valid,false);
+});
+
 test("dashboard separates Spot and Futures net, gross, fees, execution costs and funding",()=>{
  const fs=require("node:fs");
  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
