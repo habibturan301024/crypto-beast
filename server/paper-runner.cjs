@@ -336,6 +336,7 @@ function reconcileAccounting(s) {
     : terminalRecords;
   const terminal=new Map(retainedTerminalRecords.map(r=>[r.trade.positionId,r.trade]));
   let net=0,fees=0,funding=0,legacyUnverifiedRecords=0;
+  const byMarket={spot:{closed:0,net:0,fees:0,executionCosts:0,fundingPaid:0},futures:{closed:0,net:0,fees:0,executionCosts:0,fundingPaid:0}};
   const matchedAuditPositions=new Set();
   for(const t of history){
     if(!t||typeof t!=="object"){issues.push("Malformed closed trade");continue;}
@@ -366,6 +367,10 @@ function reconcileAccounting(s) {
     if(required.every(k=>finite(t[k]))&&finite(executionCosts)){
       if(!near(t.net,t.gross-t.fees-executionCosts-t.fundingPaid)) issues.push("Net P&L formula mismatch "+(t.positionId||t.symbol||"unknown"));
       net+=t.net;fees+=t.fees;funding+=t.fundingPaid;
+      if(["spot","futures"].includes(t.kind)){
+        const market=byMarket[t.kind];market.closed++;market.net+=t.net;market.fees+=t.fees;
+        market.executionCosts+=executionCosts;market.fundingPaid+=t.fundingPaid;
+      }
     }
     if(t.positionClosed===false||(!legacy&&t.positionClosed!==true)) issues.push("Non-final record in closed history");
     if(t.positionId){
@@ -388,7 +393,10 @@ function reconcileAccounting(s) {
   return {valid:issues.length===0,issues,wallets:{spot:s.spot,futures:s.futures},
     positions:{open:positions.length,spot:positions.filter(p=>p&&p.kind==="spot").length,futures:positions.filter(p=>p&&p.kind==="futures").length},
     history:{closed:history.length,net,fees,fundingPaid:funding,legacyUnverifiedRecords},equity:currentEquity,
-    audit:{valid:audit.valid,records:audit.records,head:audit.head||null}};
+    history:{closed:history.length,net,fees,fundingPaid:funding,legacyUnverifiedRecords,byMarket},
+    summary:{valid:issues.length===0,issueCount:issues.length},
+    audit:{valid:audit.valid,records:audit.records,terminalRecords:terminalRecords.length,
+      partialRecords:audit.valid?trail.filter(r=>r.trade&&r.trade.positionClosed===false).length:0,head:audit.head||null}};
 }
 function tradeCount(s) {
   return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
