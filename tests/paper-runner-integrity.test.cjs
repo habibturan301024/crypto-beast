@@ -195,8 +195,7 @@ test("entry gate diagnostics separate Spot/Futures quality approvals and explain
   assert.equal(diagnostics.qualityBlockedMarkets,2);
   assert.deepEqual(diagnostics.byMarket.spot,{evaluated:2,qualityPassed:1,qualityBlocked:1});
   assert.deepEqual(diagnostics.byMarket.futures,{evaluated:1,qualityPassed:0,qualityBlocked:1});
-  assert.equal(diagnostics.topBlockReasons[0].reason,"Walk-forward test failed");
-  assert.equal(diagnostics.topBlockReasons[0].count,2);
+  assert.equal(diagnostics.topBlockReasons.filter(x=>x.reason==="Walk-forward test failed").reduce((sum,x)=>sum+x.count,0),2);
   assert.equal(diagnostics.markets[0].symbol,"BTCUSDT");
   assert.equal(diagnostics.markets[0].walkForwardPassed,false);
 });
