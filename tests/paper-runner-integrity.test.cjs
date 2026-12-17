@@ -83,6 +83,40 @@ test("audit verification rejects rehashed duplicate terminal closes and changed 
   assert.match(changedResult.reason, /identity changed/i);
 });
 
+test("audit verification rejects rehashed duplicate partial trade records", () => {
+  const crypto=require("node:crypto");
+  const state=Paper.fresh();
+  const position=samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state,position,102,"duplicate partial fixture",0,null,{},0.5);
+  const duplicate=structuredClone(state.auditTrail);
+  const extra=structuredClone(duplicate[0]);
+  extra.sequence=2;
+  extra.previousHash=duplicate[0].hash;
+  const payload={sequence:extra.sequence,previousHash:extra.previousHash,trade:extra.trade};
+  extra.hash=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  duplicate.push(extra);
+  const result=Paper.verifyAuditTrail(duplicate);
+  assert.equal(result.valid,false);
+  assert.match(result.reason,/duplicate audit trade record/i);
+});
+
+test("recordClose rejects stale duplicate terminal close without changing accounting state", () => {
+  const state=Paper.fresh();
+  const position=samplePosition();
+  state.positions.push(position);
+  const first=Paper.recordClose(state,position,102,"first terminal close");
+  assert.ok(first);
+  const before={spot:state.spot,history:structuredClone(state.history),auditTrail:structuredClone(state.auditTrail),
+    positions:structuredClone(state.positions)};
+  const duplicate=Paper.recordClose(state,position,102,"stale duplicate terminal close");
+  assert.equal(duplicate,null);
+  assert.equal(state.spot,before.spot);
+  assert.deepEqual(state.history,before.history);
+  assert.deepEqual(state.auditTrail,before.auditTrail);
+  assert.deepEqual(state.positions,before.positions);
+});
+
 test("partial exits stay out of closed-trade history until the position is fully closed", () => {
   const state = Paper.fresh();
   const position = samplePosition();
