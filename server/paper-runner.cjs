@@ -376,6 +376,7 @@ function appendAuditRecord(s, trade) {
 }
 function verifyAuditTrail(records) {
   let previousHash="GENESIS";
+  const positions=new Map(), closedPositions=new Set();
   for(let i=0;i<records.length;i++){
     const record=records[i];
     if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
@@ -391,6 +392,14 @@ function verifyAuditTrail(records) {
       typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
       typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
+    const openedAt=Date.parse(trade.opened), closedAt=Date.parse(trade.closed);
+    if(closedAt<openedAt)return {valid:false,records:i,reason:"Audit close precedes position open"};
+    if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
+    const identity=positions.get(trade.positionId);
+    if(identity&&(identity.kind!==trade.kind||identity.symbol!==trade.symbol||identity.side!==trade.side||identity.opened!==trade.opened))
+      return {valid:false,records:i,reason:"Audit position identity changed"};
+    if(!identity)positions.set(trade.positionId,{kind:trade.kind,symbol:trade.symbol,side:trade.side,opened:trade.opened});
+    if(trade.positionClosed===true)closedPositions.add(trade.positionId);
     const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
     const expected=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     if(expected!==record.hash)return {valid:false,records:i,reason:"Kayıt hash doğrulaması başarısız"};
