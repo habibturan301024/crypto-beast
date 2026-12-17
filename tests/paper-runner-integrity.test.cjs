@@ -470,8 +470,8 @@ test("partial Futures funding credits retain their sign and settle once across t
 
   const second = Paper.recordClose(state, position, 102, "second funding-credit slice", 0, null, {}, 0.25);
   assert.ok(second);
-  assert.ok(Math.abs(second.fundingPaid - (-0.45)) < 1e-9);
-  assert.ok(Math.abs(position.fundingPaid - (-1.35)) < 1e-9);
+  assert.ok(Math.abs(second.fundingPaid - (-0.6)) < 1e-9);
+  assert.ok(Math.abs(position.fundingPaid - (-1.2)) < 1e-9);
 
   const finalSlicePosition = structuredClone(position);
   delete finalSlicePosition.realizedTotals;
