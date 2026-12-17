@@ -303,6 +303,7 @@ function reconcileAccounting(s) {
   const terminal=new Map();
   if(audit.valid) for(const r of trail) if(r.trade&&r.trade.positionId&&r.trade.positionClosed===true) terminal.set(r.trade.positionId,r.trade);
   let net=0,fees=0,funding=0,legacyUnverifiedRecords=0;
+  const matchedAuditPositions=new Set();
   for(const t of history){
     if(!t||typeof t!=="object"){issues.push("Malformed closed trade");continue;}
     const legacy=!t.positionId&&t.positionClosed===undefined&&t.executionCosts===undefined;
@@ -322,11 +323,15 @@ function reconcileAccounting(s) {
     }
     if(t.positionClosed===false||(!legacy&&t.positionClosed!==true)) issues.push("Non-final record in closed history");
     if(t.positionId){
+      if(matchedAuditPositions.has(t.positionId)) issues.push("Duplicate closed history position "+t.positionId);
+      matchedAuditPositions.add(t.positionId);
       const a=terminal.get(t.positionId);
       if(!a) issues.push("Missing terminal audit "+t.positionId);
       else for(const k of ["net","gross","fees","executionCosts","fundingPaid","qty","notional"]) if(!near(t[k],a[k])) issues.push("History/audit mismatch "+t.positionId+" "+k);
     }
   }
+  for(const positionId of terminal.keys()) if(!matchedAuditPositions.has(positionId))
+    issues.push("Terminal audit missing closed history "+positionId);
   const currentEquity=equity(s);
   if(!finite(currentEquity)) issues.push("Equity is not finite");
   return {valid:issues.length===0,issues,wallets:{spot:s.spot,futures:s.futures},
