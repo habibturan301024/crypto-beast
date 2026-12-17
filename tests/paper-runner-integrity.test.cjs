@@ -419,3 +419,40 @@ test("Spot and Futures commissions are allocated once across partial and final c
     assert.equal(Paper.reconcileAccounting(state).valid, true);
   }
 });
+
+test("Spot and Futures slippage breakdown matches adverse entry and exit fills for both sides", () => {
+  for (const kind of ["spot", "futures"]) {
+    for (const side of ["LONG", "SHORT"]) {
+      const state = Paper.fresh();
+      const direction = side === "LONG" ? 1 : -1;
+      const entryFill = side === "LONG" ? 100.03 : 99.97;
+      const exitReference = 98;
+      const position = {
+        ...samplePosition(),
+        id: kind + "-" + side + "-slippage-test",
+        kind,
+        side,
+        entry: entryFill,
+        referenceEntryPrice: 100,
+        entryCostBreakdown: {slippage:0.03,spread:0,impact:0}
+      };
+      state.positions.push(position);
+      const exitRates = {spreadRate:0.0002, impactRate:0.0001};
+      const closed = Paper.recordClose(state, position, exitReference, "slippage allocation", 0, null, exitRates);
+      assert.ok(closed, kind + " " + side + " close should succeed");
+
+      const expectedEntrySlippage = 0.03 * position.qty;
+      const expectedExitSlippage = 98 * 0.0003 * position.qty;
+      const expectedExitSpread = 98 * 0.0002 * position.qty;
+      const expectedExitImpact = 98 * 0.0001 * position.qty;
+      assert.ok(Math.abs(closed.executionCostBreakdown.entrySlippage - expectedEntrySlippage) < 1e-9);
+      assert.ok(Math.abs(closed.executionCostBreakdown.exitSlippage - expectedExitSlippage) < 1e-9);
+      assert.ok(Math.abs(closed.executionCostBreakdown.exitSpread - expectedExitSpread) < 1e-9);
+      assert.ok(Math.abs(closed.executionCostBreakdown.exitImpact - expectedExitImpact) < 1e-9);
+      const breakdownTotal = Object.values(closed.executionCostBreakdown).reduce((sum, value) => sum + value, 0);
+      assert.ok(Math.abs(closed.executionCosts - breakdownTotal) < 1e-9);
+      assert.ok(Math.abs(closed.net - (closed.gross - closed.fees - breakdownTotal - closed.fundingPaid)) < 1e-9);
+      assert.equal(Paper.reconcileAccounting(state).valid, true);
+    }
+  }
+});
