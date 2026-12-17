@@ -389,3 +389,33 @@ test("three-stage partial closes preserve cumulative quantity, fees, funding and
   assert.equal(state.history[0].opened, position.opened);
   assert.equal(Paper.reconcileAccounting(state).valid, true);
 });
+
+test("Spot and Futures commissions are allocated once across partial and final closes", () => {
+  for (const kind of ["spot", "futures"]) {
+    const state = Paper.fresh();
+    const position = {...samplePosition(), id:kind+"-commission-test", kind, fee:0.1};
+    state.positions.push(position);
+
+    const partial = Paper.recordClose(state, position, 102, "commission partial", 0, null, {}, 0.4);
+    assert.ok(partial, kind + " partial close should succeed");
+    assert.ok(Math.abs(partial.fees - (0.04 + partial.qty * partial.exit * 0.001)) < 1e-9,
+      kind + " partial fee must include its proportional entry fee and one exit fee");
+    assert.ok(Math.abs(position.fee - 0.06) < 1e-9,
+      kind + " remaining entry fee must be preserved");
+
+    const remainingState = Paper.fresh();
+    const remainingPosition = structuredClone(position);
+    delete remainingPosition.realizedTotals;
+    remainingState.positions.push(remainingPosition);
+    const remainingOnly = Paper.recordClose(remainingState, remainingPosition, 103, "remaining commission");
+
+    const final = Paper.recordClose(state, position, 103, "commission final");
+    assert.ok(final, kind + " final close should succeed");
+    assert.ok(Math.abs(final.fees - (partial.fees + remainingOnly.fees)) < 1e-9,
+      kind + " cumulative commission must equal the sum of each close slice");
+    assert.ok(Math.abs(final.net - (final.gross - final.fees - final.executionCosts - final.fundingPaid)) < 1e-9,
+      kind + " net P&L must deduct commissions exactly once");
+    assert.equal(state.history.length, 1);
+    assert.equal(Paper.reconcileAccounting(state).valid, true);
+  }
+});
