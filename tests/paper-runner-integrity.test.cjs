@@ -351,3 +351,35 @@ test("audit verification keeps opening identity unchanged across partial and fin
   assert.equal(result.valid, false);
   assert.match(result.reason, /identity changed/i);
 });
+
+test("three-stage partial closes preserve cumulative quantity, fees, funding and net P&L", () => {
+  const state = Paper.fresh();
+  const position = {...samplePosition(), kind:"futures", fundingPaid:2.4,
+    fee:0.4, entryCostBreakdown:{slippage:0.03,spread:0.02,impact:0.01}};
+  state.positions.push(position);
+
+  const first = Paper.recordClose(state, position, 101, "first partial", 0, null,
+    {spreadRate:0.0001, impactRate:0.0001}, 0.25);
+  const second = Paper.recordClose(state, position, 102, "second partial", 0, null,
+    {spreadRate:0.0002, impactRate:0.0001}, 0.25);
+  assert.ok(first && second);
+  assert.equal(state.history.length, 0);
+  assert.equal(state.auditTrail.length, 2);
+  assert.ok(Math.abs(first.qty + second.qty - 0.5) < 1e-9);
+  assert.ok(Math.abs(first.fundingPaid + second.fundingPaid - 1.2) < 1e-9);
+  assert.ok(Math.abs(position.qty - 0.5) < 1e-9);
+  assert.ok(Math.abs(position.fundingPaid - 1.2) < 1e-9);
+
+  const final = Paper.recordClose(state, position, 103, "final partial");
+  assert.ok(final);
+  assert.equal(final.positionClosed, true);
+  assert.equal(state.history.length, 1);
+  assert.equal(state.auditTrail.length, 3);
+  assert.ok(Math.abs(final.qty - 1) < 1e-9);
+  assert.ok(Math.abs(final.fundingPaid - 2.4) < 1e-9);
+  assert.ok(Math.abs(final.fees - (first.fees + second.fees + (final.fees - first.fees - second.fees))) < 1e-9);
+  assert.ok(Math.abs(final.net - (first.net + second.net + (final.net - first.net - second.net))) < 1e-9);
+  assert.equal(state.history[0].positionId, position.id);
+  assert.equal(state.history[0].opened, position.opened);
+  assert.equal(Paper.reconcileAccounting(state).valid, true);
+});
