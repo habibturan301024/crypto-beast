@@ -254,3 +254,25 @@ test("audit verification rejects a rehashed close timestamp before the position 
   assert.equal(result.valid, false);
   assert.match(result.reason, /close precedes position open/i);
 });
+
+test("accounting reconciliation rejects orphan terminal audit records", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "orphan audit fixture");
+  state.history = [];
+  const result = Paper.reconcileAccounting(state);
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some(issue => /Terminal audit missing closed history/.test(issue)));
+});
+
+test("accounting reconciliation rejects duplicate closed history for one audited position", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "duplicate history fixture");
+  state.history.push(structuredClone(state.history[0]));
+  const result = Paper.reconcileAccounting(state);
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some(issue => /Duplicate closed history position/.test(issue)));
+});
