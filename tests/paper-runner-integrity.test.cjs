@@ -235,3 +235,22 @@ test("entry gate diagnostics separate Spot/Futures quality approvals and explain
   assert.equal(diagnostics.markets[0].symbol,"BTCUSDT");
   assert.equal(diagnostics.markets[0].walkForwardPassed,false);
 });
+
+test("audit verification rejects a rehashed close timestamp before the position opened", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "timestamp integrity");
+  const tampered = structuredClone(state.auditTrail);
+  tampered[0].trade.closed = "2025-12-17T00:00:00.000Z";
+  const payload = {
+    sequence: tampered[0].sequence,
+    previousHash: tampered[0].previousHash,
+    trade: tampered[0].trade
+  };
+  tampered[0].hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  const result = Paper.verifyAuditTrail(tampered);
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /close precedes position open/i);
+});
