@@ -446,10 +446,10 @@ function verifyAuditTrail(records) {
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
     const openedAt=Date.parse(trade.opened), closedAt=Date.parse(trade.closed);
     if(closedAt<openedAt)return {valid:false,records:i,reason:"Audit close precedes position open"};
+    if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
     const signature=auditTradeSignature(trade);
     if(tradeSignatures.has(signature))return {valid:false,records:i,reason:"Duplicate audit trade record"};
     tradeSignatures.add(signature);
-    if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
     const identity=positions.get(trade.positionId);
     if(identity&&(identity.kind!==trade.kind||identity.symbol!==trade.symbol||identity.side!==trade.side||identity.opened!==trade.opened))
       return {valid:false,records:i,reason:"Audit position identity changed"};
