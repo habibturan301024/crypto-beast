@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-17T18:16:47.485Z",
-  "lastRunAt": "2026-12-17T18:16:47.485Z",
+  "updatedAt": "2026-12-17T18:18:43.070Z",
+  "lastRunAt": "2026-12-17T18:18:43.070Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -578944,7 +578944,7 @@
       ]
     }
   },
-  "historyBackfillCursor": 24,
+  "historyBackfillCursor": 28,
   "strategyLearning": {
     "spot:XRPUSDT": {
       "at": "2026-12-17T18:15:11.049Z",
@@ -590480,7 +590480,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 0.9140038310185186,
+    "elapsedDays": 0.9153416319444444,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -590531,17 +590531,39 @@
       "net": 1.193652641731909,
       "fees": 0.4161272155060879,
       "fundingPaid": -0.004349050673067416,
-      "legacyUnverifiedRecords": 5
+      "legacyUnverifiedRecords": 5,
+      "byMarket": {
+        "spot": {
+          "closed": 0,
+          "net": 0,
+          "fees": 0,
+          "executionCosts": 0,
+          "fundingPaid": 0
+        },
+        "futures": {
+          "closed": 5,
+          "net": 1.193652641731909,
+          "fees": 0.4161272155060879,
+          "executionCosts": 1.3877787807814457e-17,
+          "fundingPaid": -0.004349050673067416
+        }
+      }
     },
     "equity": 101.19365264173192,
+    "summary": {
+      "valid": true,
+      "issueCount": 0
+    },
     "audit": {
       "valid": true,
       "records": 0,
+      "terminalRecords": 0,
+      "partialRecords": 0,
       "head": "GENESIS"
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-17T18:16:47.486Z",
+    "updatedAt": "2026-12-17T18:18:43.071Z",
     "latestDecisionAt": "2026-12-17T18:15:16.333Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
