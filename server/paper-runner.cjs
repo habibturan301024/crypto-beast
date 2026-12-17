@@ -731,6 +731,44 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
   s.ohlc[key] = workingBars;
   s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
 }
+function summarizeEntryGateDiagnostics(strategyLearning, now = new Date().toISOString()) {
+  const rows = Object.entries(strategyLearning && typeof strategyLearning === "object" ? strategyLearning : {})
+    .map(([key, value]) => value && typeof value === "object" ? {
+      key, kind:value.kind, symbol:value.symbol, strategyId:value.strategyId || null,
+      qualityPass:value.qualityPass === true, reason:typeof value.reason === "string" ? value.reason : "Karar nedeni kaydedilmedi",
+      trainingTrades:Number.isFinite(value.historicalLearning && value.historicalLearning.trainingTrades)
+        ? value.historicalLearning.trainingTrades : null,
+      walkForwardPassed:value.walkForward && value.walkForward.passed === true,
+      costStressPassed:value.costStress && value.costStress.passed === true,
+      regimePassed:value.regimePerformance && value.regimePerformance.passed === true,
+      at:typeof value.at === "string" ? value.at : null
+    } : null)
+    .filter(row => row && ["spot","futures"].includes(row.kind) && typeof row.symbol === "string");
+  const byMarket = {};
+  const reasons = new Map();
+  for (const kind of ["spot","futures"]) {
+    const marketRows = rows.filter(row => row.kind === kind);
+    const passed = marketRows.filter(row => row.qualityPass).length;
+    byMarket[kind] = { evaluated:marketRows.length, qualityPassed:passed,
+      qualityBlocked:marketRows.length-passed };
+    for (const row of marketRows) if (!row.qualityPass) {
+      const key = kind + "|" + (row.reason || "Karar nedeni kaydedilmedi");
+      reasons.set(key, (reasons.get(key) || 0) + 1);
+    }
+  }
+  const latestAt = rows.map(row => row.at).filter(Boolean).sort().at(-1) || null;
+  return {
+    updatedAt:now, latestDecisionAt:latestAt, evaluatedMarkets:rows.length,
+    qualityPassedMarkets:rows.filter(row => row.qualityPass).length,
+    qualityBlockedMarkets:rows.filter(row => !row.qualityPass).length,
+    byMarket,
+    topBlockReasons:[...reasons.entries()].map(([key,count]) => {
+      const split=key.indexOf("|");
+      return {kind:key.slice(0,split),reason:key.slice(split+1),count};
+    }).sort((a,b)=>b.count-a.count).slice(0,8),
+    markets:rows.sort((a,b)=>(b.at||"").localeCompare(a.at||"")).slice(0,30)
+  };
+}
 async function processFunding(s, errors = []) {
   const now = Date.now();
   const positions = s.positions.filter(p => p.kind === "futures");
@@ -856,6 +894,7 @@ async function main() {
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
     {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
+  s.entryGateDiagnostics = summarizeEntryGateDiagnostics(s.strategyLearning);
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, closedTrades: s.history.length,
     winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
@@ -865,4 +904,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError};
+module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics};
