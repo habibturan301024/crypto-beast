@@ -182,6 +182,15 @@ test("funding credits increase equity and are credited once on close", () => {
   assert.equal(closed.fundingPaid, -1.25);
 });
 
+test("dashboard separates Spot and Futures net, gross, fees, execution costs and funding",()=>{
+ const fs=require("node:fs");
+ const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
+ assert.match(dashboard,/const marketAccounting=\["spot","futures"\]/);
+ assert.match(dashboard,/const net=sum\("net"\),gross=sum\("gross"\),fees=sum\("fees"\),execution=sum\("executionCosts"\),funding=sum\("fundingPaid"\)/);
+ assert.match(dashboard,/Net '\+money\(net\)\+' · brüt '\+money\(gross\)/);
+ assert.match(dashboard,/hash-zincirli kayıt/);
+});
+
 test("accounting reconciliation accepts consistent closed history and audit records",()=>{
  const s=Paper.fresh(),p=samplePosition();s.positions.push(p);Paper.recordClose(s,p,102,"test");
  const r=Paper.reconcileAccounting(s);assert.equal(r.valid,true,r.issues.join("; "));assert.equal(r.history.closed,1);assert.equal(r.audit.valid,true);
