@@ -729,8 +729,6 @@ function summarizeEntryGateDiagnostics(strategyLearning, now = new Date().toISOS
       qualityPass:value.qualityPass === true, reason:typeof value.reason === "string" ? value.reason : "Karar nedeni kaydedilmedi",
       trainingTrades:Number.isFinite(value.historicalLearning && value.historicalLearning.trainingTrades)
         ? value.historicalLearning.trainingTrades : null,
-      trainingReturn:Number.isFinite(value.researchCandidates && value.researchCandidates[0] && value.researchCandidates[0].trainingReturn)
-        ? value.researchCandidates[0].trainingReturn : null,
       walkForwardPassed:value.walkForward && value.walkForward.passed === true,
       costStressPassed:value.costStress && value.costStress.passed === true,
       regimePassed:value.regimePerformance && value.regimePerformance.passed === true,
