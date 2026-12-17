@@ -129,9 +129,11 @@
       const trades=allHistory.filter(trade=>trade&&trade.kind===kind);
       const legacyTrades=trades.filter(trade=>!trade.positionId&&trade.positionClosed===undefined&&trade.executionCosts===undefined);
       const auditEntries=allAudit.filter(record=>record&&record.trade&&record.trade.kind===kind);
+      const terminalAuditEntries=auditEntries.filter(record=>record.trade.positionClosed===true);
+      const partialAuditEntries=auditEntries.length-terminalAuditEntries.length;
       const sum=key=>trades.reduce((total,trade)=>total+(Number.isFinite(Number(trade[key]))?Number(trade[key]):0),0);
       const net=sum("net"),gross=sum("gross"),fees=sum("fees"),execution=sum("executionCosts"),funding=sum("fundingPaid");
-      return '<div class="detail"><small>'+kind.toUpperCase()+' · MUHASEBE / AUDIT</small><b>'+trades.length+' kapanmış · '+legacyTrades.length+' eski denetlenemeyen</b><div class="note">Net '+money(net)+' · brüt '+money(gross)+' · ücret '+money(fees)+' · işlem maliyeti '+money(execution)+' · fonlama '+money(funding)+'</div><div class="note">'+auditEntries.length+' hash-zincirli kayıt · '+(trades.length-legacyTrades.length)+' yeni biçimli geçmiş kaydı</div></div>';
+      return '<div class="detail"><small>'+kind.toUpperCase()+' · MUHASEBE / AUDIT</small><b>'+trades.length+' kapanmış · '+legacyTrades.length+' eski denetlenemeyen</b><div class="note">Net '+money(net)+' · brüt '+money(gross)+' · ücret '+money(fees)+' · işlem maliyeti '+money(execution)+' · fonlama '+money(funding)+'</div><div class="note">'+terminalAuditEntries.length+' terminal hash-zincirli kayıt · '+partialAuditEntries+' kısmi audit kaydı · '+(trades.length-legacyTrades.length)+' yeni biçimli geçmiş kaydı</div></div>';
     }).join("");
     const cells=[
       ["Muhasebe durumu",valid?"UZLAŞTI":"UYUŞMAZLIK",valid?"green":"red"],
