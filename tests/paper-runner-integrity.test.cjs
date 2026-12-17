@@ -40,6 +40,24 @@ test("audit chain verifies valid records and rejects modified trade data", () =>
   assert.match(invalid.reason, /hash/);
 });
 
+test("audit verification rejects malformed digest encoding and broken hash links", () => {
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "hash format fixture");
+  const malformedDigest = structuredClone(state.auditTrail);
+  malformedDigest[0].hash = "abc";
+  const malformed = Paper.verifyAuditTrail(malformedDigest);
+  assert.equal(malformed.valid, false);
+  assert.match(malformed.reason, /hash format/i);
+
+  const brokenLink = structuredClone(state.auditTrail);
+  brokenLink[0].trade.net += 0.01;
+  const tampered = Paper.verifyAuditTrail(brokenLink);
+  assert.equal(tampered.valid, false);
+  assert.match(tampered.reason, /hash/i);
+});
+
 test("audit verification rejects malformed trade payloads even when their hash is recomputed", () => {
   const crypto = require("node:crypto");
   const state = Paper.fresh();
