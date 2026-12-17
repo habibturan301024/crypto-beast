@@ -638,7 +638,7 @@ test("forward profitability evidence refuses to certify until both markets pass 
  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
  const trades=[];
  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
-  kind,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
+  kind,positionClosed:true,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
   closed:new Date(start+i*86400000*0.92).toISOString()
  });
  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
@@ -680,6 +680,11 @@ test("forward evidence excludes partial exit slices until the position is fully 
  const completed=[...partials.map(t=>({...t,positionClosed:true}))];
  const ready=engine.evaluateForwardEvidence(completed,new Date(start).toISOString(),now);
  assert.equal(ready.status,"passed");
+ const ambiguous=partials.map(({positionClosed,...trade})=>trade);
+ const unverified=engine.evaluateForwardEvidence(ambiguous,new Date(start).toISOString(),now);
+ assert.equal(unverified.status,"insufficient_data");
+ assert.equal(unverified.markets.spot.candidateTrades,0);
+ assert.equal(unverified.markets.futures.candidateTrades,0);
 });
 
 test("strategy outcome comparison separates market types, regimes and sample confidence",()=>{
