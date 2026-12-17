@@ -329,3 +329,25 @@ test("Futures accounting reconciliation matches market identity and settled fund
   ),field);
  }
 });
+
+test("audit verification keeps opening identity unchanged across partial and final close records", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "partial opening identity", 0, null, {}, 0.5);
+  Paper.recordClose(state, position, 103, "final opening identity");
+
+  const tampered = structuredClone(state.auditTrail);
+  tampered[1].trade.opened = "2026-12-16T23:59:00.000Z";
+  const payload = {
+    sequence: tampered[1].sequence,
+    previousHash: tampered[1].previousHash,
+    trade: tampered[1].trade
+  };
+  tampered[1].hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+
+  const result = Paper.verifyAuditTrail(tampered);
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /identity changed/i);
+});
