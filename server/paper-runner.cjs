@@ -265,20 +265,45 @@ function correlatedRisk(s,kind,symbol,bars,side){
     return Number.isFinite(corr)&&corr>=0.85?sum+p.qty*Math.abs(p.entry-p.stop):sum;
   },0);
 }
+function estimateUnrealizedPosition(p, markPrice = p && p.markPrice) {
+  if (!p || !Number.isFinite(p.entry) || p.entry <= 0 ||
+      !Number.isFinite(p.qty) || p.qty <= 0 ||
+      !Number.isFinite(markPrice) || markPrice <= 0 ||
+      !["LONG","SHORT"].includes(p.side)) return {valid:false};
+  const direction = p.side === "LONG" ? 1 : -1;
+  const storedRates = p.estimatedExitCostRates;
+  const fallbackRate = Number.isFinite(p.estimatedExitCostRate) && p.estimatedExitCostRate >= 0
+    ? p.estimatedExitCostRate : SLIP + MAX_SPREAD_PCT / 2;
+  const rates = storedRates && [storedRates.slippage,storedRates.spread,storedRates.impact]
+    .every(value => Number.isFinite(value) && value >= 0)
+    ? storedRates : {slippage:SLIP,spread:Math.max(0,fallbackRate-SLIP),impact:0};
+  const totalExitCostRate = rates.slippage + rates.spread + rates.impact;
+  if (!Number.isFinite(totalExitCostRate) || totalExitCostRate >= 1) return {valid:false};
+  const executableExitPrice = markPrice * (1 - direction * totalExitCostRate);
+  const gross = (markPrice - p.entry) * p.qty * direction;
+  const executionCostBreakdown = {
+    slippage:markPrice*p.qty*rates.slippage,
+    spread:markPrice*p.qty*rates.spread,
+    impact:markPrice*p.qty*rates.impact
+  };
+  const executionCosts = executionCostBreakdown.slippage + executionCostBreakdown.spread + executionCostBreakdown.impact;
+  const executableGross = (executableExitPrice - p.entry) * p.qty * direction;
+  const estimatedExitFee = executableExitPrice * p.qty * FEE;
+  const accruedFunding = Number.isFinite(p.fundingPaid) ? p.fundingPaid : 0;
+  const net = executableGross - estimatedExitFee - accruedFunding;
+  if (![gross,executionCosts,executableGross,estimatedExitFee,accruedFunding,net].every(Number.isFinite))
+    return {valid:false};
+  return {valid:true,markPrice,executableExitPrice,gross,executionCosts,executionCostBreakdown,
+    executableGross,estimatedExitFee,accruedFunding,net};
+}
 function equity(s) {
-  // Mark open positions at a conservative executable exit value, not the raw last price.
-  // Entry fees and settled funding are already reflected in wallet/margin balances.
-  return s.spot + s.futures + s.positions.reduce((sum, p) => {
+  // Wallets already include entry fees; open-position equity reserves exit costs,
+  // the estimated exit fee and signed Futures funding exactly once.
+  return s.spot + s.futures + s.positions.reduce((sum,p) => {
     const mark = Number.isFinite(p.markPrice) && p.markPrice > 0 ? p.markPrice : p.entry;
-    const exitCost = Number.isFinite(p.estimatedExitCostRate) && p.estimatedExitCostRate >= 0
-      ? p.estimatedExitCostRate : SLIP + MAX_SPREAD_PCT / 2;
-    const direction = p.side === "LONG" ? 1 : -1;
-    const executableExit = mark * (p.side === "LONG" ? 1 - exitCost : 1 + exitCost);
-    const executableUnrealized = (executableExit - p.entry) * p.qty * direction;
-    const estimatedExitFee = Number.isFinite(p.qty) && p.qty > 0 ? p.qty * executableExit * FEE : 0;
-    const accruedFunding = Number.isFinite(p.fundingPaid) ? p.fundingPaid : 0;
-    return sum + p.margin + executableUnrealized - estimatedExitFee - accruedFunding;
-  }, 0);
+    const estimate = estimateUnrealizedPosition(p,mark);
+    return sum + p.margin + (estimate.valid ? estimate.net : 0);
+  },0);
 }
 function reconcileAccounting(s) {
   const issues=[], finite=Number.isFinite;
@@ -555,20 +580,23 @@ function updatePosition(s, p, candle, marketQuality = null) {
         p.pendingExit.forcedFee=remainingFee*(p.qty/remainingQty);
       if(!s.positions.includes(p))return;
     }
-    const pendingMarkCost=SLIP+MAX_SPREAD_PCT/2+executionImpactRate(candle,p.notional);
-    const pendingExecutableMark=candle.close*(p.side==="LONG"?1-pendingMarkCost:1+pendingMarkCost);
+    const pendingRates={slippage:SLIP,spread:MAX_SPREAD_PCT/2,impact:executionImpactRate(candle,p.notional)};
+    p.estimatedExitCostRates=pendingRates;
+    p.estimatedExitCostRate=pendingRates.slippage+pendingRates.spread+pendingRates.impact;
     p.markPrice=candle.close;
-    p.unrealized=(pendingExecutableMark-p.entry)*p.qty*direction;
+    const estimate=estimateUnrealizedPosition(p,candle.close);
+    if(estimate.valid){p.unrealized=estimate.executableGross;p.unrealizedNet=estimate.net;}
     return;
   }
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0
     ? marketQuality.spreadPct : MAX_SPREAD_PCT;
   const exitCostRates = {spreadRate:spreadRate/2,impactRate:executionImpactRate(candle,p.notional)};
   const extraExecutionCostRate = exitCostRates.spreadRate + exitCostRates.impactRate;
+  p.estimatedExitCostRates={slippage:SLIP,spread:exitCostRates.spreadRate,impact:exitCostRates.impactRate};
   p.estimatedExitCostRate = SLIP + extraExecutionCostRate;
-  const executableMark = candle.close * (p.side === "LONG" ? 1 - SLIP - extraExecutionCostRate : 1 + SLIP + extraExecutionCostRate);
   p.markPrice = candle.close;
-  p.unrealized = (executableMark - p.entry) * p.qty * direction;
+  const estimate=estimateUnrealizedPosition(p,candle.close);
+  if(estimate.valid){p.unrealized=estimate.executableGross;p.unrealizedNet=estimate.net;}
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
     const fee = Math.min(p.notional * 0.005, p.margin);
@@ -826,8 +854,8 @@ async function processFunding(s, errors = []) {
       p.fundingRate = rate;
       p.nextFundingTime = Number(fundingData.nextFundingTime || fundingData.fundingTime) || null;
       p.liquidationPrice = Strategy.estimatedLiquidationPrice(p, FEE, 0.005);
-      const direction = p.side === "LONG" ? 1 : -1;
-      p.unrealized = (mark - p.entry) * p.qty * direction;
+      const estimate=estimateUnrealizedPosition(p,mark);
+      if(estimate.valid){p.unrealized=estimate.executableGross;p.unrealizedNet=estimate.net;}
       if (Strategy.liquidationTriggered(p, mark, FEE, 0.005) && !p.pendingExit) {
         // Mark-price liquidation is a trigger, not an executable fill. Defer
         // accounting until the next fresh order-book-backed exit simulation.
@@ -922,4 +950,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics};
+module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics};
