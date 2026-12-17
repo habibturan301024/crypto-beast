@@ -456,3 +456,39 @@ test("Spot and Futures slippage breakdown matches adverse entry and exit fills f
     }
   }
 });
+
+test("partial Futures funding credits retain their sign and settle once across three closes", () => {
+  const state = Paper.fresh();
+  const position = {...samplePosition(), id:"futures-funding-credit-slices", kind:"futures", fundingPaid:-2.4};
+  state.positions.push(position);
+  const initialWallet = state.futures;
+
+  const first = Paper.recordClose(state, position, 101, "first funding-credit slice", 0, null, {}, 0.25);
+  assert.ok(first);
+  assert.ok(Math.abs(first.fundingPaid - (-0.6)) < 1e-9);
+  assert.ok(Math.abs(position.fundingPaid - (-1.8)) < 1e-9);
+
+  const second = Paper.recordClose(state, position, 102, "second funding-credit slice", 0, null, {}, 0.25);
+  assert.ok(second);
+  assert.ok(Math.abs(second.fundingPaid - (-0.45)) < 1e-9);
+  assert.ok(Math.abs(position.fundingPaid - (-1.35)) < 1e-9);
+
+  const finalSlicePosition = structuredClone(position);
+  delete finalSlicePosition.realizedTotals;
+  const finalSliceState = Paper.fresh();
+  finalSliceState.positions.push(finalSlicePosition);
+  const finalSlice = Paper.recordClose(finalSliceState, finalSlicePosition, 103, "isolated final funding-credit slice");
+  const final = Paper.recordClose(state, position, 103, "final funding-credit slice");
+  assert.ok(final);
+  assert.ok(Math.abs(final.fundingPaid - (first.fundingPaid + second.fundingPaid + finalSlice.fundingPaid)) < 1e-9);
+  assert.ok(Math.abs(final.fundingPaid + 2.4) < 1e-9);
+  assert.ok(Math.abs(final.net - (final.gross - final.fees - final.executionCosts - final.fundingPaid)) < 1e-9);
+
+  const totalCredit = -final.fundingPaid;
+  const totalExitFees = final.fees - 0.1;
+  const totalReleasedMargin = 100;
+  const totalRealizedGross = final.realizedGross;
+  assert.ok(Math.abs(state.futures - (initialWallet + totalReleasedMargin + totalRealizedGross - totalExitFees + totalCredit)) < 1e-8);
+  assert.equal(final.positionClosed, true);
+  assert.equal(Paper.reconcileAccounting(state).valid, true);
+});
