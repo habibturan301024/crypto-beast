@@ -55,6 +55,34 @@ test("audit verification rejects malformed trade payloads even when their hash i
   assert.match(result.reason, /schema/i);
 });
 
+test("audit verification rejects rehashed duplicate terminal closes and changed position identity", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "partial", 0, null, {}, 0.5);
+  Paper.recordClose(state, position, 103, "final");
+
+  const duplicate = structuredClone(state.auditTrail);
+  const extra = structuredClone(duplicate[1]);
+  extra.sequence = 3;
+  extra.previousHash = duplicate[1].hash;
+  const extraPayload = {sequence:extra.sequence,previousHash:extra.previousHash,trade:extra.trade};
+  extra.hash = crypto.createHash("sha256").update(JSON.stringify(extraPayload)).digest("hex");
+  duplicate.push(extra);
+  const duplicateResult = Paper.verifyAuditTrail(duplicate);
+  assert.equal(duplicateResult.valid, false);
+  assert.match(duplicateResult.reason, /terminal close/i);
+
+  const changed = structuredClone(state.auditTrail);
+  changed[1].trade.symbol = "ETHUSDT";
+  const changedPayload = {sequence:changed[1].sequence,previousHash:changed[1].previousHash,trade:changed[1].trade};
+  changed[1].hash = crypto.createHash("sha256").update(JSON.stringify(changedPayload)).digest("hex");
+  const changedResult = Paper.verifyAuditTrail(changed);
+  assert.equal(changedResult.valid, false);
+  assert.match(changedResult.reason, /identity changed/i);
+});
+
 test("partial exits stay out of closed-trade history until the position is fully closed", () => {
   const state = Paper.fresh();
   const position = samplePosition();
