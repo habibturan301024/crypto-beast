@@ -55,6 +55,40 @@ test("audit verification rejects malformed trade payloads even when their hash i
   assert.match(result.reason, /schema/i);
 });
 
+test("audit verification rejects rehashed invalid amounts and inconsistent net P&L", () => {
+  const crypto=require("node:crypto");
+  const state=Paper.fresh(),position=samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state,position,102,"audit accounting schema");
+  const rehash=records=>{
+    const record=records[0];
+    const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
+    record.hash=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    return records;
+  };
+  const negative=structuredClone(state.auditTrail);
+  negative[0].trade.notional=-1;
+  const invalidAmount=Paper.verifyAuditTrail(rehash(negative));
+  assert.equal(invalidAmount.valid,false);
+  assert.match(invalidAmount.reason,/schema/i);
+  const inconsistent=structuredClone(state.auditTrail);
+  inconsistent[0].trade.net+=1;
+  const invalidNet=Paper.verifyAuditTrail(rehash(inconsistent));
+  assert.equal(invalidNet.valid,false);
+  assert.match(invalidNet.reason,/net P&L accounting invariant/i);
+});
+
+test("accounting reconciliation rejects malformed closed history identity and return fields",()=>{
+  const s=Paper.fresh(),p=samplePosition();
+  s.positions.push(p);Paper.recordClose(s,p,102,"malformed history fixture");
+  s.history[0].kind="margin";
+  s.history[0].returnPct=999;
+  const result=Paper.reconcileAccounting(s);
+  assert.equal(result.valid,false);
+  assert.ok(result.issues.some(issue=>/Invalid history kind\/side/.test(issue)));
+  assert.ok(result.issues.some(issue=>/Invalid history returnPct/.test(issue)));
+});
+
 test("audit verification rejects rehashed duplicate terminal closes and changed position identity", () => {
   const crypto = require("node:crypto");
   const state = Paper.fresh();
