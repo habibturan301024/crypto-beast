@@ -298,3 +298,13 @@ test("accounting reconciliation supports bounded history while preserving the co
   assert.equal(tampered.valid, false);
   assert.ok(tampered.issues.some(issue => /Terminal audit missing closed history/.test(issue)));
 });
+
+test("Spot accounting reconciliation rejects history identity mismatches against terminal audit",()=>{
+ const base=Paper.fresh(),p=samplePosition();base.positions.push(p);Paper.recordClose(base,p,102,"spot identity");
+ for(const [field,value] of [["kind","futures"],["symbol","ETHUSDT"],["side","SHORT"],["opened","2026-12-16T00:00:00.000Z"]]){
+  const s=structuredClone(base);s.history[0][field]=value;
+  const r=Paper.reconcileAccounting(s);
+  assert.equal(r.valid,false,field+" mismatch must fail reconciliation");
+  assert.ok(r.issues.some(x=>x.includes("History/audit identity mismatch")&&x.endsWith(field)),field);
+ }
+});
