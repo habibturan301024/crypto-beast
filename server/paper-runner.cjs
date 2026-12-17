@@ -11,6 +11,7 @@ const Agents = require("../agent-system.js");
 const SYMBOLS = ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","AVAXUSDT","DOTUSDT","LINKUSDT","LTCUSDT","TRXUSDT","BCHUSDT","SUIUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","FILUSDT","ATOMUSDT","ETCUSDT","UNIUSDT","AAVEUSDT","ICPUSDT","INJUSDT","TONUSDT","SHIBUSDT","PEPEUSDT","POLUSDT","XLMUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
+const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
 const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
@@ -300,8 +301,15 @@ function reconcileAccounting(s) {
   }
   const audit=verifyAuditTrail(trail);
   if(!audit.valid) issues.push("Audit chain invalid: "+audit.reason);
-  const terminal=new Map();
-  if(audit.valid) for(const r of trail) if(r.trade&&r.trade.positionId&&r.trade.positionClosed===true) terminal.set(r.trade.positionId,r.trade);
+  // Closed history is intentionally bounded. Once full, compare it with the
+  // matching newest terminal audit records while retaining the complete hash chain.
+  const terminalRecords=audit.valid
+    ? trail.filter(r=>r.trade&&r.trade.positionId&&r.trade.positionClosed===true)
+    : [];
+  const retainedTerminalRecords=history.length>=MAX_CLOSED_HISTORY
+    ? terminalRecords.slice(-MAX_CLOSED_HISTORY)
+    : terminalRecords;
+  const terminal=new Map(retainedTerminalRecords.map(r=>[r.trade.positionId,r.trade]));
   let net=0,fees=0,funding=0,legacyUnverifiedRecords=0;
   const matchedAuditPositions=new Set();
   for(const t of history){
@@ -494,7 +502,7 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
       returnPct:totals.notional>0?totals.net/totals.notional:0};
     closedTrade.diagnosis=Agents.reviewOutcome(closedTrade);
     s.history.unshift(closedTrade);
-    s.history=s.history.slice(0,100);
+    s.history=s.history.slice(0,MAX_CLOSED_HISTORY);
     appendAuditRecord(s,closedTrade);
     s.positions=s.positions.filter(x=>x.id!==p.id);
     return closedTrade;
