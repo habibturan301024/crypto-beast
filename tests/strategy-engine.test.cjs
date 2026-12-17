@@ -1049,12 +1049,15 @@ test("paper account equity includes estimated exit fees for open positions", () 
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   const start = runner.indexOf("function equity(s)");
-  const end = runner.indexOf("\nfunction tradeCount", start);
+  const end = runner.indexOf("\nfunction reconcileAccounting", start);
   const equitySource = runner.slice(start, end);
-  assert.match(equitySource, /estimatedExitFee/);
+  const helperStart = runner.indexOf("function estimateUnrealizedPosition");
+  const helperEnd = runner.indexOf("\nfunction equity", helperStart);
+  const estimateSource = runner.slice(helperStart, helperEnd);
+  assert.match(estimateSource, /estimatedExitFee/);
+  assert.match(estimateSource, /executableExitPrice \* p\.qty \* FEE/);
   assert.match(equitySource, /estimateUnrealizedPosition\(p,mark\)/);
   assert.match(equitySource, /p\.margin \+ \(estimate\.valid \? estimate\.net : 0\)/);
-  assert.match(equitySource, /SLIP \+ MAX_SPREAD_PCT \/ 2/);
 });
 
 
