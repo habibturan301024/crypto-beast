@@ -458,7 +458,6 @@ function verifyAuditTrail(records) {
       (!trade.executionCostBreakdown||(typeof trade.executionCostBreakdown==="object"&&
         Object.values(trade.executionCostBreakdown).every(value=>Number.isFinite(value)&&value>=0)&&
         Math.abs(Object.values(trade.executionCostBreakdown).reduce((sum,value)=>sum+value,0)-trade.executionCosts)<=1e-8*Math.max(1,Math.abs(trade.executionCosts))))&&
-      Math.abs(trade.net-(trade.gross-trade.fees-trade.executionCosts-trade.fundingPaid))<=1e-8*Math.max(1,Math.abs(trade.net))&&
       typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
       typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
@@ -476,6 +475,8 @@ function verifyAuditTrail(records) {
     const payload={sequence:record.sequence,previousHash:record.previousHash,trade:record.trade};
     const expected=crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     if(expected!==record.hash)return {valid:false,records:i,reason:"Kayıt hash doğrulaması başarısız"};
+    if(Math.abs(trade.net-(trade.gross-trade.fees-trade.executionCosts-trade.fundingPaid))>1e-8*Math.max(1,Math.abs(trade.net)))
+      return {valid:false,records:i,reason:"Audit net P&L accounting invariant failed"};
     previousHash=record.hash;
   }
   return {valid:true,records:records.length,head:previousHash};
