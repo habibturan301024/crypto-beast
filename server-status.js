@@ -173,6 +173,39 @@
       market("SPOT",evidence.markets&&evidence.markets.spot)+market("FUTURES",evidence.markets&&evidence.markets.futures)+
       '<div class="detail"><small>Denetim bütünlüğü</small><b>'+auditText+'</b></div>';
   }
+  function renderEntryGateDiagnostics(data){
+    const target=$("entryGateDiagnostics");
+    const d=data.entryGateDiagnostics;
+    if(!d){target.innerHTML='<div class="empty-state">Giriş kalite kapısı raporu henüz sunulmadı. Yeni sanal işlem açılması için strateji ve risk doğrulaması zorunludur.</div>';return;}
+    const by=d.byMarket||{};
+    const market=(kind,label)=>{
+      const m=by[kind]||{};
+      return '<div class="metric"><small>'+label+' · STRATEJİ KALİTE KAPISI</small><strong>'+
+        Number(m.qualityPassed||0)+' / '+Number(m.evaluated||0)+' onay</strong><div class="note">'+
+        Number(m.qualityBlocked||0)+' aday kalite eşiğini geçemedi</div></div>';
+    };
+    const reasons=Array.isArray(d.topBlockReasons)?d.topBlockReasons:[];
+    const markets=Array.isArray(d.markets)?d.markets:[];
+    const reasonHtml=reasons.length?reasons.map(item=>'<div class="detail"><small>'+
+      esc(String(item.kind||"").toUpperCase())+' · '+Number(item.count||0)+' pazar</small><b>'+
+      esc(item.reason||"Karar nedeni kaydedilmedi")+'</b></div>').join("") :
+      '<div class="note">Kayıtlı kalite engeli yok.</div>';
+    const marketHtml=markets.slice(0,8).map(item=>'<div class="detail"><small>'+
+      esc(String(item.kind||"").toUpperCase())+' · '+esc(item.symbol||"")+' · '+
+      esc(item.strategyId||"Strateji seçilmedi")+'</small><b class="'+(item.qualityPass?"green":"red")+'">'+
+      (item.qualityPass?"STRATEJİ KALİTE ONAYI":"KALİTE ONAYI YOK")+'</b><div class="note">'+
+      esc(item.reason||"Karar nedeni kaydedilmedi")+'</div></div>').join("");
+    target.innerHTML='<div class="detail-grid">'+
+      '<div class="metric"><small>DEĞERLENDİRİLEN PAZAR</small><strong>'+Number(d.evaluatedMarkets||0)+'</strong></div>'+
+      '<div class="metric"><small>KALİTE ONAYI</small><strong class="'+(Number(d.qualityPassedMarkets)>0?"green":"muted")+'">'+Number(d.qualityPassedMarkets||0)+'</strong></div>'+
+      '<div class="metric"><small>KALİTE NEDENİYLE BLOKE</small><strong>'+Number(d.qualityBlockedMarkets||0)+'</strong></div>'+
+      market("spot","SPOT")+market("futures","FUTURES")+'</div>'+
+      '<div class="detail" style="margin-top:8px"><small>En sık kalite engelleri</small><div class="detail-grid">'+reasonHtml+'</div></div>'+
+      '<div class="detail" style="margin-top:8px"><small>Son pazar değerlendirmeleri</small><div class="detail-grid">'+
+      (marketHtml||'<div class="note">Henüz strateji değerlendirmesi yok.</div>')+'</div></div>'+
+      '<div class="note" style="margin-top:8px">Son karar verisi: '+date(d.latestDecisionAt)+
+      ' · Bu panel yalnızca paper-trading giriş kalite kapılarını raporlar; eşikler düşürülmez ve canlı emir gönderilmez.</div>';
+  }
   async function refresh() {
     let data=null,lastError=null;
     for(const endpoint of endpoints) {
@@ -193,6 +226,7 @@
     render(data);
     renderForwardEvidence(data.profitabilityEvidence||null);
     renderAccounting(data);
+    renderEntryGateDiagnostics(data);
   }
   refresh();setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
