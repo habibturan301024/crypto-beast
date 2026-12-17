@@ -309,6 +309,21 @@ test("dashboard separates Spot and Futures net, gross, fees, execution costs and
  assert.match(dashboard,/kısmi audit kaydı/);
 });
 
+test("accounting reconciliation report separates Spot and Futures totals and audit record classes",()=>{
+ const s=Paper.fresh();
+ const spot=samplePosition();spot.id="spot-report";spot.kind="spot";s.positions.push(spot);
+ const futures={...samplePosition(),id:"futures-report",kind:"futures",side:"SHORT"};s.positions.push(futures);
+ Paper.recordClose(s,spot,102,"spot report");
+ Paper.recordClose(s,futures,98,"futures report");
+ const report=Paper.reconcileAccounting(s);
+ assert.equal(report.valid,true,report.issues.join("; "));
+ assert.equal(report.history.byMarket.spot.closed,1);
+ assert.equal(report.history.byMarket.futures.closed,1);
+ assert.equal(report.audit.terminalRecords,2);
+ assert.equal(report.audit.partialRecords,0);
+ assert.equal(report.summary.issueCount,0);
+});
+
 test("accounting reconciliation accepts consistent closed history and audit records",()=>{
  const s=Paper.fresh(),p=samplePosition();s.positions.push(p);Paper.recordClose(s,p,102,"test");
  const r=Paper.reconcileAccounting(s);assert.equal(r.valid,true,r.issues.join("; "));assert.equal(r.history.closed,1);assert.equal(r.audit.valid,true);
