@@ -276,3 +276,23 @@ test("accounting reconciliation rejects duplicate closed history for one audited
   assert.equal(result.valid, false);
   assert.ok(result.issues.some(issue => /Duplicate closed history position/.test(issue)));
 });
+
+test("accounting reconciliation supports bounded history while preserving the complete audit chain", () => {
+  const state = Paper.fresh();
+  for (let i = 0; i < 101; i++) {
+    const position = {...samplePosition(), id:"spot-BTCUSDT-retention-" + i};
+    state.positions.push(position);
+    Paper.recordClose(state, position, 102 + i / 1000, "history retention fixture");
+  }
+  assert.equal(state.history.length, 100);
+  assert.equal(state.auditTrail.length, 101);
+  const result = Paper.reconcileAccounting(state);
+  assert.equal(result.valid, true, result.issues.join("; "));
+  assert.equal(result.history.closed, 100);
+  assert.equal(result.audit.records, 101);
+
+  state.history.pop();
+  const tampered = Paper.reconcileAccounting(state);
+  assert.equal(tampered.valid, false);
+  assert.ok(tampered.issues.some(issue => /Terminal audit missing closed history/.test(issue)));
+});
