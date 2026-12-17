@@ -37,3 +37,12 @@ test("dashboard reports Spot and Futures accounting evidence independently", () 
   assert.match(status, /allAudit\.filter\(record=>record&&record\.trade&&record\.trade\.kind===kind\)/);
   assert.match(status, /MUHASEBE \/ AUDIT/);
 });
+
+
+test("dashboard exposes paper entry quality gates and block reasons without relaxing trade criteria", () => {
+  assert.match(html, /id="entryGateDiagnostics"/);
+  assert.match(status, /function renderEntryGateDiagnostics\(data\)/);
+  assert.match(status, /qualityPassedMarkets/);
+  assert.match(status, /topBlockReasons/);
+  assert.match(status, /eşikler düşürülmez ve canlı emir gönderilmez/);
+});
