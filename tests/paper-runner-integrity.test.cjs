@@ -308,3 +308,24 @@ test("Spot accounting reconciliation rejects history identity mismatches against
   assert.ok(r.issues.some(x=>x.includes("History/audit identity mismatch")&&x.endsWith(field)),field);
  }
 });
+
+test("Futures accounting reconciliation matches market identity and settled funding to terminal audit",()=>{
+ const base=Paper.fresh(),p={...samplePosition(),id:"futures-BTCUSDT-funding",kind:"futures",fundingPaid:-1.25};
+ base.positions.push(p);
+ const closed=Paper.recordClose(base,p,102,"futures funding reconciliation");
+ assert.ok(closed);
+ assert.equal(closed.fundingPaid,-1.25);
+ const valid=Paper.reconcileAccounting(base);
+ assert.equal(valid.valid,true,valid.issues.join("; "));
+ for(const [field,value] of [["kind","spot"],["fundingPaid",-0.75]]){
+  const altered=structuredClone(base);
+  altered.history[0][field]=value;
+  const result=Paper.reconcileAccounting(altered);
+  assert.equal(result.valid,false,field+" mismatch must fail Futures reconciliation");
+  assert.ok(result.issues.some(issue=>
+   field==="kind"
+    ? issue.includes("History/audit identity mismatch")&&issue.endsWith("kind")
+    : issue.includes("History/audit mismatch")&&issue.endsWith("fundingPaid")
+  ),field);
+ }
+});
