@@ -406,6 +406,9 @@ function riskReason(s) {
 }
 function appendAuditRecord(s, trade) {
   s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
+  if (s.auditTrail.some(record => record && record.trade &&
+      (record.trade.positionId === trade.positionId && record.trade.positionClosed === true ||
+       JSON.stringify(record.trade) === JSON.stringify(trade)))) return false;
   const previousHash = s.auditTrail.length ? s.auditTrail[s.auditTrail.length-1].hash : "GENESIS";
   const payload = {sequence:s.auditTrail.length+1,previousHash,trade:{
     positionId:trade.positionId||null,positionClosed:trade.positionClosed!==false,
@@ -416,10 +419,11 @@ function appendAuditRecord(s, trade) {
   }};
   const hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   s.auditTrail.push({...payload,hash});
+  return true;
 }
 function verifyAuditTrail(records) {
   let previousHash="GENESIS";
-  const positions=new Map(), closedPositions=new Set();
+  const positions=new Map(), closedPositions=new Set(), tradeSignatures=new Set();
   for(let i=0;i<records.length;i++){
     const record=records[i];
     if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
@@ -437,6 +441,9 @@ function verifyAuditTrail(records) {
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
     const openedAt=Date.parse(trade.opened), closedAt=Date.parse(trade.closed);
     if(closedAt<openedAt)return {valid:false,records:i,reason:"Audit close precedes position open"};
+    const signature=JSON.stringify(trade);
+    if(tradeSignatures.has(signature))return {valid:false,records:i,reason:"Duplicate audit trade record"};
+    tradeSignatures.add(signature);
     if(closedPositions.has(trade.positionId))return {valid:false,records:i,reason:"Audit position already has a terminal close"};
     const identity=positions.get(trade.positionId);
     if(identity&&(identity.kind!==trade.kind||identity.symbol!==trade.symbol||identity.side!==trade.side||identity.opened!==trade.opened))
@@ -463,6 +470,8 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
       (exitCostRates.spreadRate !== undefined && (!Number.isFinite(exitCostRates.spreadRate) || exitCostRates.spreadRate < 0)) ||
       (exitCostRates.impactRate !== undefined && (!Number.isFinite(exitCostRates.impactRate) || exitCostRates.impactRate < 0)) ||
       (p.fundingPaid !== undefined && !Number.isFinite(p.fundingPaid))) return null;
+  const existingTrail=Array.isArray(s.auditTrail)?s.auditTrail:[];
+  if(existingTrail.some(record=>record&&record.trade&&record.trade.positionId===p.id&&record.trade.positionClosed===true)) return null;
   if (Number.isFinite(exitCandleTime)) {
     s.lastClosedCandle = s.lastClosedCandle || {};
     s.lastClosedCandle[p.kind + ":" + p.symbol] = exitCandleTime;
