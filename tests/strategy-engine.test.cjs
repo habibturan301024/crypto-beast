@@ -786,6 +786,21 @@ test("Spot and Futures forward evidence samples remain isolated by market kind",
   assert.equal(result.status,"insufficient_data");
 });
 
+test("forward evidence rejects position IDs reused across Spot and Futures",()=>{
+ const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const trades=[];
+ for(let i=0;i<100;i++)trades.push({kind:"spot",positionId:"spot-"+i,positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
+ for(let i=0;i<100;i++)trades.push({kind:"futures",positionId:i===0?"spot-0":"futures-"+i,positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
+ const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+ assert.equal(result.markets.spot.trades,99);
+ assert.equal(result.markets.spot.invalidRecords,1);
+ assert.equal(result.markets.spot.passed,false);
+ assert.equal(result.markets.futures.trades,99);
+ assert.equal(result.markets.futures.invalidRecords,1);
+ assert.equal(result.markets.futures.passed,false);
+ assert.equal(result.status,"failed");
+});
+
 test("forward evidence excludes partial exit slices until the position is fully closed",()=>{
  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
  const partials=[];
