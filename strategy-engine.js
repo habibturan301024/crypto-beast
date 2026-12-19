@@ -716,9 +716,13 @@
       const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100 * learningConfidence)) : 0;
+      const recentLossStreak = outcomes.reduce((streak, trade) =>
+        streak === outcomes.indexOf(trade) && trade.returnPct < 0 ? streak + 1 : streak, 0);
+      const learningStreakPenalty = Math.min(3, Math.max(0, recentLossStreak - 2) * 0.5);
       const lossPatternPenalty = historicalLearning.blockedPatterns.length * 2;
-      return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningConfidence, learningAdjustment,
-        lossPatternPenalty, score:trainingStats.score + learningAdjustment - lossPatternPenalty };
+      return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningConfidence,
+        learningAdjustment, recentLossStreak, learningStreakPenalty,
+        lossPatternPenalty, score:trainingStats.score + learningAdjustment - learningStreakPenalty - lossPatternPenalty };
     }).sort((a,b)=>b.score-a.score);
     const best = ranked[0];
     const hasTrainingEvidence = Number.isFinite(best.score) && best.trainingStats.trades >= MIN_TRAINING_TRADES &&
