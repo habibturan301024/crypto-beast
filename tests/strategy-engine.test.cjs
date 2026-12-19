@@ -2316,6 +2316,14 @@ test("correlated open risk fails closed when comparison price history is unavail
  assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"SHORT"),0);
 });
 
+test("correlated open risk fails closed when an open position has an unknown direction",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const bars=Array.from({length:40},(_,i)=>({time:i*300000,close:100+i+(i%3)}));
+ const state={positions:[{kind:"spot",symbol:"ETHUSDT",side:"UNKNOWN",riskBudgetCash:2}],ohlc:{}};
+ assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"LONG"),Infinity);
+ assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"SHORT"),Infinity);
+});
+
 
 test("paper runner blocks new entries after the daily paper-trade limit",()=>{
  const Paper=require("../server/paper-runner.cjs");
