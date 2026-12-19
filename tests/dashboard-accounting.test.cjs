@@ -30,7 +30,7 @@ test("dashboard performance excludes malformed closed-trade records", () => {
   assert.match(status, /history\.filter\(validClosedTrade\)/);
 });
 
-test("dashboard rejects closed trades with malformed optional cost and return metrics", () => {
+test("dashboard rejects closed trades with malformed gross P/L metrics", () => {\n  assert.match(status, /t\\.gross===undefined \\|\\| \\(typeof t\\.gross===\\"number\\" && Number\\.isFinite\\(t\\.gross\\)\\)/);\n});\n\ntest("dashboard rejects closed trades with malformed optional cost and return metrics", () => {
   assert.match(status, /t\.fees===undefined/);
   assert.match(status, /t\.executionCosts===undefined/);
   assert.match(status, /t\.fundingPaid===undefined/);
