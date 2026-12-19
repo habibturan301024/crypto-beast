@@ -687,7 +687,7 @@ test("forward evidence sorts timestamps and rejects duplicate position records",
   assert.equal(rejected.markets.spot.trades,100);
   assert.equal(rejected.markets.spot.invalidRecords,1);
   assert.equal(rejected.markets.spot.sampleReady,false);
-  assert.equal(rejected.status,"failed");
+  assert.equal(rejected.status,"insufficient_data");
 });
 
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
