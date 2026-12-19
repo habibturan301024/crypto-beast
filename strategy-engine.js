@@ -108,7 +108,8 @@
     if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
         !Number.isFinite(position.qty) || position.qty <= 0 ||
         !Number.isFinite(markPrice) || markPrice <= 0 || !Number.isFinite(fundingRate)) return 0;
-    return position.qty * markPrice * fundingRate * (position.side === "LONG" ? 1 : -1);
+    const payment = position.qty * markPrice * fundingRate * (position.side === "LONG" ? 1 : -1);
+    return Number.isFinite(payment) ? payment : 0;
   }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
