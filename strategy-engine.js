@@ -329,11 +329,14 @@
         return Number.isFinite(ledgerNet)&&net<=ledgerNet+tolerance&&
           Math.abs(Number(t.returnPct)-net/notional)<=1e-8*Math.max(1,Math.abs(net/notional));
       };
+      const realizedStateValid=t=>!Object.prototype.hasOwnProperty.call(t,"unrealized")||
+        (isFiniteEvidenceNumber(t.unrealized)&&Math.abs(Number(t.unrealized))<=1e-10);
       const invalidRecords=candidates.filter(t=>duplicates.has(t)||!Number.isFinite(Date.parse(t.closed||""))||
         !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1||
-        !costLedgerValid(t)).length;
+        !realizedStateValid(t)||!costLedgerValid(t)).length;
       const rows=candidates.filter(t=>!duplicates.has(t)&&Number.isFinite(Date.parse(t.closed||""))&&
-        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1&&costLedgerValid(t))
+        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1&&
+        realizedStateValid(t)&&costLedgerValid(t))
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)||
           (a.positionId?String(a.positionId):JSON.stringify([a.kind,a.symbol,a.side,a.opened,a.closed,a.net,a.returnPct]))
             .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
