@@ -673,6 +673,22 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("Spot and Futures forward evidence samples remain isolated by market kind",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const trades=[];
+  for(let i=0;i<100;i++)trades.push({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
+  for(let i=0;i<99;i++)trades.push({kind:"futures",positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
+  trades.push({kind:"margin",positionClosed:true,net:999,returnPct:0.5,closed:new Date(start).toISOString()});
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(result.markets.spot.candidateTrades,100);
+  assert.equal(result.markets.spot.trades,100);
+  assert.equal(result.markets.spot.passed,true);
+  assert.equal(result.markets.futures.candidateTrades,99);
+  assert.equal(result.markets.futures.trades,99);
+  assert.equal(result.markets.futures.passed,false);
+  assert.equal(result.status,"insufficient_data");
+});
+
 test("forward evidence excludes partial exit slices until the position is fully closed",()=>{
  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
  const partials=[];
