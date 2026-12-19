@@ -333,7 +333,7 @@
         (isFiniteEvidenceNumber(t.unrealized)&&Math.abs(Number(t.unrealized))<=1e-10);
       const closeExecutionValid=t=>{
         const priceFields=["entry","entryFill","exitReference","exit","qty","notional"];
-        if(!priceFields.some(field=>Object.prototype.hasOwnProperty.call(t,field)))return true;
+        if(!priceFields.slice(0,-1).some(field=>Object.prototype.hasOwnProperty.call(t,field)))return true;
         if(!priceFields.every(field=>isFiniteEvidenceNumber(t[field]))||
           !["LONG","SHORT"].includes(t.side)||priceFields.some(field=>Number(t[field])<=0))return false;
         const openedAt=Date.parse(t.opened||""),closedAt=Date.parse(t.closed||"");
