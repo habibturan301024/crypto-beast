@@ -2142,6 +2142,16 @@ test("walk-forward aggregate rejects impossible returns and drawdown inputs", ()
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:NaN,validationDrawdown:0.1}]).valid, false);
 });
 
+test("walk-forward aggregate rejects equity overflow across individually finite folds", () => {
+  const result = engine.aggregateWalkForwardMetrics([
+    {validationReturn:Number.MAX_VALUE,validationDrawdown:0},
+    {validationReturn:1,validationDrawdown:0}
+  ]);
+  assert.equal(result.valid,false);
+  assert.equal(result.compoundedReturn,null);
+  assert.equal(result.maxDrawdown,null);
+});
+
 test("walk-forward aggregate rejects empty or malformed fold collections", () => {
   for (const folds of [[], null, undefined, {}]) {
     const result = engine.aggregateWalkForwardMetrics(folds);
