@@ -140,4 +140,6 @@ test("background paper bot keeps write credentials only in the persistent state 
   assert.match(workflow, /git -c http\.extraheader=.*push origin HEAD:refs\/heads\/bot-state/);
   assert.doesNotMatch(workflow, /git push origin (?:main|HEAD:refs\/heads\/main)\b/);
   assert.match(workflow, /if:\s*github\.repository\s*==\s*['"]habibturan301024\/crypto-beast['"]\s*&&\s*github\.ref\s*==\s*['"]refs\/heads\/main['"]/);
+  assert.equal((workflow.match(/actions\\/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09/g) || []).length, 2,
+    "both background bot checkouts must pin the reviewed immutable actions/checkout v5 commit");
 });
