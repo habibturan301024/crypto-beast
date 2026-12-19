@@ -850,10 +850,11 @@
     const testSize = Number.isInteger(options.testSize) ? options.testSize : 200;
     const stepSize = Number.isInteger(options.stepSize) ? options.stepSize : testSize;
     const minFolds = Number.isInteger(options.minFolds) ? options.minFolds : 3;
+    const requiredSample = trainSize + testSize + stepSize * (minFolds - 1);
     if (trainSize < 300 || testSize < 100 || stepSize < testSize || minFolds < 3 ||
-        bars.length < trainSize + testSize * minFolds) {
+        !Number.isSafeInteger(requiredSample) || bars.length < requiredSample) {
       return {ready:false,passed:false,reason:"Walk-forward için yeterli, sıralı ve ayrık dönem verisi yok",
-        sampleSize:bars.length,requiredSample:trainSize+testSize*minFolds,folds:[]};
+        sampleSize:bars.length,requiredSample,folds:[]};
     }
     const folds = [];
     for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
