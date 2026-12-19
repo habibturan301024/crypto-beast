@@ -1,4 +1,4 @@
-const CACHE="crypto-beast-v40";
+const CACHE="crypto-beast-v41";
 const FILES=["./","./index.html","./server-status.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("crypto-beast-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
@@ -38,5 +38,5 @@ self.addEventListener("notificationclick",event=>{
   const existing=windows.find(client=>new URL(client.url).origin===self.location.origin);
   if(existing)return existing.navigate(target).then(()=>existing.focus()).catch(()=>clients.openWindow(target));
   return clients.openWindow(target);
- }));
+ }).catch(()=>clients.openWindow(target)));
 });
