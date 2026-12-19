@@ -258,11 +258,20 @@ function correlation(a,b){
   return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
 }
 function correlatedRisk(s,kind,symbol,bars,side){
+  if(!s||!Array.isArray(s.positions)||!Array.isArray(bars)||
+     !["LONG","SHORT"].includes(side))return Infinity;
   return s.positions.reduce((sum,p)=>{
-    if(p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
+    if(!p||p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
     const other=s.ohlc&&s.ohlc[p.kind+":"+p.symbol];
     const corr=correlation(bars.slice(-80),Array.isArray(other)?other.slice(-80):[]);
-    return Number.isFinite(corr)&&corr>=0.85?sum+p.qty*Math.abs(p.entry-p.stop):sum;
+    if(!Number.isFinite(corr)||corr<0.85)return sum;
+    const risk=Object.prototype.hasOwnProperty.call(p,"riskBudgetCash")
+      ? p.riskBudgetCash
+      : (Number.isFinite(p.qty)&&p.qty>0&&Number.isFinite(p.entry)&&p.entry>0&&
+         Number.isFinite(p.stop)&&p.stop>0?p.qty*Math.abs(p.entry-p.stop):NaN);
+    if(!Number.isFinite(risk)||risk<0)return Infinity;
+    const total=sum+risk;
+    return Number.isFinite(total)?total:Infinity;
   },0);
 }
 function estimateUnrealizedPosition(p, markPrice = p && p.markPrice) {
