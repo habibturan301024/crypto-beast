@@ -238,6 +238,30 @@ test("trend continuation signal logic does not require a fresh EMA crossover", (
 });
 
 
+test("strategy learning scales its adjustment down for small historical samples", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const makeHistory = count => engine.configs.flatMap(config =>
+    Array.from({length:count}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:0.02,
+      closed:new Date(Date.UTC(2026,1,i+1)).toISOString()
+    }))
+  );
+  const small = engine.analyze(closes, "futures", makeHistory(5));
+  const full = engine.analyze(closes, "futures", makeHistory(20));
+  assert.equal(small.ready, true);
+  assert.equal(full.ready, true);
+  for (const candidate of small.researchCandidates) {
+    assert.equal(candidate.learningTrades, 5);
+    assert.equal(candidate.learningConfidence, 0.25);
+    assert.ok(Math.abs(candidate.learningAdjustment - 0.5) < 1e-12);
+  }
+  for (const candidate of full.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.equal(candidate.learningConfidence, 1);
+    assert.ok(Math.abs(candidate.learningAdjustment - 2) < 1e-12);
+  }
+});
+
 test("strategy learning ranks candidates using the most recent 20 closed outcomes", () => {
   const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const history = engine.configs.flatMap(config => [
