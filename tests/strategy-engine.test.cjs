@@ -1897,6 +1897,11 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
 
+test("walk-forward funding windows ignore null event entries",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.equal((source.match(/filter\(event=>event&&Number\.isFinite\(event\.time\)&&event\.time>=/g)||[]).length,3);
+});
+
 test("walk-forward research safely defaults malformed options",()=>{
  const bars=Array.from({length:1200},(_,i)=>{
   const close=100+Math.sin(i/11)*2+i*0.001;
