@@ -513,6 +513,10 @@
       return Math.max(0, spread / 2 + impact);
     };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
+    const orderedFundingEvents = Array.isArray(fundingEvents)
+      ? fundingEvents.filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
+        .sort((a,b) => a.time - b.time)
+      : [];
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
@@ -535,7 +539,7 @@
       let closedThisBar = false;
       if (position) {
         if (kind === "futures" && Array.isArray(fundingEvents)) {
-          for (const event of fundingEvents) {
+          for (const event of orderedFundingEvents) {
             if (event && Number.isFinite(event.time) && Number.isFinite(event.rate) &&
                 event.time > position.lastFundingTime && event.time <= bar.time + CANDLE_MS_FOR_TEST) {
               position.fundingCostPct += event.rate * (position.side === "LONG" ? 1 : -1);
