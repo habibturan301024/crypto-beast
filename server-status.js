@@ -40,15 +40,16 @@
     $("remoteBotOpen").textContent=String(positions.length);
     $("spotBalance").textContent=money(data.spot);
     $("futuresBalance").textContent=money(data.futures);
-    const lockedMargin=positions.reduce((sum,p)=>sum+(Number(p.margin)||0),0);
+    const lockedMargin=positions.reduce((sum,p)=>{const margin=Number(p.margin);return sum+(Number.isFinite(margin)&&margin>0?margin:0);},0);
     const floatingNet=positions.reduce((sum,p)=>{
-      const mark=Number(p.markPrice)||Number(p.entry),qty=Number(p.qty)||0;
+      const rawMark=Number(p.markPrice),mark=Number.isFinite(rawMark)&&rawMark>0?rawMark:Number(p.entry),qty=Number(p.qty);
       const direction=p.side==="LONG"?1:-1;
-      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0?p.estimatedExitCostRate:0;
+      const exitCost=Number.isFinite(p.estimatedExitCostRate)&&p.estimatedExitCostRate>=0&&p.estimatedExitCostRate<=1?p.estimatedExitCostRate:0;
       const executableExit=mark*(p.side==="LONG"?1-exitCost:1+exitCost);
       const gross=(executableExit-Number(p.entry))*qty*direction;
       const estimatedExitFee=qty*executableExit*0.001;
-      return sum+gross-(Number(p.fee)||0)-estimatedExitFee-(Number(p.fundingPaid)||0);
+      const fee=Number(p.fee),funding=Number(p.fundingPaid);
+      return sum+gross-(Number.isFinite(fee)&&fee>=0?fee:0)-estimatedExitFee-(Number.isFinite(funding)?funding:0);
     },0);
     $("lockedMargin").textContent=money(lockedMargin);
     $("floatingPnl").textContent=money(floatingNet);
