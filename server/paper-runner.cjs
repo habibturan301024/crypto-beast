@@ -276,8 +276,10 @@ function correlatedRisk(s,kind,symbol,bars,side){
   return s.positions.reduce((sum,p)=>{
     if(!p||p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
     const other=s.ohlc&&s.ohlc[p.kind+":"+p.symbol];
-    const corr=correlation(bars.slice(-80),Array.isArray(other)?other.slice(-80):[]);
-    if(!Number.isFinite(corr)||corr<0.85)return sum;
+    if(!Array.isArray(other))return Infinity;
+    const corr=correlation(bars.slice(-80),other.slice(-80));
+    if(!Number.isFinite(corr))return Infinity;
+    if(corr<0.85)return sum;
     const risk=Object.prototype.hasOwnProperty.call(p,"riskBudgetCash")
       ? p.riskBudgetCash
       : (Number.isFinite(p.qty)&&p.qty>0&&Number.isFinite(p.entry)&&p.entry>0&&
@@ -1055,4 +1057,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,dailyLossFraction,riskReason,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,equity,dailyLossFraction,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
