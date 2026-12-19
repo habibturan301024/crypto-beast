@@ -727,6 +727,26 @@ test("state loader rejects an explicit non-paper mode and preserves legacy paper
 });
 
 
+test("paper state persistence refuses a pre-existing temporary symlink", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-"));
+  const target = path.join(dir, "bot-state.json");
+  const temporary = target + ".tmp";
+  const victim = path.join(dir, "outside-target.txt");
+  try {
+    fs.writeFileSync(victim, "preserve-me");
+    fs.symlinkSync(victim, temporary);
+    assert.throws(() => Paper.saveState(Paper.fresh(), target), /EEXIST|file already exists/i);
+    assert.equal(fs.readFileSync(victim, "utf8"), "preserve-me");
+    assert.equal(fs.existsSync(target), false);
+    assert.equal(fs.existsSync(temporary), false);
+  } finally {
+    fs.rmSync(dir, {recursive:true,force:true});
+  }
+});
+
 test("paper state persistence fails closed when accounting or audit integrity is invalid", () => {
   assert.equal(Paper.assertPersistableState({valid:true},{valid:true}), true);
   assert.throws(
