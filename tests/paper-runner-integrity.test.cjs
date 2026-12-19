@@ -725,3 +725,16 @@ test("state loader rejects an explicit non-paper mode and preserves legacy paper
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+
+test("paper state persistence fails closed when accounting or audit integrity is invalid", () => {
+  assert.equal(Paper.assertPersistableState({valid:true},{valid:true}), true);
+  assert.throws(
+    () => Paper.assertPersistableState({valid:false,issues:["bad history"]},{valid:true}),
+    /persistence blocked: accounting reconciliation is invalid/i
+  );
+  assert.throws(
+    () => Paper.assertPersistableState({valid:true},{valid:false,reason:"broken hash"}),
+    /persistence blocked: audit chain is invalid/i
+  );
+});
