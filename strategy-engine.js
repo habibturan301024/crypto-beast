@@ -335,14 +335,21 @@
         drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
       }
       const winRate=rows.length?wins/rows.length:0;
+      const averageWin=wins?gains/wins:0;
+      const averageLoss=lossTrades?losses/lossTrades:0;
+      const winLossRatio=averageLoss>0?averageWin/averageLoss:(averageWin>0?Infinity:0);
+      const expectancy=rows.length?net/rows.length:0;
+      const componentExpectancy=winRate*averageWin-(rows.length?lossTrades/rows.length:0)*averageLoss;
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
-      const aggregateValid=[net,gains,losses,curve,peak,drawdown].every(Number.isFinite)&&
-        (losses===0||Number.isFinite(profitFactor));
+      const aggregateValid=[net,gains,losses,curve,peak,drawdown,winRate,averageWin,averageLoss,expectancy,componentExpectancy].every(Number.isFinite)&&
+        (losses===0||Number.isFinite(profitFactor))&&
+        (averageLoss===0||Number.isFinite(winLossRatio))&&
+        Math.abs(expectancy-componentExpectancy)<=1e-10*Math.max(1,Math.abs(expectancy));
       const integrityIssues=invalidRecords+(aggregateValid?0:1);
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
       const passed=enough&&integrityIssues===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
       markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords:integrityIssues,
-        wins,losses:lossTrades,breakevenTrades,winRate,maxConsecutiveLosses,
+        wins,losses:lossTrades,breakevenTrades,winRate,averageWin,averageLoss,winLossRatio,expectancy,maxConsecutiveLosses,
         net:Number.isFinite(net)?net:null,profitFactor,drawdown:Number.isFinite(drawdown)?drawdown:null,
         sampleReady:enough&&integrityIssues===0,passed};
     }
