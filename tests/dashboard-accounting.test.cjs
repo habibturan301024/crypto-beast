@@ -108,3 +108,11 @@ test("dashboard exposes paper entry quality gates and block reasons without rela
   assert.match(status, /topBlockReasons/);
   assert.match(status, /eşikler düşürülmez ve canlı emir gönderilmez/);
 });
+
+test("core validation workflows explicitly use read-only repository permissions", () => {
+  for (const file of ["node-tests.yml", "pull-request-validation.yml", "strategy-engine.yml"]) {
+    const workflow = fs.readFileSync(path.join(root, ".github", "workflows", file), "utf8");
+    assert.match(workflow, /^permissions:\s*\n\s+contents:\s*read\s*$/m);
+    assert.doesNotMatch(workflow, /contents:\s*write|pull-requests:\s*write|actions:\s*write/);
+  }
+});
