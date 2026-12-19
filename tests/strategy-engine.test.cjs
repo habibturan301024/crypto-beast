@@ -2379,6 +2379,37 @@ test("strategy learning loss-streak penalty scales predictably, resets on a win,
   }
 });
 
+test("strategy learning isolates outcomes by symbol when a symbol is supplied", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:5}, (_,i) => ({
+      symbol:"BTCUSDT", kind:"spot", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,10,i+1)).toISOString()
+    })),
+    ...Array.from({length:5}, (_,i) => ({
+      symbol:"ETHUSDT", kind:"spot", strategyId:config.id, returnPct:0.5,
+      closed:new Date(Date.UTC(2026,11,i+1)).toISOString()
+    }))
+  ]);
+  const btcOnly = history.filter(trade => trade.symbol === "BTCUSDT");
+  const btcWithOtherSymbols = engine.analyze(closes, "spot", history, [], {}, "btcusdt");
+  const btcBaseline = engine.analyze(closes, "spot", btcOnly, [], {}, "BTCUSDT");
+  assert.equal(btcWithOtherSymbols.ready, true);
+  assert.deepEqual(
+    btcWithOtherSymbols.researchCandidates.map(c => ({
+      id:c.id, learningTrades:c.learningTrades, learningAvgReturn:c.learningAvgReturn,
+      learningAdjustment:c.learningAdjustment, recentLossStreak:c.recentLossStreak,
+      learningStreakPenalty:c.learningStreakPenalty, score:c.score
+    })),
+    btcBaseline.researchCandidates.map(c => ({
+      id:c.id, learningTrades:c.learningTrades, learningAvgReturn:c.learningAvgReturn,
+      learningAdjustment:c.learningAdjustment, recentLossStreak:c.recentLossStreak,
+      learningStreakPenalty:c.learningStreakPenalty, score:c.score
+    }))
+  );
+  assert.ok(btcWithOtherSymbols.researchCandidates.every(c => c.learningTrades === 5));
+});
+
 test("strategy learning keeps spot and futures outcomes isolated", () => {
   const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const history = engine.configs.flatMap(config => [
