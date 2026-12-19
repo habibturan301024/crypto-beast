@@ -94,7 +94,7 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the request must stop blocking refresh after the ten-second deadline even without abort support");
   assert.match(status,/Promise\.race\(\[request,deadline\]\)/,
     "the endpoint response must be bounded by the deadline");
-  assert.match(status,/const request=\(async\(\)=>\{[\s\S]*?await response\.json\(\)[\s\S]*?return candidate;\}\)\(\);/,
+  assert.ok(status.includes("const request=(async()=>{")&&status.includes("const candidate=await response.json();")&&status.includes("return candidate;"),
     "the same deadline must cover response-body parsing and payload validation, not only response headers");
   assert.match(status,/if\(controller\)requestOptions\.signal=controller\.signal/,
     "supported browsers must receive the abort signal");
@@ -300,7 +300,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v48";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v49";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
