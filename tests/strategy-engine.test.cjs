@@ -1834,3 +1834,49 @@ test("forward evidence handles average loss and win-loss ratio when there are no
     assert.equal(market.invalidRecords,0);
   }
 });
+
+
+test("forward evidence risk-adjusted return metrics reconcile per market",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++){
+      const returnPct=i<50?0.02:i<75?-0.01:0;
+      trades.push({kind,positionId:kind+"-risk-"+i,positionClosed:true,
+        net:returnPct*100,returnPct,
+        closed:new Date(start+i*86400000*0.9).toISOString()});
+    }
+  }
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  const expectedMean=0.0075;
+  const expectedVolatility=Math.sqrt(0.00016875);
+  const expectedDownsideDeviation=0.005;
+  for(const kind of ["spot","futures"]){
+    const market=result.markets[kind];
+    assert.ok(Math.abs(market.meanReturnPct-expectedMean)<1e-12);
+    assert.ok(Math.abs(market.returnVolatility-expectedVolatility)<1e-12);
+    assert.ok(Math.abs(market.downsideDeviation-expectedDownsideDeviation)<1e-12);
+    assert.ok(Math.abs(market.sharpeRatio-expectedMean/expectedVolatility)<1e-12);
+    assert.ok(Math.abs(market.sortinoRatio-1.5)<1e-12);
+    assert.ok(Math.abs(market.returnToDrawdown-market.meanReturnPct/market.drawdown)<1e-12);
+    assert.equal(market.invalidRecords,0);
+  }
+});
+
+test("forward evidence risk-adjusted ratios handle zero volatility and downside risk",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=["spot","futures"].flatMap(kind=>Array.from({length:100},(_,i)=>({
+    kind,positionId:kind+"-constant-return-"+i,positionClosed:true,net:1,returnPct:0.01,
+    closed:new Date(start+i*86400000*0.9).toISOString()
+  })));
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  for(const kind of ["spot","futures"]){
+    const market=result.markets[kind];
+    assert.equal(market.returnVolatility,0);
+    assert.equal(market.downsideDeviation,0);
+    assert.equal(market.sharpeRatio,Infinity);
+    assert.equal(market.sortinoRatio,Infinity);
+    assert.equal(market.returnToDrawdown,Infinity);
+    assert.equal(market.invalidRecords,0);
+  }
+});
