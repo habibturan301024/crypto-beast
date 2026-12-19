@@ -2199,3 +2199,16 @@ test("daily loss streak fails closed when today's closed trade has invalid net P
  state.history[0].net=-1;
  assert.equal(Paper.riskReason(state),null);
 });
+
+test("daily loss streak rejects out-of-order closed trade history",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const state=Paper.fresh();
+ const now=Date.now();
+ state.history=[
+  {closed:new Date(now).toISOString(),net:-1},
+  {closed:new Date(now+60000).toISOString(),net:-1}
+ ];
+ assert.match(Paper.riskReason(state),/Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
+ state.history.reverse();
+ assert.equal(Paper.riskReason(state),null);
+});
