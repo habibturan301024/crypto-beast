@@ -324,16 +324,25 @@
             .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
       let net=0,gains=0,losses=0,wins=0,lossTrades=0,breakevenTrades=0;
       let consecutiveLosses=0,maxConsecutiveLosses=0;
-      let curve=1,peak=1,drawdown=0;
+      let curve=1,peak=1,drawdown=0,returnSum=0,returnSquares=0,downsideSquares=0;
       for(const trade of rows){
         const value=Number(trade.net);net+=value;
         if(value>0){gains+=value;wins++;consecutiveLosses=0;}
         else if(value<0){losses+=Math.abs(value);lossTrades++;consecutiveLosses++;maxConsecutiveLosses=Math.max(maxConsecutiveLosses,consecutiveLosses);}
         else {breakevenTrades++;consecutiveLosses=0;}
         const pct=Number(trade.returnPct);
+        returnSum+=pct;returnSquares+=pct*pct;
+        if(pct<0)downsideSquares+=pct*pct;
         curve*=1+pct;peak=Math.max(peak,curve);
         drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
       }
+      const meanReturnPct=rows.length?returnSum/rows.length:0;
+      const returnVariance=rows.length?Math.max(0,returnSquares/rows.length-meanReturnPct*meanReturnPct):0;
+      const returnVolatility=Math.sqrt(returnVariance);
+      const downsideDeviation=rows.length?Math.sqrt(downsideSquares/rows.length):0;
+      const sharpeRatio=returnVolatility>0?meanReturnPct/returnVolatility:(meanReturnPct>0?Infinity:0);
+      const sortinoRatio=downsideDeviation>0?meanReturnPct/downsideDeviation:(meanReturnPct>0?Infinity:0);
+      const returnToDrawdown=drawdown>0?meanReturnPct/drawdown:(meanReturnPct>0?Infinity:0);
       const winRate=rows.length?wins/rows.length:0;
       const averageWin=wins?gains/wins:0;
       const averageLoss=lossTrades?losses/lossTrades:0;
@@ -341,15 +350,21 @@
       const expectancy=rows.length?net/rows.length:0;
       const componentExpectancy=winRate*averageWin-(rows.length?lossTrades/rows.length:0)*averageLoss;
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
-      const aggregateValid=[net,gains,losses,curve,peak,drawdown,winRate,averageWin,averageLoss,expectancy,componentExpectancy].every(Number.isFinite)&&
+      const aggregateValid=[net,gains,losses,curve,peak,drawdown,returnSum,returnSquares,downsideSquares,
+        meanReturnPct,returnVariance,returnVolatility,downsideDeviation,winRate,averageWin,averageLoss,
+        expectancy,componentExpectancy].every(Number.isFinite)&&
         (losses===0||Number.isFinite(profitFactor))&&
         (averageLoss===0||Number.isFinite(winLossRatio))&&
+        (returnVolatility===0||Number.isFinite(sharpeRatio))&&
+        (downsideDeviation===0||Number.isFinite(sortinoRatio))&&
+        (drawdown===0||Number.isFinite(returnToDrawdown))&&
         Math.abs(expectancy-componentExpectancy)<=1e-10*Math.max(1,Math.abs(expectancy));
       const integrityIssues=invalidRecords+(aggregateValid?0:1);
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
       const passed=enough&&integrityIssues===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
       markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords:integrityIssues,
         wins,losses:lossTrades,breakevenTrades,winRate,averageWin,averageLoss,winLossRatio,expectancy,maxConsecutiveLosses,
+        meanReturnPct,returnVolatility,sharpeRatio,downsideDeviation,sortinoRatio,returnToDrawdown,
         net:Number.isFinite(net)?net:null,profitFactor,drawdown:Number.isFinite(drawdown)?drawdown:null,
         sampleReady:enough&&integrityIssues===0,passed};
     }
