@@ -23,6 +23,19 @@
   const FEE = 0.001, SLIP = 0.0003;
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
   const MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15;
+  function robustMean(values) {
+    if (!values.length) return 0;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    const deviations = sorted.map(value => Math.abs(value - median)).sort((a, b) => a - b);
+    const madMiddle = Math.floor(deviations.length / 2);
+    const mad = deviations.length % 2 ? deviations[madMiddle] :
+      (deviations[madMiddle - 1] + deviations[madMiddle]) / 2;
+    const radius = 3 * 1.4826 * mad;
+    const lower = median - radius, upper = median + radius;
+    return values.reduce((sum, value) => sum + Math.max(lower, Math.min(upper, value)), 0) / values.length;
+  }
   function riskProfile(closes) {
     const values = Array.isArray(closes) ? closes : [];
     const sample = values.slice(-21);
@@ -699,8 +712,7 @@
           return true;
         })
         .slice(0, 20) : [];
-      const learningAvgReturn = outcomes.length
-        ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
+      const learningAvgReturn = robustMean(outcomes.map(t => t.returnPct));
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100)) : 0;
       const lossPatternPenalty = historicalLearning.blockedPatterns.length * 2;
