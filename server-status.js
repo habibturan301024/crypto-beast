@@ -22,12 +22,14 @@
   }
   function stats(items, initialCapital = 100) {
     const rows=(Array.isArray(items)?items:[]).filter(validClosedTrade);
-    const wins=rows.filter(t=>t.net>0),losses=rows.filter(t=>t.net<0),net=rows.reduce((s,t)=>s+Number(t.net),0);
-    const winSum=wins.reduce((s,t)=>s+Number(t.net),0),lossSum=Math.abs(losses.reduce((s,t)=>s+Number(t.net),0));
+    const wins=rows.filter(t=>t.net>0),losses=rows.filter(t=>t.net<0);
+    const sum=items=>{const total=items.reduce((value,t)=>value+t.net,0);return Number.isFinite(total)?total:null;};
+    const net=sum(rows),winSum=sum(wins),lossNet=sum(losses),lossSum=lossNet===null?null:Math.abs(lossNet);
+    const feesTotal=rows.reduce((value,t)=>value+(Number(t.fees)||0),0),fees=Number.isFinite(feesTotal)?feesTotal:null;
     // Drawdown is measured against account equity, not against accumulated profit.
     let curve=Number.isFinite(initialCapital)&&initialCapital>0?initialCapital:100,peak=curve,dd=0;
-    for(const t of [...rows].reverse()){curve+=Number(t.net);peak=Math.max(peak,curve);dd=Math.max(dd,(peak-curve)/peak);}
-    return {count:rows.length,wins:wins.length,losses:losses.length,rate:rows.length?wins.length/rows.length:0,net,fees:rows.reduce((s,t)=>s+(Number(t.fees)||0),0),avgWin:wins.length?winSum/wins.length:0,avgLoss:losses.length?lossSum/losses.length:0,pf:lossSum?winSum/lossSum:(winSum?Infinity:0),dd,best:rows.length?Math.max(...rows.map(t=>Number(t.net))):0,worst:rows.length?Math.min(...rows.map(t=>Number(t.net))):0};
+    for(const t of [...rows].reverse()){curve+=Number(t.net);if(!Number.isFinite(curve)){dd=null;break;}peak=Math.max(peak,curve);dd=Math.max(dd,(peak-curve)/peak);}
+    return {count:rows.length,wins:wins.length,losses:losses.length,rate:rows.length?wins.length/rows.length:0,net,fees,avgWin:wins.length&&winSum!==null?winSum/wins.length:wins.length?null:0,avgLoss:losses.length&&lossSum!==null?lossSum/losses.length:losses.length?null:0,pf:lossSum===null||winSum===null?null:lossSum?winSum/lossSum:(winSum?Infinity:0),dd,best:rows.length?Math.max(...rows.map(t=>Number(t.net))):0,worst:rows.length?Math.min(...rows.map(t=>Number(t.net))):0};
   }
   function render(data) {
     const positions=data.positions, history=data.history, metrics=data.metrics||{};
@@ -109,7 +111,8 @@
     const validHistory=history.filter(validClosedTrade);
     $("remoteHistory").innerHTML=validHistory.length?validHistory.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Referans giriş",price(t.entry)],["Gerçekleşen giriş",price(t.entryFill??t.entry)],["Referans çıkış",price(t.exitReference??t.exit)],["Gerçekleşen çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt piyasa K/Z",money(t.gross)],["Komisyon",money(t.fees)],["Spread / kayma / etki",money(t.executionCosts||0)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
     const s=stats(history,Number(data.initial)||100),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
-    const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
+    const metricMoney=value=>Number.isFinite(value)?money(value):"—";
+    const rows=[["Gerçekleşen net K/Z",metricMoney(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",metricMoney(s.net)],["Toplam ücret",metricMoney(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",metricMoney(s.avgWin)],["Ortalama kayıp",metricMoney(-s.avgLoss)],["En iyi / en kötü",metricMoney(s.best)+" / "+metricMoney(s.worst)],["İşlem bazlı azami düşüş",Number.isFinite(s.dd)?(s.dd*100).toFixed(2)+"%":"—"]];
     const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history.filter(validClosedTrade));
     const proof=data.profitabilityEvidence||{status:"insufficient_data",reason:"İleri dönem kanıtı henüz oluşturulmadı",markets:{}};
     const marketProof=["spot","futures"].map(kind=>{const m=proof.markets&&proof.markets[kind]||{};return kind.toUpperCase()+": "+(m.trades||0)+" işlem · net "+money(m.net||0)+" · PF "+(Number.isFinite(m.profitFactor)?m.profitFactor.toFixed(2):m.profitFactor===Infinity?"∞":"—")+" · DD "+((m.drawdown||0)*100).toFixed(2)+"%";}).join("<br>");
