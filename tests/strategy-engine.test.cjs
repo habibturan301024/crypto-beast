@@ -481,6 +481,11 @@ test("paper runner persists regime diagnostics and dashboard reports regime cove
   assert.match(dashboard,/Rejim doğrulaması/);
   assert.match(dashboard,/regimePerformance\.passed/);
 });
+test("backtest funding loop skips null event records",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/if \(event && Number\.isFinite\(event\.time\) && Number\.isFinite\(event\.rate\) &&/);
+});
+
 test("backtest trade regime labels are derived from candles before entry", () => {
   const bars=Array.from({length:160},(_,i)=>({time:i*300000,open:100+i*0.1,high:101+i*0.1,low:99+i*0.1,close:100+i*0.1}));
   const result=engine.backtest(bars,engine.configs[0],"futures");
