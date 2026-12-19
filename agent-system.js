@@ -211,9 +211,9 @@
  }
  function portfolioRiskAgent(context){
   const name="Portföy korelasyon denetçisi";
-  const exposure=Number(context&&context.correlatedOpenRiskPct);
-  const limit=Number(context&&context.maxCorrelatedRiskPct);
-  if(!Number.isFinite(exposure)||!Number.isFinite(limit)||limit<=0)
+  const exposure=context&&context.correlatedOpenRiskPct;
+  const limit=context&&context.maxCorrelatedRiskPct;
+  if(!Number.isFinite(exposure)||exposure<0||!Number.isFinite(limit)||limit<=0)
    return {name,ok:false,reason:"Korelasyon bazlı portföy riski hesaplanamadı; yeni giriş reddedildi"};
   const ok=exposure<limit;
   return {name,ok,correlatedOpenRiskPct:exposure,maxCorrelatedRiskPct:limit,
