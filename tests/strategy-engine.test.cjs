@@ -1766,3 +1766,26 @@ test("forward evidence drawdown is deterministic for trades sharing a close time
     assert.equal(reversed.markets[kind].net,forward.markets[kind].net);
   }
 });
+test("forward evidence reports consistent win rate and maximum consecutive losses per market",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++){
+      const loss=i>=40&&i<=42;
+      trades.push({kind,positionId:kind+"-"+i,positionClosed:true,
+        net:loss?-2:1,returnPct:loss?-0.01:0.01,
+        closed:new Date(start+i*86400000*0.9).toISOString()});
+    }
+  }
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  for(const kind of ["spot","futures"]){
+    const market=result.markets[kind];
+    assert.equal(market.wins,97);
+    assert.equal(market.losses,3);
+    assert.equal(market.breakevenTrades,0);
+    assert.equal(market.winRate,0.97);
+    assert.equal(market.maxConsecutiveLosses,3);
+    assert.equal(market.profitFactor,97/6);
+    assert.equal(market.trades,market.wins+market.losses+market.breakevenTrades);
+  }
+});
