@@ -2321,3 +2321,26 @@ test("daily loss streak rejects out-of-order closed trade history",()=>{
  state.history.reverse();
  assert.equal(Paper.riskReason(state),null);
 });
+
+
+test("strategy learning applies a bounded penalty for a sustained recent loss streak", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:12}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:0.01,
+      closed:new Date(Date.UTC(2026,10,i+1)).toISOString()
+    })),
+    ...Array.from({length:8}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,11,i+1)).toISOString()
+    }))
+  ]);
+  const result = engine.analyze(closes, "futures", history);
+  assert.equal(result.ready, true);
+  assert.ok(result.researchCandidates.length > 0);
+  for (const candidate of result.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.equal(candidate.recentLossStreak, 8);
+    assert.equal(candidate.learningStreakPenalty, 3);
+  }
+});
