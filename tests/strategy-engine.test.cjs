@@ -1908,3 +1908,32 @@ test("forward evidence keeps Spot and Futures samples isolated and rejects unsup
   assert.equal(contaminated.markets.spot.net,100);
   assert.equal(contaminated.markets.futures.net,100);
 });
+
+
+test("forward evidence reconciles net return with commissions execution costs and funding per market",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++){
+      const gross=2,fees=0.2,executionCosts=0.1;
+      const fundingPaid=kind==="futures"?(i===1?-0.1:0.2):0;
+      const net=gross-fees-executionCosts-fundingPaid;
+      trades.push({kind,positionId:kind+"-ledger-"+i,positionClosed:true,
+        gross,fees,executionCosts,fundingPaid,net,notional:100,returnPct:net/100,
+        closed:new Date(start+i*86400000*0.9).toISOString()});
+    }
+  }
+  const valid=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(valid.status,"passed");
+  assert.equal(valid.markets.spot.invalidRecords,0);
+  assert.equal(valid.markets.futures.invalidRecords,0);
+  assert.ok(Math.abs(valid.markets.futures.net-(99*1.5+1.8))<1e-10);
+  const inconsistent=trades.map(t=>t.kind==="futures"&&t.positionId==="futures-ledger-0"
+    ?{...t,net:t.net+0.25,returnPct:(t.net+0.25)/t.notional}:t);
+  const rejected=engine.evaluateForwardEvidence(inconsistent,new Date(start).toISOString(),now);
+  assert.equal(rejected.status,"failed");
+  assert.equal(rejected.markets.spot.invalidRecords,0);
+  assert.equal(rejected.markets.spot.passed,true);
+  assert.equal(rejected.markets.futures.invalidRecords,1);
+  assert.equal(rejected.markets.futures.passed,false);
+});
