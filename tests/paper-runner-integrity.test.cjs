@@ -704,3 +704,24 @@ test("paper evidence metrics count only explicitly closed history records",()=>{
   assert.deepEqual(Paper.summarizeClosedHistory([{positionClosed:false,net:5},{net:3}]),
     {closedTrades:0,winRate:0});
 });
+
+
+test("state loader rejects an explicit non-paper mode and preserves legacy paper-only defaults", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-mode-"));
+  const file = path.join(directory, "state.json");
+  try {
+    const liveState = {...Paper.fresh(), mode:"live"};
+    fs.writeFileSync(file, JSON.stringify(liveState));
+    assert.throws(() => Paper.loadState(file), /mode is invalid.*non-paper state/i);
+
+    const legacyState = {...Paper.fresh()};
+    delete legacyState.mode;
+    fs.writeFileSync(file, JSON.stringify(legacyState));
+    assert.equal(Paper.loadState(file).mode, "paper-only");
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
