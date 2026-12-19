@@ -245,16 +245,20 @@
     try {
       let data=null,lastError=null;
     for(const endpoint of endpoints) {
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),10000);
+      let controller=null,timeout=null,timedOut=false;
       try {
-        const response=await fetch(endpoint+"?t="+Date.now(),{cache:"no-store",signal:controller.signal});
+        controller=typeof AbortController==="function"?new AbortController():null;
+        const requestOptions={cache:"no-store"};
+        if(controller)requestOptions.signal=controller.signal;
+        const request=fetch(endpoint+"?t="+Date.now(),requestOptions);
+        const deadline=new Promise((_,reject)=>{timeout=setTimeout(()=>{timedOut=true;if(controller)controller.abort();reject(new Error("İstek zaman aşımına uğradı (10 saniye)"));},10000);});
+        const response=await Promise.race([request,deadline]);
         if(!response.ok)throw new Error("HTTP "+response.status);
         const candidate=await response.json();
         if(!candidate||!Array.isArray(candidate.positions)||!Array.isArray(candidate.history)||!Number.isFinite(candidate.spot)||!Number.isFinite(candidate.futures))throw new Error("Hesap verisi geçersiz");
         data=candidate;break;
-      } catch(error) { lastError=controller.signal.aborted?new Error("İstek zaman aşımına uğradı (10 saniye)"):error; }
-      finally { clearTimeout(timeout); }
+      } catch(error) { lastError=timedOut?new Error("İstek zaman aşımına uğradı (10 saniye)"):error; }
+      finally { if(timeout!==null)clearTimeout(timeout); }
     }
     if(!data) {
       $("remoteBotStatus").textContent="Hesap sunucusuna erişilemiyor";
