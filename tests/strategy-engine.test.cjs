@@ -313,6 +313,15 @@ test("regime attribution reports net performance and requires two sufficiently s
   const sparse=engine.summarizeRegimePerformance(trades.slice(0,5),5);
   assert.equal(sparse.ready,false);
   assert.equal(sparse.passed,false);
+  const corrupted=engine.summarizeRegimePerformance([
+    ...trades,
+    {regime:"bull_trend",netReturn:NaN},
+    {regime:"range",netReturn:-1.01}
+  ],5);
+  assert.equal(corrupted.invalidTrades,2);
+  assert.equal(corrupted.ready,true);
+  assert.equal(corrupted.passed,false);
+  assert.match(corrupted.reason,/Geçersiz veya imkânsız getiri/);
 });
 test("browser paper history separates reference gross PnL, slippage, fees and funding", () => {
   const fs=require("node:fs");
