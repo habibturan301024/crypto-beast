@@ -410,6 +410,9 @@ test("funding payments debit longs and credit shorts at mark notional", () => {
   assert.equal(engine.fundingPayment(long, 100, 0.001), 0.2);
   assert.equal(engine.fundingPayment(short, 100, 0.001), -0.2);
   assert.equal(engine.fundingPayment({...long, kind:"spot"}, 100, 0.001), 0);
+  assert.equal(engine.fundingPayment({...long, side:"INVALID"}, 100, 0.001), 0);
+  assert.equal(engine.fundingPayment({...long, qty:-2}, 100, 0.001), 0);
+  assert.equal(engine.fundingPayment({...long, qty:0}, 100, 0.001), 0);
   assert.equal(engine.fundingPayment(long, 100, -0.001), -0.2);
 });
 test("paper app subscribes to public funding stream and tracks settlements", () => {
