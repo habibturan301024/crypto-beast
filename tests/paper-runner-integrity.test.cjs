@@ -13,10 +13,11 @@ test("legacy open-position risk reserves round-trip fees and slippage",()=>{
 
 test("agent open-risk percentage uses the same conservative aggregate as position sizing",()=>{
  const legacy={qty:2,entry:100,stop:95};
- const state={positions:[legacy],spot:50,futures:50};
+ const state=Paper.fresh();
+ state.positions=[legacy];
  const expected=Paper.aggregateOpenRiskCash(state)/Paper.equity(state);
  assert.equal(Paper.openRiskCashPercent(state),expected);
- assert.equal(Paper.openRiskCashPercent({positions:[{...legacy,stop:NaN}],spot:50,futures:50}),Infinity);
+ assert.equal(Paper.openRiskCashPercent({...Paper.fresh(),positions:[{...legacy,stop:NaN}]}),Infinity);
 });
 
 function samplePosition() {
