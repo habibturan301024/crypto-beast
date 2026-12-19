@@ -102,6 +102,13 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the timeout must be cleared after each endpoint attempt");
 });
 
+test("dashboard ignores malformed open-position entries before rendering", () => {
+  assert.match(status,/const positions=data\.positions\.filter\(position=>position&&typeof position==="object"&&!Array\.isArray\(position\), history=data\.history/,
+    "null, primitive, and array position entries must be excluded before position calculations and rendering");
+  assert.match(status,/\$\("remoteBotOpen"\)\.textContent=String\(positions\.length\)/,
+    "the open-position count must use the same sanitized rows as the rendered position cards");
+});
+
 test("dashboard bounds server-reported errors and ignores non-string entries", () => {
   assert.match(status,/data\.errors\)\?data\.errors\.filter\(error=>typeof error==="string"&&error\.trim\(\)\)\.slice\(0,5\)\.map\(error=>error\.trim\(\)\.slice\(0,160\)\):\[\]/,
     "only non-empty strings should be shown, with at most five messages of 160 characters");
