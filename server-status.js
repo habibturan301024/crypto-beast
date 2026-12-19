@@ -32,7 +32,7 @@
     return {count:rows.length,wins:wins.length,losses:losses.length,rate:rows.length?wins.length/rows.length:0,net,fees,avgWin:wins.length&&winSum!==null?winSum/wins.length:wins.length?null:0,avgLoss:losses.length&&lossSum!==null?lossSum/losses.length:losses.length?null:0,pf:lossSum===null||winSum===null?null:lossSum?winSum/lossSum:(winSum?Infinity:0),dd,best:rows.length?Math.max(...rows.map(t=>Number(t.net))):0,worst:rows.length?Math.min(...rows.map(t=>Number(t.net))):0};
   }
   function render(data) {
-    const positions=data.positions.filter(position=>position&&typeof position==="object"&&!Array.isArray(position)), history=data.history, metrics=data.metrics||{};
+    const positions=data.positions.filter(position=>position&&typeof position==="object"&&!Array.isArray(position)&&(position.side==="LONG"||position.side==="SHORT")&&typeof position.symbol==="string"&&position.symbol.trim()&&Number.isFinite(Number(position.entry))&&Number(position.entry)>0&&Number.isFinite(Number(position.qty))&&Number(position.qty)>0), history=data.history, metrics=data.metrics||{};
     $("remoteBotUpdated").textContent=date(data.lastRunAt);
     $("remoteBotEquity").textContent=money(metrics.equity??(Number(data.spot)+Number(data.futures)));
     $("remoteBotPnl").textContent=money(metrics.pnl??0);
