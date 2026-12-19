@@ -386,6 +386,15 @@ test("futures liquidation uses isolated margin and maintenance requirement", () 
   assert.equal(engine.liquidationTriggered(short, 150), true);
   assert.equal(engine.liquidationTriggered({...position, kind:"spot"}, 1), false);
 });
+test("futures liquidation guards fail closed for invalid side and risk parameters", () => {
+  const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:50};
+  assert.equal(engine.estimatedLiquidationPrice({...position,side:"SIDEWAYS"}),null);
+  assert.equal(engine.estimatedLiquidationPrice(position,1,0.005),null);
+  assert.equal(engine.estimatedLiquidationPrice(position,0.001,1),null);
+  assert.equal(engine.liquidationTriggered({...position,side:"SIDEWAYS"},50),false);
+  assert.equal(engine.liquidationTriggered(position,50,-0.01,0.005),false);
+  assert.equal(engine.liquidationTriggered(position,50,0.001,1),false);
+});
 test("open-position equity does not double-charge entry fee", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
