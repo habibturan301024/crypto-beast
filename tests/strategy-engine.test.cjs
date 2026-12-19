@@ -1729,8 +1729,8 @@ test("futures cost stress only claims funding stress when historical funding eve
 });
 test("walk-forward funding events are separated into their historical train and test windows",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/trainFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=trainStartTime&&event\.time<trainEndTime\)/);
- assert.match(source,/testFunding=.*filter\(event=>Number\.isFinite\(event\.time\)&&event\.time>=testStartTime&&event\.time<testEndTime\)/);
+ assert.match(source,/trainFunding=.*filter\(event=>event&&Number\.isFinite\(event\.time\)&&event\.time>=trainStartTime&&event\.time<trainEndTime\)/);
+ assert.match(source,/testFunding=.*filter\(event=>event&&Number\.isFinite\(event\.time\)&&event\.time>=testStartTime&&event\.time<testEndTime\)/);
 });
 
 
