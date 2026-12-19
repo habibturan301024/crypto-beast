@@ -24,7 +24,9 @@ test("service worker displays push notifications and safely handles notification
   assert.match(worker, /self\.addEventListener\("push"/);
   assert.match(worker, /showNotification\(title/);
   assert.match(worker, /self\.addEventListener\("notificationclick"/);
-  assert.match(worker, /parsed\.origin===self\.location\.origin/);
+  assert.equal((worker.match(/parsed\.origin===self\.location\.origin/g)||[]).length,2,
+    "push and click handlers must independently reject cross-origin destinations");
+  assert.match(worker, /const requested=event\.notification\.data&&typeof event\.notification\.data\.url==="string"\?event\.notification\.data\.url:"\.\/"/);
   assert.match(worker, /clients\.matchAll\(\{type:"window",includeUncontrolled:true\}\)/);
   assert.match(worker, /clients\.openWindow\(target\)/);
 });
