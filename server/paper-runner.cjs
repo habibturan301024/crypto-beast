@@ -920,6 +920,10 @@ async function processFunding(s, errors = []) {
     }
   }));
 }
+function summarizeClosedHistory(history) {
+  const closed=Array.isArray(history)?history.filter(trade=>trade&&trade.positionClosed===true):[];
+  return {closedTrades:closed.length,winRate:closed.length?closed.filter(trade=>Number.isFinite(trade.net)&&trade.net>0).length/closed.length:0};
+}
 async function main() {
   const s = loadState();
   rollDay(s);
@@ -987,7 +991,7 @@ async function main() {
     s.errors = errors.slice(0,10);
   }
   const audit = verifyAuditTrail(s.auditTrail);
-  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade) : [];
+  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade).filter(trade=>trade&&trade.positionClosed===true) : [];
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
     {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
@@ -1001,4 +1005,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics};
+module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
