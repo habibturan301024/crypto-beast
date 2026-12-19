@@ -19,7 +19,7 @@ test("service worker normalizes non-object push payloads before reading notifica
     "null, array, and primitive payloads must be normalized before notification fields are read");
   assert.match(worker,/payload\.title\.trim\(\)\.slice\(0,80\)/,
     "notification titles must be bounded to 80 characters");
-  assert.match(worker,/payload\.body\.slice\(0,240\)/,
+  assert.match(worker,/payload\.body\.trim\(\)\.slice\(0,240\)/,
     "notification bodies must be bounded to 240 characters");
   assert.match(worker,/typeof payload\.body==="string"&&payload\.body\.trim\(\)\?payload\.body\.trim\(\)\.slice\(0,240\):"Paper hesapta yeni bir güncelleme var\."/,
     "empty or whitespace-only push bodies must use a readable fallback message");
