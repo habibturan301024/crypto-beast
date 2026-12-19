@@ -567,6 +567,22 @@ test("futures liquidation maintenance margin follows mark notional", () => {
   assert.equal(engine.estimatedLiquidationPrice(position,0.9,0.2),null);
 });
 
+test("futures liquidation trigger agrees with estimated boundary for both sides", () => {
+  const base={kind:"futures",entry:100,qty:2,notional:200,margin:20};
+  const feeRate=0.001, maintenanceRate=0.005;
+  const long={...base,side:"LONG"};
+  const longBoundary=engine.estimatedLiquidationPrice(long,feeRate,maintenanceRate);
+  assert.ok(longBoundary>0);
+  assert.equal(engine.liquidationTriggered(long,longBoundary+0.01,feeRate,maintenanceRate),false);
+  assert.equal(engine.liquidationTriggered(long,longBoundary-0.01,feeRate,maintenanceRate),true);
+
+  const short={...base,side:"SHORT"};
+  const shortBoundary=engine.estimatedLiquidationPrice(short,feeRate,maintenanceRate);
+  assert.ok(shortBoundary>0);
+  assert.equal(engine.liquidationTriggered(short,shortBoundary-0.01,feeRate,maintenanceRate),false);
+  assert.equal(engine.liquidationTriggered(short,shortBoundary+0.01,feeRate,maintenanceRate),true);
+});
+
 test("futures liquidation guards fail closed for invalid side and risk parameters", () => {
   const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:50};
   assert.equal(engine.estimatedLiquidationPrice({...position,side:"SIDEWAYS"}),null);
