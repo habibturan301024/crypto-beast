@@ -244,6 +244,7 @@
     refreshInFlight=true;
     try {
       let data=null,lastError=null;
+      const endpointErrors=[];
     for(const endpoint of endpoints) {
       let controller=null,timeout=null,timedOut=false;
       try {
@@ -259,12 +260,16 @@
         })();
         const deadline=new Promise((_,reject)=>{timeout=setTimeout(()=>{timedOut=true;if(controller)controller.abort();reject(new Error("İstek zaman aşımına uğradı (10 saniye)"));},10000);});
         data=await Promise.race([request,deadline]);break;
-      } catch(error) { lastError=timedOut?new Error("İstek zaman aşımına uğradı (10 saniye)"):error; }
+      } catch(error) {
+        lastError=timedOut?new Error("İstek zaman aşımına uğradı (10 saniye)"):error;
+        endpointErrors.push(lastError);
+      }
       finally { if(timeout!==null)clearTimeout(timeout); }
     }
     if(!data) {
       $("remoteBotStatus").textContent="Hesap sunucusuna erişilemiyor";
-      $("remoteBotErrors").textContent="Hesap verisi alınamadı: "+(lastError?.message||"bağlantı hatası")+". Eski veya yerel bakiye gösterilmiyor; bağlantı yeniden denenecek.";
+      const diagnostics=endpointErrors.map((error,index)=>"Kaynak "+(index+1)+": "+(error?.message||"bağlantı hatası")).join(" · ");
+      $("remoteBotErrors").textContent="Hesap verisi alınamadı: "+(diagnostics||lastError?.message||"bağlantı hatası")+". Eski veya yerel bakiye gösterilmiyor; bağlantı yeniden denenecek.";
       $("remoteBotErrors").className="note red";
       return;
     }
