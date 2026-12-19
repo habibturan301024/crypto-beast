@@ -2154,3 +2154,17 @@ test("correlated open risk fails closed when comparison price history is unavail
  assert.ok(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"LONG")>=0);
  assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"SHORT"),0);
 });
+
+
+test("paper runner blocks new entries after the daily paper-trade limit",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const now=new Date();
+ const today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+ const state=Paper.fresh();
+ state.day=today;
+ state.dailyStart=100;
+ state.history=Array.from({length:10},(_,i)=>({closed:new Date(now.getTime()-i*1000).toISOString(),net:1}));
+ assert.match(Paper.riskReason(state),/Günlük 10 sanal işlem sınırı/);
+ state.history.pop();
+ assert.equal(Paper.riskReason(state),null);
+});
