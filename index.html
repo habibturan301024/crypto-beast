@@ -56,5 +56,5 @@ header{display:flex;justify-content:space-between;align-items:center;padding:18p
 <footer>Crypto Beast · Sanal işlem · Gerçek para ve gerçek emir yoktur.</footer>
 <script src="./strategy-engine.js"></script>
 <script src="./server-status.js"></script>
-<script>if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
+<script>if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed:",error));</script>
 </body></html>
