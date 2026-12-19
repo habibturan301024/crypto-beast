@@ -21,6 +21,8 @@ test("service worker normalizes non-object push payloads before reading notifica
     "notification titles must be bounded to 80 characters");
   assert.match(worker,/payload\.body\.slice\(0,240\)/,
     "notification bodies must be bounded to 240 characters");
+  assert.match(worker,/typeof payload\.body==="string"&&payload\.body\.trim\(\)\?payload\.body\.trim\(\)\.slice\(0,240\):"Paper hesapta yeni bir güncelleme var\."/,
+    "empty or whitespace-only push bodies must use a readable fallback message");
 });
 
 test("service worker displays push notifications and safely handles notification clicks", () => {
@@ -238,7 +240,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v39";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v40";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
