@@ -10,6 +10,13 @@ test("research context treats flat prices as neutral RSI instead of overbought",
  assert.equal(context.rsiBucket,"mid");
 });
 
+test("research context rejects overflowed moving-average calculations",()=>{
+ const context=agents.captureContext(Array(60).fill(Number.MAX_VALUE),"LONG",{volatility:0.001});
+ assert.equal(context.valid,false);
+ assert.equal(context.trendBucket,"flat");
+ assert.equal(context.rsi,50);
+});
+
 test("research context marks malformed price samples invalid and excludes them from loss matching",()=>{
  const invalid=agents.captureContext([100,101,0,102],"LONG",{volatility:0.001});
  const valid=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
