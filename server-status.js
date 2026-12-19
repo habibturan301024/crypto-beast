@@ -238,8 +238,12 @@
       '<div class="note" style="margin-top:8px">Son karar verisi: '+date(d.latestDecisionAt)+
       ' · Bu panel yalnızca paper-trading giriş kalite kapılarını raporlar; eşikler düşürülmez ve canlı emir gönderilmez.</div>';
   }
+  let refreshInFlight=false;
   async function refresh() {
-    let data=null,lastError=null;
+    if(refreshInFlight)return;
+    refreshInFlight=true;
+    try {
+      let data=null,lastError=null;
     for(const endpoint of endpoints) {
       try {
         const response=await fetch(endpoint+"?t="+Date.now(),{cache:"no-store"});
@@ -258,7 +262,10 @@
     render(data);
     renderForwardEvidence(data.profitabilityEvidence||null);
     renderAccounting(data);
-    renderEntryGateDiagnostics(data);
+      renderEntryGateDiagnostics(data);
+    } finally {
+      refreshInFlight=false;
+    }
   }
   refresh();setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
