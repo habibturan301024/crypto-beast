@@ -468,10 +468,12 @@ function dailyLossFraction(s) {
 function riskReason(s) {
   rollDay(s);
   if (s.accountingReconciliation && s.accountingReconciliation.valid === false) return "Muhasebe uzlaştırma hatası; yeni girişler durduruldu";
+  const dailyTrades = tradeCount(s);
+  if (!Number.isSafeInteger(dailyTrades)) return "Günlük işlem sayacı geçersiz; yeni girişler durduruldu";
   const loss = dailyLossFraction(s);
   if (!Number.isFinite(loss)) return "Günlük risk referansı geçersiz; yeni girişler durduruldu";
   if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
-  if (tradeCount(s) >= MAX_DAILY_TRADES) return "Günlük 10 sanal işlem sınırı";
+  if (dailyTrades >= MAX_DAILY_TRADES) return "Günlük 10 sanal işlem sınırı";
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
