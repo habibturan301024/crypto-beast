@@ -2187,3 +2187,15 @@ test("daily paper-trade counter fails closed on malformed records and timestamps
  state.day="2026-02-30";
  assert.equal(Paper.tradeCount(state),Infinity);
 });
+
+test("daily loss streak fails closed when today's closed trade has invalid net PnL",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const state=Paper.fresh();
+ state.history=[{closed:new Date().toISOString(),net:NaN}];
+ assert.equal(Paper.tradeCount(state),1);
+ assert.match(Paper.riskReason(state),/Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
+ state.history[0].net="0";
+ assert.match(Paper.riskReason(state),/Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
+ state.history[0].net=-1;
+ assert.equal(Paper.riskReason(state),null);
+});
