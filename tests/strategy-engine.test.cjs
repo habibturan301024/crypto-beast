@@ -1976,7 +1976,7 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
     kind,positionId:kind+"-close-"+i,positionClosed:true,side:"LONG",
     entry:100,entryFill:101,exitReference:110,exit:109,qty:1,
-    gross:10,realizedGross:8,net:0.1,returnPct:0.001,
+    gross:10,realizedGross:8,fees:0.1,executionCosts:0,fundingPaid:0,notional:10000,net:9.9,returnPct:0.00099,
     opened:new Date(start+i*86400000*0.9).toISOString(),
     closed:new Date(start+i*86400000*0.9+60000).toISOString()
   });
