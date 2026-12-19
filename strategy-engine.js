@@ -161,6 +161,22 @@
     if (kind === "futures" && fast < slow && now[now.length - 1] <= fast && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
     return null;
   }
+  function scoreSignalConfidence(side, rsiValue, cfg) {
+    if (!["LONG","SHORT"].includes(side) || !Number.isFinite(rsiValue) || rsiValue < 0 || rsiValue > 100 || !cfg) return null;
+    let lower, upper;
+    if (cfg.mode === "range") {
+      lower = side === "LONG" ? Math.max(0, (cfg.longRsiMax ?? 0) - 20) : (cfg.shortRsiMin ?? 100);
+      upper = side === "LONG" ? (cfg.longRsiMax ?? 0) : Math.min(100, (cfg.shortRsiMin ?? 100) + 20);
+    } else {
+      lower = side === "LONG" ? cfg.longMin ?? cfg.longRsiMin : cfg.shortMin ?? cfg.shortRsiMin;
+      upper = side === "LONG" ? cfg.longMax ?? cfg.longRsiMax : cfg.shortMax ?? cfg.shortRsiMax;
+    }
+    if (![lower, upper].every(Number.isFinite) || lower < 0 || upper > 100 || lower >= upper ||
+        rsiValue < lower || rsiValue > upper) return null;
+    const halfWidth = (upper - lower) / 2;
+    const edgeDistance = Math.min(rsiValue - lower, upper - rsiValue);
+    return Math.max(0, Math.min(1, 0.5 + 0.5 * edgeDistance / halfWidth));
+  }
   function normalizeBars(input) {
     const byTime = new Map();
     (Array.isArray(input) ? input : []).forEach((x, i) => {
@@ -707,11 +723,14 @@
       costStress.passed && walkForward.passed && regimePerformance.ready && regimePerformance.passed;
     const signalProfile = riskProfile(closes);
     const proposedSide = signalAt(closes, closes.length - 1, cfg, kind);
+    const signalRsi = rsi(closes);
+    const signalConfidence = proposedSide ? scoreSignalConfidence(proposedSide, signalRsi, cfg) : null;
+    const confidencePass = signalConfidence !== null && signalConfidence >= 0.6;
     const currentContext = proposedSide ? entryContextAt(sample, sample.length, proposedSide) : null;
     const historicalLearning = chosen.historicalLearning;
     const matchingLossPattern = currentContext ? historicalLearning.blockedPatterns.find(p => p.key === patternKey(currentContext)) : null;
     const patternPass = !matchingLossPattern;
-    return { ready:true, id:cfg.id, side:qualityPass && patternPass && !signalProfile.tooVolatile
+    return { ready:true, id:cfg.id, side:qualityPass && patternPass && confidencePass && !signalProfile.tooVolatile
         ? proposedSide : null,
       trades:validationStats.trades, winRate:validationStats.winRate, netReturn:validationStats.netReturn,
       maxDrawdown:validationStats.maxDrawdown, profitFactor:validationStats.profitFactor,
@@ -827,6 +846,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, scoreSignalConfidence, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
