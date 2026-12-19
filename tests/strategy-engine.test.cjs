@@ -1431,6 +1431,15 @@ test("OKX ticker liquidity uses quote turnover for spot and marked base volume f
  assert.match(runner,/snapshotAgeMs < 0 \|\| snapshotAgeMs > 90000/);
 });
 
+test("walk-forward research rejects unsupported market types",()=>{
+ const Strategy=require("../strategy-engine.js");
+ const result=Strategy.walkForwardResearch(Array.from({length:1800},(_,i)=>100+i*0.01),"margin");
+ assert.equal(result.ready,false);
+ assert.equal(result.passed,false);
+ assert.match(result.reason,/desteklenmeyen piyasa türü/);
+ assert.deepEqual(result.folds,[]);
+});
+
 test("walk-forward research fails closed when there are too few independent periods",()=>{
  const Strategy=require("../strategy-engine.js");
  const result=Strategy.walkForwardResearch(Array.from({length:1000},(_,i)=>100+i*0.01),"spot");
