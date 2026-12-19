@@ -103,10 +103,14 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
 });
 
 test("dashboard ignores malformed open-position entries before rendering", () => {
-  assert.ok(status.includes('const positions=data.positions.filter(position=>position&&typeof position==="object"&&!Array.isArray(position))'),
-    "null, primitive, and array position entries must be excluded before position calculations and rendering");
+  assert.ok(status.includes('position.side==="LONG"||position.side==="SHORT"'),
+    "positions must use a recognized direction");
+  assert.ok(status.includes('typeof position.symbol==="string"&&position.symbol.trim()'),
+    "positions must include a non-empty symbol");
+  assert.ok(status.includes("Number.isFinite(Number(position.entry))&&Number(position.entry)>0")&&status.includes("Number.isFinite(Number(position.qty))&&Number(position.qty)>0"),
+    "positions must have finite positive entry and quantity values");
   assert.match(status,/\$\("remoteBotOpen"\)\.textContent=String\(positions\.length\)/,
-    "the open-position count must use the same sanitized rows as the rendered position cards");
+    "the open-position count must use the same validated rows as the rendered position cards");
 });
 
 test("dashboard bounds server-reported errors and ignores non-string entries", () => {
@@ -320,7 +324,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v53";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v54";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
