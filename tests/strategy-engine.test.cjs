@@ -1680,7 +1680,7 @@ test("walk-forward readiness accounts for step spacing between validation folds"
  const result=engine.walkForwardResearch(bars,"spot",{trainSize:300,testSize:100,stepSize:200,minFolds:3});
  assert.equal(result.ready,false);
  assert.equal(result.sampleSize,650);
- assert.equal(result.requiredSample,700);
+ assert.equal(result.requiredSample,800);
  assert.equal(result.folds.length,0);
 });
 
