@@ -727,6 +727,13 @@ function executionImpactRate(candle, notional) {
   const participation = Math.min(1, notional / candle.quoteVolume);
   return Math.min(0.02, 0.0012 * Math.sqrt(participation));
 }
+function forcedLiquidationFee(position, referencePrice, feeRate = 0.005) {
+  if (!position || !Number.isFinite(position.qty) || position.qty <= 0 ||
+      !Number.isFinite(position.margin) || position.margin < 0 ||
+      !Number.isFinite(referencePrice) || referencePrice <= 0 ||
+      !Number.isFinite(feeRate) || feeRate < 0) return NaN;
+  return Math.min(position.qty * referencePrice * feeRate, position.margin);
+}
 function updatePosition(s, p, candle, marketQuality = null) {
   const direction = p.side === "LONG" ? 1 : -1;
   if(p.pendingExit){
@@ -759,8 +766,9 @@ function updatePosition(s, p, candle, marketQuality = null) {
   if(estimate.valid){p.unrealized=estimate.executableGross;p.unrealizedNet=estimate.net;}
   const adverse = p.side === "LONG" ? candle.low : candle.high;
   if (p.kind === "futures" && Strategy.liquidationTriggered(p, adverse, FEE, 0.005)) {
-    const fee = Math.min(p.notional * 0.005, p.margin);
-    p.pendingExit={reason:"Tahmini likidasyon",referencePrice:p.liquidationPrice||adverse,forcedFee:fee,triggeredAt:candle.time};
+    const referencePrice = Number.isFinite(p.liquidationPrice) && p.liquidationPrice > 0 ? p.liquidationPrice : adverse;
+    const fee = forcedLiquidationFee(p, referencePrice);
+    p.pendingExit={reason:"Tahmini likidasyon",referencePrice,forcedFee:fee,triggeredAt:candle.time};
     const trade=executePaperExit(s,p,p.pendingExit.referencePrice,p.pendingExit.reason,candle,marketQuality,exitCostRates,fee);
     if(trade&&s.positions.includes(p)&&p.qty<p.qty+trade.qty)p.pendingExit.forcedFee=fee*(p.qty/(p.qty+trade.qty));
     if(trade&&!s.positions.includes(p))return;
@@ -1019,7 +1027,7 @@ async function processFunding(s, errors = []) {
       if (Strategy.liquidationTriggered(p, mark, FEE, 0.005) && !p.pendingExit) {
         // Mark-price liquidation is a trigger, not an executable fill. Defer
         // accounting until the next fresh order-book-backed exit simulation.
-        const fee = Math.min(p.notional * 0.005, p.margin);
+        const fee = forcedLiquidationFee(p, mark);
         p.pendingExit = {reason:"Tahmini likidasyon",referencePrice:mark,forcedFee:fee,triggeredAt:now};
       }
     } catch (error) {
@@ -1115,4 +1123,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
