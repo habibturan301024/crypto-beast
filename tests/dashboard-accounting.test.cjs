@@ -75,6 +75,11 @@ test("dashboard keeps compact, overflow-safe layout on narrow mobile screens", (
   assert.match(html, /body\{padding-left:10px;padding-right:10px\}/);
 });
 
+test("dashboard monitoring marks future server timestamps as stale", () => {
+  assert.match(status,/const age=Date\.now\(\)-lastRun;\s*const fresh=Number\.isFinite\(lastRun\)&&age>=0&&age<=15\*60\*1000;/,
+    "future-dated server updates must not be reported as fresh");
+});
+
 test("dashboard accounting panel script parses and is mounted", () => {
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", statusPath]));
   assert.match(html, /id="accountingReconciliation"/);
