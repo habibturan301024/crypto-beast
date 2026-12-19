@@ -30,7 +30,8 @@
     if (sample.some(value => !Number.isFinite(value) || value <= 0)) {
       return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     }
-    if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: false };
+    // An incomplete volatility sample cannot establish that conditions are safe.
+    if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     const returns = [];
     for (let i = 1; i < sample.length; i++) returns.push(Math.log(sample[i] / sample[i - 1]));
     if (returns.some(value => !Number.isFinite(value))) {
