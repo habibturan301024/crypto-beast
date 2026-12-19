@@ -24,10 +24,10 @@ test("dashboard separates legacy records from verified forward evidence", () => 
 });
 
 test("dashboard performance excludes malformed closed-trade records", () => {
-  assert.match(status, /function validClosedTrade\\(t\\)/);
-  assert.match(status, /typeof t\\.closed===\\"string\\"/);
-  assert.match(status, /typeof t\\.net===\\"number\\" && Number\\.isFinite\\(t\\.net\\)/);
-  assert.match(status, /history\\.filter\\(validClosedTrade\\)/);
+  assert.match(status, /function validClosedTrade\(t\)/);
+  assert.match(status, /typeof t\.closed===\"string\"/);
+  assert.match(status, /typeof t\.net===\"number\" && Number\.isFinite\(t\.net\)/);
+  assert.match(status, /history\.filter\(validClosedTrade\)/);
 });
 
 test("dashboard exposes recent audit entries and hash-chain metadata", () => {
