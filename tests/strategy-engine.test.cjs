@@ -2143,3 +2143,14 @@ test("paper runner fails closed when the daily loss reference or equity is inval
  assert.ok(Math.abs(Paper.dailyLossFraction(state)-0.02)<1e-12);
  assert.match(Paper.riskReason(state),/1,5 sanal zarar sınırı/);
 });
+
+
+test("correlated open risk fails closed when comparison price history is unavailable",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const bars=Array.from({length:40},(_,i)=>({time:i*300000,close:100+i+(i%3)}));
+ const state={positions:[{kind:"spot",symbol:"ETHUSDT",side:"LONG",riskBudgetCash:2}],ohlc:{}};
+ assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"LONG"),Infinity);
+ state.ohlc["spot:ETHUSDT"]=bars.map(x=>({...x}));
+ assert.ok(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"LONG")>=0);
+ assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"SHORT"),0);
+});
