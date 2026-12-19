@@ -370,12 +370,18 @@
     }
     // Count every in-window record toward sample maturity, including malformed records.
     // Integrity failures then produce a failed result instead of being hidden as missing sample size.
+    const unsupportedMarketRecords=(Array.isArray(trades)?trades:[]).filter(t=>{
+      if(!t||t.positionClosed!==true||t.kind==="spot"||t.kind==="futures")return false;
+      const closedAt=Date.parse(t.closed||"");
+      return !Number.isFinite(closedAt)||!validWindow||(closedAt>=start&&closedAt<=now);
+    }).length;
     const ready=validWindow&&elapsedDays>=minimumDays&&
       markets.spot.candidateTrades>=minimumTrades&&markets.futures.candidateTrades>=minimumTrades;
-    const passed=ready&&markets.spot.passed&&markets.futures.passed;
+    const passed=ready&&unsupportedMarketRecords===0&&markets.spot.passed&&markets.futures.passed;
     return {status:passed?"passed":ready?"failed":"insufficient_data",passed,ready,
-      elapsedDays,minimumDays,minimumTrades,minimumProfitFactor,maximumDrawdown,markets,
+      elapsedDays,minimumDays,minimumTrades,minimumProfitFactor,maximumDrawdown,unsupportedMarketRecords,markets,
       reason:passed?"Her iki piyasa türü de ileri dönem net performans eşiklerini geçti":
+        ready&&unsupportedMarketRecords?"Desteklenmeyen piyasa türüne ait kapanmış kayıtlar kanıt bütünlüğünü bozdu":
         ready?"Yeterli ileri dönem örneklemi var ancak en az bir piyasa türü kârlılık/risk eşiklerini geçemedi":
         "Gerçek piyasa kârlılığı henüz kanıtlanamaz: en az 90 gün ve hem Spot hem Futures için 100 kapanmış işlem gerekli"};
   }
