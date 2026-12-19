@@ -44,7 +44,10 @@
       return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     }
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
-    return { ready: true, volatility, stopPct, takePct: stopPct * 1.8, tooVolatile: volatility > 0.008 };
+    // A single sharp candle must not be diluted by the rolling-window average.
+    const largestMove = Math.max(...returns.map(value => Math.abs(value)));
+    return { ready: true, volatility, stopPct, takePct: stopPct * 1.8,
+      tooVolatile: volatility > 0.008 || largestMove > 0.02 };
   }
   function calculatePositionSize(options = {}) {
     const equity = options.equity, balance = options.balance, price = options.price;
