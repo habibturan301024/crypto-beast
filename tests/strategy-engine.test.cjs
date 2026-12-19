@@ -1968,3 +1968,33 @@ test("forward evidence rejects unrealized pnl inside explicitly closed Spot and 
   assert.equal(settled.markets.futures.invalidRecords,0);
   assert.equal(settled.markets.futures.trades,101);
 });
+
+
+test("forward evidence reconciles close prices and timestamps for Spot and Futures",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
+    kind,positionId:kind+"-close-"+i,positionClosed:true,side:"LONG",
+    entry:100,entryFill:101,exitReference:110,exit:109,qty:1,
+    gross:10,realizedGross:8,net:7,returnPct:0.07,
+    opened:new Date(start+i*86400000*0.9).toISOString(),
+    closed:new Date(start+i*86400000*0.9+60000).toISOString()
+  });
+  const clean=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(clean.status,"passed");
+  assert.equal(clean.markets.spot.invalidRecords,0);
+  assert.equal(clean.markets.futures.invalidRecords,0);
+  const corrupted=trades.map(t=>t.kind==="futures"&&t.positionId==="futures-close-0"
+    ?{...t,exit:120}:t);
+  const rejected=engine.evaluateForwardEvidence(corrupted,new Date(start).toISOString(),now);
+  assert.equal(rejected.status,"failed");
+  assert.equal(rejected.markets.spot.passed,true);
+  assert.equal(rejected.markets.spot.invalidRecords,0);
+  assert.equal(rejected.markets.futures.invalidRecords,1);
+  assert.equal(rejected.markets.futures.passed,false);
+  const reversed=trades.map(t=>t.kind==="spot"&&t.positionId==="spot-close-0"
+    ?{...t,closed:new Date(start-1).toISOString()}:t);
+  const timeRejected=engine.evaluateForwardEvidence(reversed,new Date(start).toISOString(),now);
+  assert.equal(timeRejected.markets.spot.invalidRecords,1);
+  assert.equal(timeRejected.markets.futures.invalidRecords,0);
+});
