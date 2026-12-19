@@ -260,6 +260,25 @@ test("strategy learning ranks candidates using the most recent 20 closed outcome
   }
 });
 
+test("strategy learning orders valid closed outcomes by timestamp and ignores invalid timestamps", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:25}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:i >= 5 ? 0.01 : -0.02,
+      closed:new Date(Date.UTC(2026,0,i+1)).toISOString()
+    })).reverse(),
+    {kind:"futures", strategyId:config.id, returnPct:0.9, closed:"not-a-date"}
+  ]);
+  const result = engine.analyze(closes, "futures", history);
+  assert.equal(result.ready, true);
+  assert.ok(result.researchCandidates.length > 0);
+  for (const candidate of result.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.ok(Math.abs(candidate.learningAvgReturn - 0.01) < 1e-12,
+      "learning must use the 20 newest valid closed timestamps, independent of input order");
+  }
+});
+
 test("analysis reports a large independent out-of-sample validation window", () => {
   const closes = Array.from({length: 1800}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const result = engine.analyze(closes, "futures");
