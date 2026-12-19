@@ -130,7 +130,12 @@ function evaluateEntry(kind,sym,a,price){
   log("Ajan onayı: "+review.approved+"/"+review.total+" · "+decision.id+" · "+decision.trades+" test işlemi");
  }
 }
-function openRiskPct(){const equity=Math.max(totalEquity(),0.01);return state.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/equity;}
+function positionRiskCash(p){
+ if(Number.isFinite(p.riskBudgetCash)&&p.riskBudgetCash>=0)return p.riskBudgetCash;
+ const fallback=p.qty*Math.abs(p.entry-p.stop);
+ return Number.isFinite(fallback)&&fallback>=0?fallback:Infinity;
+}
+function openRiskPct(){const equity=Math.max(totalEquity(),0.01);return state.positions.reduce((sum,p)=>sum+positionRiskCash(p),0)/equity;}
 function riskAllowsEntry(){
  dayCheck();
  const loss=state.dailyStart>0?(state.dailyStart-totalEquity())/state.dailyStart:0;
@@ -143,7 +148,7 @@ function openPosition(kind,sym,side,price,rv,e9,e21,strategyId=null){
  if(kind==="spot"&&side!=="LONG")return;
  let profile=window.CryptoBeastStrategy?window.CryptoBeastStrategy.riskProfile(candles[kind+":"+sym]||[]):null;
  let stopPct=profile&&profile.ready?profile.stopPct:0.01;
- const openRiskCash=state.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
+ const openRiskCash=state.positions.reduce((sum,p)=>sum+positionRiskCash(p),0);
  const sizing=window.CryptoBeastStrategy&&window.CryptoBeastStrategy.calculatePositionSize({
   equity,balance:bal,price,stopPct,openRiskCash,riskFraction:RISK,maxOpenRiskFraction:MAX_OPEN_RISK,
   walletCapFraction:kind==="futures"?1:0.25,roundTripCostRate:2*(FEE+SLIP),minNotional:5
