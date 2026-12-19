@@ -728,7 +728,7 @@ test("background runner stores compact close-only candle history and migrates ol
 test("validation warmup candles are excluded from strategy scoring", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
+  assert.match(source, /function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}, targetSymbol = null\)/);
   assert.match(source, /Math\.max\(cfg\.slow \+ 16, tradeStartIndex\)/);
   assert.match(source, /const validationStart = Math\.max\(0, split - warmup\)/);
   assert.match(source, /backtest\(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions\)/);
@@ -1031,7 +1031,7 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
+  assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}, targetSymbol = null\)/);
   assert.match(source, /t\.strategyId === cfg\.id/);
   assert.match(source, /outcomes\.length >= 5/);
   assert.match(source, /learningAvgReturn > 0/);
@@ -1635,7 +1635,7 @@ test("backtest exposes explicit fee and slippage overrides while preserving defa
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/costOptions\.feeRate/);
  assert.match(source,/costOptions\.slippageRate/);
- assert.match(source,/function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
+ assert.match(source,/function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}, targetSymbol = null\)/);
 });
 test("cost stress research reports base, moderate and severe execution-cost scenarios",()=>{
  const bars=Array.from({length:500},(_,i)=>{
@@ -1744,7 +1744,7 @@ test("cost stress does not claim liquidity impact was tested without order size 
 
 test("strategy analysis forwards measured execution-cost inputs into holdout stress",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}\)/);
+ assert.match(source,/function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}, targetSymbol = null\)/);
  assert.match(source,/\.\.\.costOptions, tradeStartIndex:split-validationStart, fundingEvents:validationFundingEvents/);
 });
 
