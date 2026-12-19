@@ -424,8 +424,23 @@ function reconcileAccounting(s) {
       partialRecords:audit.valid?trail.filter(r=>r.trade&&r.trade.positionClosed===false).length:0,head:audit.head||null}};
 }
 function tradeCount(s) {
-  return s.history.filter(t => dayKey(Date.parse(t.closed)) === s.day).length +
-    s.positions.filter(p => dayKey(Date.parse(p.opened)) === s.day).length;
+  if (!s || typeof s.day !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s.day) ||
+      new Date(s.day + "T00:00:00Z").toISOString().slice(0,10) !== s.day ||
+      !Array.isArray(s.history) || !Array.isArray(s.positions)) return Infinity;
+  const countForDay = (records, timestampKey) => {
+    let count = 0;
+    for (const record of records) {
+      if (!record || typeof record !== "object" ||
+          typeof record[timestampKey] !== "string" ||
+          !Number.isFinite(Date.parse(record[timestampKey]))) return Infinity;
+      if (dayKey(Date.parse(record[timestampKey])) === s.day) count++;
+    }
+    return count;
+  };
+  const closed = countForDay(s.history, "closed");
+  const opened = countForDay(s.positions, "opened");
+  const total = closed + opened;
+  return Number.isSafeInteger(total) ? total : Infinity;
 }
 function lossStreak(s) {
   let n = 0;
@@ -1059,4 +1074,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,dailyLossFraction,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
