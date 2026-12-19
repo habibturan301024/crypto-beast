@@ -556,6 +556,17 @@ test("futures liquidation uses isolated margin and maintenance requirement", () 
   assert.equal(engine.liquidationTriggered(short, 150), true);
   assert.equal(engine.liquidationTriggered({...position, kind:"spot"}, 1), false);
 });
+test("futures liquidation maintenance margin follows mark notional", () => {
+  const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:1};
+  assert.equal(engine.liquidationTriggered(position,100),false);
+  assert.equal(engine.liquidationTriggered(position,200),true);
+  const longPrice=engine.estimatedLiquidationPrice(position);
+  assert.ok(longPrice>98 && longPrice<99);
+  const shortPrice=engine.estimatedLiquidationPrice({...position,side:"SHORT"});
+  assert.ok(shortPrice>101 && shortPrice<102);
+  assert.equal(engine.estimatedLiquidationPrice(position,0.9,0.2),null);
+});
+
 test("futures liquidation guards fail closed for invalid side and risk parameters", () => {
   const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:50};
   assert.equal(engine.estimatedLiquidationPrice({...position,side:"SIDEWAYS"}),null);
