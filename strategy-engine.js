@@ -716,8 +716,11 @@
       const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100 * learningConfidence)) : 0;
-      const recentLossStreak = outcomes.reduce((streak, trade) =>
-        streak === outcomes.indexOf(trade) && trade.returnPct < 0 ? streak + 1 : streak, 0);
+      let recentLossStreak = 0;
+      for (const trade of outcomes) {
+        if (trade.returnPct >= 0) break;
+        recentLossStreak++;
+      }
       const learningStreakPenalty = Math.min(3, Math.max(0, recentLossStreak - 2) * 0.5);
       const lossPatternPenalty = historicalLearning.blockedPatterns.length * 2;
       return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningConfidence,
@@ -777,6 +780,7 @@
         trainingDrawdown:candidate.trainingStats.maxDrawdown,
         learningTrades:candidate.learningTrades,learningAvgReturn:candidate.learningAvgReturn,
         learningConfidence:candidate.learningConfidence,learningAdjustment:candidate.learningAdjustment,
+        recentLossStreak:candidate.recentLossStreak,learningStreakPenalty:candidate.learningStreakPenalty,
         blockedPatterns:candidate.historicalLearning.blockedPatterns.length,selected:candidate.cfg.id===cfg.id})),
       historicalLearning:{trainingTrades:historicalLearning.trades, trainingLosses:historicalLearning.losses,
         patternCount:historicalLearning.patterns.length, blockedPatternCount:historicalLearning.blockedPatterns.length,
