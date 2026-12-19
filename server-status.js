@@ -268,7 +268,10 @@
     }
     if(!data) {
       $("remoteBotStatus").textContent="Hesap sunucusuna erişilemiyor";
-      const diagnostics=endpointErrors.map((error,index)=>"Kaynak "+(index+1)+": "+(error?.message||"bağlantı hatası")).join(" · ");
+      const diagnostics=endpointErrors.map((error,index)=>{
+        const message=typeof error?.message==="string"&&error.message.trim()?error.message.trim().slice(0,160):"bağlantı hatası";
+        return "Kaynak "+(index+1)+": "+message;
+      }).join(" · ");
       $("remoteBotErrors").textContent="Hesap verisi alınamadı: "+(diagnostics||lastError?.message||"bağlantı hatası")+". Eski veya yerel bakiye gösterilmiyor; bağlantı yeniden denenecek.";
       $("remoteBotErrors").className="note red";
       return;
