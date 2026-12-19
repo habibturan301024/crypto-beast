@@ -245,13 +245,16 @@
     try {
       let data=null,lastError=null;
     for(const endpoint of endpoints) {
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),10000);
       try {
-        const response=await fetch(endpoint+"?t="+Date.now(),{cache:"no-store"});
+        const response=await fetch(endpoint+"?t="+Date.now(),{cache:"no-store",signal:controller.signal});
         if(!response.ok)throw new Error("HTTP "+response.status);
         const candidate=await response.json();
         if(!candidate||!Array.isArray(candidate.positions)||!Array.isArray(candidate.history)||!Number.isFinite(candidate.spot)||!Number.isFinite(candidate.futures))throw new Error("Hesap verisi geçersiz");
         data=candidate;break;
       } catch(error) { lastError=error; }
+      finally { clearTimeout(timeout); }
     }
     if(!data) {
       $("remoteBotStatus").textContent="Hesap sunucusuna erişilemiyor";
