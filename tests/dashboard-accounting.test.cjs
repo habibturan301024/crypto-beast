@@ -118,6 +118,21 @@ test("core validation workflows explicitly use read-only repository permissions"
 });
 
 
+test("core CI workflows pin checkout and Node.js setup actions to immutable v5 commits", () => {
+  const expected = [
+    ["node-tests.yml", "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"],
+    ["strategy-engine.yml", "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"],
+    ["pull-request-validation.yml", "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"]
+  ];
+  for (const [file, checkout, setupNode] of expected) {
+    const workflow = fs.readFileSync(path.join(root, ".github", "workflows", file), "utf8");
+    assert.equal(workflow.split(checkout).length - 1, 1, file + " must pin checkout v5");
+    assert.equal(workflow.split(setupNode).length - 1, 1, file + " must pin setup-node v5");
+    assert.doesNotMatch(workflow, /uses:\s*actions\/(?:checkout|setup-node)@v5\b/,
+      file + " must not retain floating major-version action tags");
+  }
+});
+
 test("background paper bot serializes state updates without cancelling an active cycle", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "background-paper-bot.yml"), "utf8");
   assert.match(workflow, /^concurrency:\s*\n\s+group:\s*crypto-beast-background-paper\s*\n\s+cancel-in-progress:\s*false\s*$/m);
