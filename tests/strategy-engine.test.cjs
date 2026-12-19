@@ -23,6 +23,9 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
  assert.equal(state.positions.length,1);
  assert.equal(state.history.length,0);
  assert.equal(state.auditTrail.length,1);
+ // Simulate a persisted partial position created before weighted exit totals were added.
+ delete position.realizedTotals.exitQtyValue;
+ delete position.realizedTotals.exitReferenceQtyValue;
  const finalTrade=Paper.recordClose(state,position,106,"Final close",0,124,{spreadRate:0.001,impactRate:0.001});
  assert.equal(finalTrade.positionClosed,true);
  assert.equal(finalTrade.qty,10);
