@@ -23,6 +23,13 @@ test("dashboard separates legacy records from verified forward evidence", () => 
   assert.match(status, /audit performans örneklemine dahil edilmez/);
 });
 
+test("dashboard performance excludes malformed closed-trade records", () => {
+  assert.match(status, /function validClosedTrade\\(t\\)/);
+  assert.match(status, /typeof t\\.closed===\\"string\\"/);
+  assert.match(status, /typeof t\\.net===\\"number\\" && Number\\.isFinite\\(t\\.net\\)/);
+  assert.match(status, /history\\.filter\\(validClosedTrade\\)/);
+});
+
 test("dashboard exposes recent audit entries and hash-chain metadata", () => {
   assert.match(status, /Son audit kayıtları/);
   assert.match(status, /data\.auditTrail\.slice\(-5\)/);
