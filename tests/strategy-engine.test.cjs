@@ -265,6 +265,14 @@ test("paper risk protections and equity accounting remain explicit", () => {
   assert.match(app, /weeklyReport/);
 });
 
+test("risk profile fails closed when the volatility sample is incomplete", () => {
+  for (const closes of [[], [100], Array.from({length: 9}, (_, i) => 100 + i)]) {
+    const profile = engine.riskProfile(closes);
+    assert.equal(profile.ready, false);
+    assert.equal(profile.tooVolatile, true);
+    assert.equal(profile.stopPct, 0.01);
+  }
+});
 test("risk profile widens stops with volatility and blocks extreme moves", () => {
   const calm = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
   const volatile = Array.from({length: 30}, (_, i) => 100 * Math.exp((i % 2 ? 1 : -1) * 0.02));
