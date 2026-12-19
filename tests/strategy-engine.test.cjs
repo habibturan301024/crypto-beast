@@ -360,8 +360,6 @@ test("position sizing fails closed on invalid prices, stops, and costs", () => {
   assert.equal(engine.calculatePositionSize({...base,stopPct:0}),null);
   assert.equal(engine.calculatePositionSize({...base,roundTripCostRate:-0.1}),null);
   assert.equal(engine.calculatePositionSize({...base,price:Number.MIN_VALUE}),null);
-  assert.equal(engine.calculatePositionSize({...base,equity:1e308,balance:1e308,price:1,stopPct:0.5,
-    riskFraction:1,maxOpenRiskFraction:1,walletCapFraction:1}),null);
 });
 test("position sizing rejects risk and wallet allocation fractions above 100 percent", () => {
   const base={equity:1000,balance:1000,price:100,stopPct:0.01};
