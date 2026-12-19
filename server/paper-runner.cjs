@@ -425,7 +425,7 @@ function reconcileAccounting(s) {
 }
 function tradeCount(s) {
   const dayTimestamp = s && typeof s.day === "string" ? Date.parse(s.day + "T00:00:00Z") : NaN;
-  if (!s || typeof s.day !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s.day) ||
+  if (!s || typeof s.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.day) ||
       !Number.isFinite(dayTimestamp) || new Date(dayTimestamp).toISOString().slice(0,10) !== s.day ||
       !Array.isArray(s.history) || !Array.isArray(s.positions)) return Infinity;
   const countForDay = (records, timestampKey) => {
