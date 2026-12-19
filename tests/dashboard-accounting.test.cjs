@@ -120,7 +120,7 @@ test("core validation workflows explicitly use read-only repository permissions"
 
 test("background paper bot serializes state updates without cancelling an active cycle", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "background-paper-bot.yml"), "utf8");
-  assert.match(workflow, /^concurrency:\\s*\\n\\s+group:\\s*crypto-beast-background-paper\\s*\\n\\s+cancel-in-progress:\\s*false\\s*$/m);
+  assert.match(workflow, /^concurrency:\s*\n\s+group:\s*crypto-beast-background-paper\s*\n\s+cancel-in-progress:\s*false\s*$/m);
 });
 
 test("background paper bot keeps write credentials only in the persistent state checkout", () => {
