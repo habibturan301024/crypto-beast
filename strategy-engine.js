@@ -229,9 +229,13 @@
   }
   function summarizeRegimePerformance(trades, minimumTrades = 5) {
     const groups = new Map();
+    let invalidTrades = 0;
     for (const trade of Array.isArray(trades)?trades:[]) {
-      const regime = trade && ["bull_trend","bear_trend","range"].includes(trade.regime) ? trade.regime : "unknown";
-      if (!Number.isFinite(trade && trade.netReturn)) continue;
+      if (!trade || !Number.isFinite(trade.netReturn) || trade.netReturn < -1) {
+        invalidTrades++;
+        continue;
+      }
+      const regime = ["bull_trend","bear_trend","range"].includes(trade.regime) ? trade.regime : "unknown";
       if (!groups.has(regime)) groups.set(regime,[]);
       groups.get(regime).push(trade);
     }
@@ -249,11 +253,12 @@
     }).sort((a,b)=>a.regime.localeCompare(b.regime));
     const qualified=regimes.filter(item=>item.trades>=minimumTrades);
     const ready=qualified.length>=2;
-    const passed=ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
-    return {ready,passed,minimumTrades,representedRegimes:qualified.length,
-      reason:!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
-        (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
-          "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"),
+    const passed=invalidTrades===0&&ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
+    return {ready,passed,minimumTrades,representedRegimes:qualified.length,invalidTrades,
+      reason:invalidTrades?"Geçersiz veya imkânsız getiri içeren rejim kayıtları var":
+        (!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
+          (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
+            "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız")),
       regimes};
   }
   function summarizeStrategyOutcomes(history, minimumTrades = 10, minimumRegimeTrades = 5) {
