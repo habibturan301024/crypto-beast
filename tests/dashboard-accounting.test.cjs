@@ -10,6 +10,16 @@ const statusPath = path.join(root, "server-status.js");
 const status = fs.readFileSync(statusPath, "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
+test("service worker displays push notifications and safely handles notification clicks", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker, /self\.addEventListener\("push"/);
+  assert.match(worker, /showNotification\(title/);
+  assert.match(worker, /self\.addEventListener\("notificationclick"/);
+  assert.match(worker, /parsed\.origin===self\.location\.origin/);
+  assert.match(worker, /clients\.matchAll\(\{type:"window",includeUncontrolled:true\}\)/);
+  assert.match(worker, /clients\.openWindow\(target\)/);
+});
+
 test("dashboard keeps compact, overflow-safe layout on narrow mobile screens", () => {
   assert.match(html, /name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/);
   assert.match(html, /@media\(max-width:480px\)/);
