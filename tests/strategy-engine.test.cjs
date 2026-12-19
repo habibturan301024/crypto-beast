@@ -676,7 +676,7 @@ test("forward profitability evidence refuses to certify until both markets pass 
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
   const make=(closed)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(closed).toISOString()});
-  const inWindow=[make(start),...Array.from({length:98},(_,i)=>make(start+(i+1)*86400000)),make(now)];
+  const inWindow=[make(start),...Array.from({length:98},(_,i)=>make(start+Math.floor((i+1)*90/99*86400000))),make(now)];
   const trades=[...inWindow,make(start-1),make(now+1)];
   const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
   assert.equal(result.elapsedDays,90);
