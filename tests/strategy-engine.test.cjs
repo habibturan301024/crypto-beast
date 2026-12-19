@@ -2492,3 +2492,26 @@ test("strategy research ranking breaks equal scores deterministically by strateg
     }
   }
 });
+
+test("strategy learning excludes mathematically impossible returns below minus 100 percent", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const config = engine.configs[0];
+  const history = [
+    ...Array.from({length:5}, (_,i) => ({
+      kind:"spot", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,10,i+1)).toISOString()
+    })),
+    {
+      kind:"spot", strategyId:config.id, returnPct:-1.5,
+      closed:new Date(Date.UTC(2026,11,1)).toISOString()
+    },
+    {
+      kind:"spot", strategyId:config.id, returnPct:-1,
+      closed:new Date(Date.UTC(2026,11,2)).toISOString()
+    }
+  ];
+  const result = engine.analyze(closes, "spot", history);
+  const candidate = result.researchCandidates.find(item => item.id === config.id);
+  assert.equal(candidate.learningTrades, 6);
+  assert.ok(Math.abs(candidate.learningAvgReturn - (-0.01 * 5 - 1) / 6) < 1e-12);
+});
