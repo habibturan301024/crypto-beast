@@ -673,6 +673,23 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("forward evidence rejects overflowed aggregate return and risk metrics",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++)trades.push({kind,positionId:kind+"-"+i,positionClosed:true,
+      net:1,returnPct:i<2?1e308:0.001,closed:new Date(start+i*86400000*0.9).toISOString()});
+  }
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(result.ready,true);
+  assert.equal(result.status,"failed");
+  for(const kind of ["spot","futures"]){
+    assert.equal(result.markets[kind].invalidRecords,1);
+    assert.equal(result.markets[kind].sampleReady,false);
+    assert.equal(result.markets[kind].passed,false);
+  }
+});
+
 test("forward evidence sorts timestamps and rejects duplicate position records",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
   const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
