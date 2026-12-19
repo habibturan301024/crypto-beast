@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-19T11:45:53.291Z",
-  "lastRunAt": "2026-12-19T11:45:53.291Z",
+  "updatedAt": "2026-12-19T11:47:11.507Z",
+  "lastRunAt": "2026-12-19T11:47:11.507Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -635379,7 +635379,7 @@
       ]
     }
   },
-  "historyBackfillCursor": 10,
+  "historyBackfillCursor": 14,
   "strategyLearning": {
     "futures:BNBUSDT": {
       "at": "2026-12-19T11:45:18.954Z",
@@ -647136,7 +647136,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 2.6425432523148147,
+    "elapsedDays": 2.6434485300925927,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -647250,7 +647250,7 @@
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-19T11:45:53.292Z",
+    "updatedAt": "2026-12-19T11:47:11.508Z",
     "latestDecisionAt": "2026-12-19T11:45:36.942Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
