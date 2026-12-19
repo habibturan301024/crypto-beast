@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   paper-bot:
-    if: github.repository == 'habibturan301024/crypto-beast'
+    if: github.repository == 'habibturan301024/crypto-beast' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     runs-on: ubuntu-latest
