@@ -236,7 +236,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v37";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v38";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
@@ -257,7 +257,8 @@ test("PWA service worker bypasses HTTP range requests to protect cached full ass
 
 test("PWA service worker registration is limited to secure contexts", () => {
   assert.ok(html.includes('"serviceWorker" in navigator && isSecureContext'));
-  assert.ok(html.includes('navigator.serviceWorker.register("./sw.js").catch(()=>{})'));
+  assert.match(html, /navigator\.serviceWorker\.register\("\.\/sw\.js"\)\.catch\(error=>console\.warn\("Service worker registration failed:",error\)\)/,
+    "registration failures must be visible in the console for PWA diagnostics");
   assert.ok(!html.includes('location.protocol.startsWith("http")'),
     "an HTTP URL alone must not be treated as a secure context");
 });
