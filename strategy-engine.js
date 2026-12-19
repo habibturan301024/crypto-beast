@@ -85,7 +85,9 @@
     return Number.isFinite(price) && price > 0 ? price : null;
   }
   function fundingPayment(position, markPrice, fundingRate) {
-    if (!position || position.kind !== "futures" || !Number.isFinite(markPrice) || markPrice <= 0 || !Number.isFinite(fundingRate)) return 0;
+    if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
+        !Number.isFinite(position.qty) || position.qty <= 0 ||
+        !Number.isFinite(markPrice) || markPrice <= 0 || !Number.isFinite(fundingRate)) return 0;
     return position.qty * markPrice * fundingRate * (position.side === "LONG" ? 1 : -1);
   }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
