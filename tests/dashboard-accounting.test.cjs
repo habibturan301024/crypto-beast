@@ -102,6 +102,15 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the timeout must be cleared after each endpoint attempt");
 });
 
+test("dashboard bounds server-reported errors and ignores non-string entries", () => {
+  assert.match(status,/data\.errors\)\?data\.errors\.filter\(error=>typeof error==="string"&&error\.trim\(\)\)\.slice\(0,5\)\.map\(error=>error\.trim\(\)\.slice\(0,160\)\):\[\]/,
+    "only non-empty strings should be shown, with at most five messages of 160 characters");
+  assert.match(status,/omittedErrorCount\?" · \+"\+omittedErrorCount\+" ek hata":""/,
+    "the dashboard should disclose when additional server errors were omitted");
+  assert.match(status,/errorSummary\?"red":"muted"/,
+    "the status style must reflect the sanitized error summary");
+});
+
 test("dashboard status timeout reports a clear diagnostic and preserves other endpoint errors", () => {
   assert.match(status,/timedOut\?new Error\("İstek zaman aşımına uğradı \(10 saniye\)"\):error/,
     "timeout aborts must be distinguishable from ordinary network failures");
@@ -304,7 +313,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v51";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v52";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
