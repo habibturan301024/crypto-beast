@@ -3,6 +3,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Paper = require("../server/paper-runner.cjs");
 
+test("legacy open-position risk reserves round-trip fees and slippage",()=>{
+ const legacy={qty:2,entry:100,stop:95};
+ const expected=2*(5+100*2*(0.001+0.0003));
+ assert.ok(Math.abs(Paper.aggregateOpenRiskCash({positions:[legacy]})-expected)<1e-12);
+ assert.equal(Paper.aggregateOpenRiskCash({positions:[{...legacy,riskBudgetCash:3}]}),3);
+ assert.equal(Paper.aggregateOpenRiskCash({positions:[{...legacy,stop:NaN}]}),Infinity);
+});
+
 function samplePosition() {
   return {
     id: "spot-BTCUSDT-test",
