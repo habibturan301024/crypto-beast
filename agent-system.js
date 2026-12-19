@@ -157,20 +157,23 @@
  }
  function captureContext(closes,side,profile){
   const a=Array.isArray(closes)?closes:[];
+  const volatilityPct=profile&&Number.isFinite(profile.volatility)&&profile.volatility>=0?profile.volatility:0;
+  const valid=a.length>=2&&["LONG","SHORT"].includes(side)&&a.every(price=>Number.isFinite(price)&&price>0);
+  if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
+   volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
   const trendStrength=fast&&slow?(fast-slow)/slow:0;
-  const volatilityPct=profile&&Number.isFinite(profile.volatility)?profile.volatility:0;
   const recent=a.slice(-15);
   let gains=0,losses=0;
   for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses-=d;}
-  const rsi=losses===0?100:100-100/(1+gains/losses);
+  const rsi=gains===0&&losses===0?50:losses===0?100:100-100/(1+gains/losses);
   return {side,trendStrength,volatilityPct,rsi,
    trendBucket:Math.abs(trendStrength)<0.0005?"flat":Math.abs(trendStrength)<0.002?"weak":"strong",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",
-   rsiBucket:rsi<40?"low":rsi>60?"high":"mid"};
+   rsiBucket:rsi<40?"low":rsi>60?"high":"mid",valid:true};
  }
  function similarLoss(a,b){
-  if(!a||!b)return false;
+  if(!a||!b||a.valid===false||b.valid===false)return false;
   return a.side===b.side && a.trendBucket===b.trendBucket &&
    a.volatilityBucket===b.volatilityBucket && a.rsiBucket===b.rsiBucket;
  }
