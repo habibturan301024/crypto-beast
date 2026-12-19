@@ -102,6 +102,17 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the timeout must be cleared after each endpoint attempt");
 });
 
+test("dashboard execution telemetry rejects malformed latency, depth, amounts and fill ratios", () => {
+  assert.ok(status.includes('const telemetryNumber=value=>Number.isFinite(value)&&value>=0?String(value):"—"'));
+  assert.ok(status.includes('const telemetryMoney=value=>Number.isFinite(value)&&value>=0?money(value):"—"'));
+  assert.ok(status.includes('value<=1?(value*100).toFixed(1)+"%":"—"'),
+    "fill ratios outside zero-to-one must not be displayed as valid percentages");
+  assert.ok(status.includes('Number.isFinite(data.agentDecisions.orderBook.snapshotAgeMs)&&data.agentDecisions.orderBook.snapshotAgeMs>=0')===false,
+    "the dashboard must use the guarded telemetry formatter for snapshot age");
+  assert.ok(status.includes('telemetryNumber(data.agentDecisions.orderBook.snapshotAgeMs)'));
+  assert.ok(status.includes('telemetryMoney(data.agentDecisions.executionFill.filledNotional)'));
+});
+
 test("dashboard learning telemetry ignores malformed counters and truthy status strings", () => {
   assert.ok(status.includes('Number.isSafeInteger(value)&&value>=0?value:0'),
     "learning counters must be non-negative safe integers");
@@ -351,7 +362,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v57";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v58";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
