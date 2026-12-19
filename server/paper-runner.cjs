@@ -440,6 +440,8 @@ function appendAuditRecord(s, trade) {
     positionId:trade.positionId||null,positionClosed:trade.positionClosed!==false,
     strategyId:trade.strategyId,kind:trade.kind,symbol:trade.symbol,side:trade.side,
     notional:trade.notional,qty:trade.qty,opened:trade.opened,closed:trade.closed,
+    entry:trade.entry,entryFill:trade.entryFill,exitReference:trade.exitReference,exit:trade.exit,
+    realizedGross:trade.realizedGross,
     net:trade.net,gross:trade.gross,fees:trade.fees,executionCosts:trade.executionCosts,
     fundingPaid:trade.fundingPaid,returnPct:trade.returnPct,regime:trade.regime,reason:trade.reason
   }};
@@ -454,6 +456,12 @@ function verifyAuditTrail(records) {
     const record=records[i];
     if(!record||record.sequence!==i+1||record.previousHash!==previousHash||!record.trade)return {valid:false,records:i,reason:"Sıra veya önceki hash uyuşmuyor"};
     const trade=record.trade;
+    const closeFields=["entry","entryFill","exitReference","exit","realizedGross"];
+    const hasCloseFields=closeFields.some(key=>Object.prototype.hasOwnProperty.call(trade,key));
+    const closeFieldsValid=!hasCloseFields||(closeFields.every(key=>Number.isFinite(trade[key]))&&
+      ["entry","entryFill","exitReference","exit"].every(key=>trade[key]>0)&&
+      Math.abs(trade.realizedGross-(trade.exit-trade.entryFill)*trade.qty*(trade.side==="LONG"?1:-1))<=
+        1e-8*Math.max(1,Math.abs(trade.realizedGross)));
     const validTrade=trade&&typeof trade==="object"&&
       typeof trade.positionId==="string"&&trade.positionId.length>0&&
       typeof trade.positionClosed==="boolean"&&
@@ -462,7 +470,7 @@ function verifyAuditTrail(records) {
       typeof trade.symbol==="string"&&/^[A-Z0-9]{3,15}$/.test(trade.symbol)&&
       ["notional","qty","net","gross","fees","executionCosts","fundingPaid","returnPct"].every(key=>Number.isFinite(trade[key]))&&
       trade.notional>0&&trade.qty>0&&trade.fees>=0&&trade.executionCosts>=0&&
-      trade.fundingPaid!==undefined&&
+      trade.fundingPaid!==undefined&&closeFieldsValid&&
       (!trade.executionCostBreakdown||(typeof trade.executionCostBreakdown==="object"&&
         Object.values(trade.executionCostBreakdown).every(value=>Number.isFinite(value)&&value>=0)&&
         Math.abs(Object.values(trade.executionCostBreakdown).reduce((sum,value)=>sum+value,0)-trade.executionCosts)<=1e-8*Math.max(1,Math.abs(trade.executionCosts))))&&
@@ -490,6 +498,37 @@ function verifyAuditTrail(records) {
     previousHash=record.hash;
   }
   return {valid:true,records:records.length,head:previousHash};
+}
+function aggregateClosedPositionEvidence(trades) {
+  const groups=new Map();
+  for(const trade of Array.isArray(trades)?trades:[]) {
+    if(!trade||typeof trade.positionId!=="string"||!trade.positionId) continue;
+    if(!groups.has(trade.positionId)) groups.set(trade.positionId,[]);
+    groups.get(trade.positionId).push(trade);
+  }
+  const result=[];
+  for(const slices of groups.values()) {
+    const terminal=slices.filter(slice=>slice.positionClosed===true);
+    if(terminal.length!==1) continue;
+    const ordered=slices.slice().sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
+    const totalQty=ordered.reduce((sum,slice)=>sum+slice.qty,0);
+    const totalNotional=ordered.reduce((sum,slice)=>sum+slice.notional,0);
+    if(!(totalQty>0)||!(totalNotional>0)||![totalQty,totalNotional].every(Number.isFinite)) continue;
+    const aggregate={...terminal[0],qty:totalQty,notional:totalNotional,
+      opened:ordered[0].opened,closed:terminal[0].closed,
+      returnPct:ordered.reduce((sum,slice)=>sum+slice.net,0)/totalNotional};
+    for(const field of ["net","gross","fees","executionCosts","fundingPaid","realizedGross"]) {
+      if(ordered.every(slice=>Number.isFinite(slice[field])))
+        aggregate[field]=ordered.reduce((sum,slice)=>sum+slice[field],0);
+    }
+    const priceFields=["entry","entryFill","exitReference","exit"];
+    if(ordered.every(slice=>priceFields.every(field=>Number.isFinite(slice[field])))) {
+      for(const field of priceFields)
+        aggregate[field]=ordered.reduce((sum,slice)=>sum+slice[field]*slice.qty,0)/totalQty;
+    }
+    result.push(aggregate);
+  }
+  return result;
 }
 function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}, closeQty = p.qty) {
   // Reject malformed accounting inputs before changing cooldowns, balances, positions or audit history.
@@ -991,7 +1030,7 @@ async function main() {
     s.errors = errors.slice(0,10);
   }
   const audit = verifyAuditTrail(s.auditTrail);
-  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade).filter(trade=>trade&&trade.positionClosed===true) : [];
+  const auditTrades = audit.valid ? aggregateClosedPositionEvidence(s.auditTrail.map(record=>record.trade)) : [];
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
     {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
@@ -1005,4 +1044,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,aggregateClosedPositionEvidence,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
