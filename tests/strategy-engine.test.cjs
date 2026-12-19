@@ -1897,6 +1897,21 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
 
+test("walk-forward research safely defaults malformed options",()=>{
+ const bars=Array.from({length:1200},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const baseline=engine.walkForwardResearch(bars,"spot");
+ for(const options of [null,[], "invalid", 42]) {
+  const result=engine.walkForwardResearch(bars,"spot",options);
+  assert.equal(result.ready,baseline.ready);
+  assert.equal(result.sampleSize,baseline.sampleSize);
+  assert.equal(result.requiredSample,baseline.requiredSample);
+  assert.deepEqual(result.folds,baseline.folds);
+ }
+});
+
 test("walk-forward sample readiness counts unique candle timestamps",()=>{
  const uniqueBars=Array.from({length:1200},(_,i)=>{
   const close=100+Math.sin(i/11)*2+i*0.001;
