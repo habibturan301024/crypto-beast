@@ -687,7 +687,7 @@
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct))
-        .slice(0, 20) : [];
+        .slice(-20) : [];
       const learningAvgReturn = outcomes.length
         ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
       const learningAdjustment = outcomes.length >= 5
