@@ -673,6 +673,27 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("Futures forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const futures=Array.from({length:100},(_,i)=>({kind:"futures",positionClosed:true,net:0.8,returnPct:0.0008,
+    closed:new Date(start+i*86400000*0.92).toISOString()}));
+  const complete=engine.evaluateForwardEvidence(futures,new Date(start).toISOString(),now);
+  assert.equal(complete.markets.futures.candidateTrades,100);
+  assert.equal(complete.markets.futures.trades,100);
+  assert.equal(complete.markets.futures.sampleReady,true);
+  assert.equal(complete.markets.futures.passed,true);
+  assert.equal(complete.markets.spot.candidateTrades,0);
+  assert.equal(complete.status,"insufficient_data");
+  const short=engine.evaluateForwardEvidence(futures.slice(0,99),new Date(start).toISOString(),now);
+  assert.equal(short.markets.futures.trades,99);
+  assert.equal(short.markets.futures.sampleReady,false);
+  assert.equal(short.markets.futures.passed,false);
+  const partials=futures.map(trade=>({...trade,positionClosed:false}));
+  const partial=engine.evaluateForwardEvidence(partials,new Date(start).toISOString(),now);
+  assert.equal(partial.markets.futures.candidateTrades,0);
+  assert.equal(partial.markets.futures.passed,false);
+});
+
 test("Spot forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
   const spot=Array.from({length:100},(_,i)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,
