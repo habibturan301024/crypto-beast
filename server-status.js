@@ -253,7 +253,7 @@
         const candidate=await response.json();
         if(!candidate||!Array.isArray(candidate.positions)||!Array.isArray(candidate.history)||!Number.isFinite(candidate.spot)||!Number.isFinite(candidate.futures))throw new Error("Hesap verisi geçersiz");
         data=candidate;break;
-      } catch(error) { lastError=error; }
+      } catch(error) { lastError=controller.signal.aborted?new Error("İstek zaman aşımına uğradı (10 saniye)"):error; }
       finally { clearTimeout(timeout); }
     }
     if(!data) {
