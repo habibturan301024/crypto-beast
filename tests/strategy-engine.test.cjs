@@ -2139,7 +2139,7 @@ test("paper runner fails closed when the daily loss reference or equity is inval
  state.spot=NaN;
  assert.equal(Paper.dailyLossFraction(state),Infinity);
  assert.match(Paper.riskReason(state),/risk referansı geçersiz/i);
- state.spot=98;
+ state.spot=48;
  assert.ok(Math.abs(Paper.dailyLossFraction(state)-0.02)<1e-12);
  assert.match(Paper.riskReason(state),/1,5 sanal zarar sınırı/);
 });
