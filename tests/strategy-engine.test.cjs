@@ -2168,3 +2168,22 @@ test("paper runner blocks new entries after the daily paper-trade limit",()=>{
  state.history.pop();
  assert.equal(Paper.riskReason(state),null);
 });
+
+test("daily paper-trade counter fails closed on malformed records and timestamps",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const state=Paper.fresh();
+ assert.equal(Paper.tradeCount(state),0);
+ const today=new Date().toISOString();
+ state.history=[{closed:today,net:1}];
+ state.positions=[{opened:today}];
+ assert.equal(Paper.tradeCount(state),2);
+ state.history[0].closed="not-a-date";
+ assert.equal(Paper.tradeCount(state),Infinity);
+ assert.match(Paper.riskReason(state),/Günlük 10 sanal işlem sınırı/);
+ state.history=[];
+ state.positions[0].opened="not-a-date";
+ assert.equal(Paper.tradeCount(state),Infinity);
+ state.positions=[];
+ state.day="2026-02-30";
+ assert.equal(Paper.tradeCount(state),Infinity);
+});
