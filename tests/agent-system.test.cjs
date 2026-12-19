@@ -172,6 +172,7 @@ test("historical critic excludes malformed net and impossible return records",()
  assert.equal(result.similarLosses,4);
 });
 
+// Open positions are excluded while legacy closed records remain supported.
 test("historical critic excludes explicitly open positions from research samples",()=>{
  const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
  const closed=Array.from({length:5},()=>({kind:"spot",strategyId:"EMA open-check",net:1,returnPct:0.01,entryContext:context}));
