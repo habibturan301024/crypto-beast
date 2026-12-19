@@ -19,6 +19,8 @@ test("service worker normalizes non-object push payloads before reading notifica
     "null, array, and primitive payloads must be normalized before notification fields are read");
   assert.match(worker,/payload\.title\.trim\(\)\.slice\(0,80\)/,
     "notification titles must be bounded to 80 characters");
+  assert.match(worker,/catch\(_\)\{payload=\{\};\}/,
+    "a failed text fallback must leave a safe empty payload instead of aborting the push handler");
   assert.match(worker,/payload\.body\.trim\(\)\.slice\(0,240\)/,
     "notification bodies must be bounded to 240 characters");
   assert.match(worker,/typeof payload\.body==="string"&&payload\.body\.trim\(\)\?payload\.body\.trim\(\)\.slice\(0,240\):"Paper hesapta yeni bir güncelleme var\."/,
@@ -242,7 +244,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v41";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v42";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
