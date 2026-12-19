@@ -103,7 +103,7 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
 });
 
 test("dashboard ignores malformed open-position entries before rendering", () => {
-  assert.match(status,/const positions=data\.positions\.filter\(position=>position&&typeof position==="object"&&!Array\.isArray\(position\), history=data\.history/,
+  assert.ok(status.includes('const positions=data.positions.filter(position=>position&&typeof position==="object"&&!Array.isArray(position))'),
     "null, primitive, and array position entries must be excluded before position calculations and rendering");
   assert.match(status,/\$\("remoteBotOpen"\)\.textContent=String\(positions\.length\)/,
     "the open-position count must use the same sanitized rows as the rendered position cards");
