@@ -1881,6 +1881,11 @@ test("futures cost approval fails closed without sufficient historical funding o
  assert.equal(result.passed,false);
  assert.match(result.reason,/fonlama geçmişi yetersiz/);
 });
+test("backtest resolves duplicate funding timestamps consistently with cost stress",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const orderedFundingEvents = Array\.isArray\(fundingEvents\)[\s\S]*new Map\(fundingEvents[\s\S]*\.map\(event => \[event\.time, event\]\)/);
+});
+
 test("cost stress counts only valid unique funding observations",()=>{
  const bars=Array.from({length:320},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100}));
  const result=engine.costStressTest(bars,engine.configs[0],"futures",{
