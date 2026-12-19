@@ -772,6 +772,7 @@
         trainingProfitFactor:Number.isFinite(candidate.trainingStats.profitFactor)?candidate.trainingStats.profitFactor:null,
         trainingDrawdown:candidate.trainingStats.maxDrawdown,
         learningTrades:candidate.learningTrades,learningAvgReturn:candidate.learningAvgReturn,
+        learningConfidence:candidate.learningConfidence,learningAdjustment:candidate.learningAdjustment,
         blockedPatterns:candidate.historicalLearning.blockedPatterns.length,selected:candidate.cfg.id===cfg.id})),
       historicalLearning:{trainingTrades:historicalLearning.trades, trainingLosses:historicalLearning.losses,
         patternCount:historicalLearning.patterns.length, blockedPatternCount:historicalLearning.blockedPatterns.length,
