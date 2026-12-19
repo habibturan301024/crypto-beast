@@ -10,6 +10,7 @@ test("research context treats flat prices as neutral RSI instead of overbought",
  assert.equal(context.rsiBucket,"mid");
 });
 
+// Extreme finite prices must not create a valid but non-finite trend bucket.
 test("research context rejects overflowed moving-average calculations",()=>{
  const context=agents.captureContext(Array(60).fill(Number.MAX_VALUE),"LONG",{volatility:0.001});
  assert.equal(context.valid,false);
