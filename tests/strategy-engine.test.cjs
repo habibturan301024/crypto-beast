@@ -1976,7 +1976,7 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
     kind,positionId:kind+"-close-"+i,positionClosed:true,side:"LONG",
     entry:100,entryFill:101,exitReference:110,exit:109,qty:1,
-    gross:10,realizedGross:8,net:7,returnPct:0.07,
+    gross:10,realizedGross:8,net:0.1,returnPct:0.001,
     opened:new Date(start+i*86400000*0.9).toISOString(),
     closed:new Date(start+i*86400000*0.9+60000).toISOString()
   });
@@ -1993,7 +1993,7 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   assert.equal(rejected.markets.futures.invalidRecords,1);
   assert.equal(rejected.markets.futures.passed,false);
   const reversed=trades.map(t=>t.kind==="spot"&&t.positionId==="spot-close-0"
-    ?{...t,closed:new Date(start-1).toISOString()}:t);
+    ?{...t,opened:new Date(start+120000).toISOString()}:t);
   const timeRejected=engine.evaluateForwardEvidence(reversed,new Date(start).toISOString(),now);
   assert.equal(timeRejected.markets.spot.invalidRecords,1);
   assert.equal(timeRejected.markets.futures.invalidRecords,0);
