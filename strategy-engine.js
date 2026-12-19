@@ -319,7 +319,9 @@
         !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
       const rows=candidates.filter(t=>!duplicates.has(t)&&Number.isFinite(Date.parse(t.closed||""))&&
         isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1)
-        .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
+        .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)||
+          (a.positionId?String(a.positionId):JSON.stringify([a.kind,a.symbol,a.side,a.opened,a.closed,a.net,a.returnPct]))
+            .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
       let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
       for(const trade of rows){
         const value=Number(trade.net);net+=value;
