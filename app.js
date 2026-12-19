@@ -119,7 +119,7 @@ function evaluateEntry(kind,sym,a,price){
   if(!lastSignal[key]||now-lastSignal[key]>300000){log(sym.toUpperCase()+" aşırı volatil: yeni işlem beklemeye alındı.");lastSignal[key]=now}
   return;
  }
- let cached=decisionCache[key];let decision=cached&&now-cached.at<5000?cached.value:(window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind,state.history):null);
+ let cached=decisionCache[key];let decision=cached&&now-cached.at<5000?cached.value:(window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(a,kind,state.history,[],{},sym):null);
  if(!cached||now-cached.at>=5000)decisionCache[key]={at:now,value:decision};
  const review=window.CryptoBeastAgents?window.CryptoBeastAgents.review({decision,closes:a,kind,history:state.history,profile,context:{feedFresh:feedIsFresh(kind,sym),dailyStopped:!riskAllowsEntry(),openRiskPct:openRiskPct(),maxOpenRiskPct:MAX_OPEN_RISK}}):{allowed:!!(decision&&decision.side),agents:[],reason:"Ajan sistemi yüklenemedi"};
  review.at=now;agentStatus[key]=review;
@@ -238,8 +238,8 @@ function performanceMarkup(s){const pf=Number.isFinite(s.profitFactor)?s.profitF
 function render(){
  renderMarkets();let eq=totalEquity(),pl=pnl(),closed=state.history.length,wins=state.history.filter(x=>x.net>0).length;
  const spotSample=candles["spot:btcusdt"], futSample=candles["futures:btcusdt"];
- const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot",state.history):null;
- const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures",state.history):null;
+ const spotResult=spotSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(spotSample,"spot",state.history,[],{},"BTCUSDT"):null;
+ const futResult=futSample&&window.CryptoBeastStrategy?window.CryptoBeastStrategy.analyze(futSample,"futures",state.history,[],{},"BTCUSDT"):null;
  const describe=x=>x&&x.ready?(x.id+" · "+x.trades+" doğrulama işlemi · "+(x.winRate*100).toFixed(0)+"% kazanma · "+(x.netReturn*100).toFixed(2)+"% simüle getiri · "+(x.maxDrawdown*100).toFixed(2)+"% düşüş · "+x.validationSize+" doğrulama mumu · "+(x.learningTrades||0)+" gerçek sanal sonuç · "+(x.reason||"strateji değerlendiriliyor")):"Yeterli geçmiş veri henüz yok";
  const agentRows=Object.entries(agentStatus).filter(([k,v])=>v&&v.agents&&v.agents.length).slice(-10);
  const latestAgents=agentRows.length?agentRows.map(x=>x[1]).sort((x,y)=>(y.at||0)-(x.at||0))[0]:null;
