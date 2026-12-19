@@ -237,6 +237,29 @@ test("trend continuation signal logic does not require a fresh EMA crossover", (
   assert.doesNotMatch(source, /pf <= ps && fast > slow/);
 });
 
+
+test("strategy learning ranks candidates using the most recent 20 closed outcomes", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:20}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,0,i+1)).toISOString()
+    })),
+    ...Array.from({length:5}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:0.02,
+      closed:new Date(Date.UTC(2026,1,i+1)).toISOString()
+    }))
+  ]);
+  const result = engine.analyze(closes, "futures", history);
+  assert.equal(result.ready, true);
+  assert.ok(result.researchCandidates.length > 0);
+  for (const candidate of result.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.ok(Math.abs(candidate.learningAvgReturn - (-0.0025)) < 1e-12,
+      "learning adjustment must use the latest 20 outcomes, not the oldest 20");
+  }
+});
+
 test("analysis reports a large independent out-of-sample validation window", () => {
   const closes = Array.from({length: 1800}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const result = engine.analyze(closes, "futures");
