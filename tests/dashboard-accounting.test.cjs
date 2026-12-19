@@ -105,8 +105,10 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
 test("dashboard status timeout reports a clear diagnostic and preserves other endpoint errors", () => {
   assert.match(status,/timedOut\?new Error\("İstek zaman aşımına uğradı \(10 saniye\)"\):error/,
     "timeout aborts must be distinguishable from ordinary network failures");
-  assert.match(status,/lastError\?\.message\|\|"bağlantı hatası"/,
-    "the final connection diagnostic must retain the selected endpoint error");
+  assert.ok(status.includes("const endpointErrors=[];")&&status.includes("endpointErrors.push(lastError);"),
+    "each failed source must retain its own diagnostic instead of overwriting the primary failure");
+  assert.ok(status.includes("const diagnostics=endpointErrors.map((error,index)=>")&&status.includes("diagnostics||lastError?.message||\\"bağlantı hatası\\""),
+    "the dashboard must show both endpoint failures when fallback is exhausted");
 });
 
 test("dashboard accounting panel script parses and is mounted", () => {
@@ -300,7 +302,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v49";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v50";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
