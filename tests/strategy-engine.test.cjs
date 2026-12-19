@@ -279,6 +279,28 @@ test("strategy learning orders valid closed outcomes by timestamp and ignores in
   }
 });
 
+test("strategy learning limits the influence of isolated extreme returns", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:19}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:0.01,
+      closed:new Date(Date.UTC(2026,1,i+1)).toISOString()
+    })),
+    {kind:"futures", strategyId:config.id, returnPct:1000,
+      closed:new Date(Date.UTC(2026,2,1)).toISOString()}
+  ]);
+  const result = engine.analyze(closes, "futures", history);
+  assert.equal(result.ready, true);
+  assert.ok(result.researchCandidates.length > 0);
+  for (const candidate of result.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.ok(candidate.learningAvgReturn < 0.011,
+      "a single extreme return must not dominate the robust learning average");
+    assert.ok(candidate.learningAvgReturn >= 0.01,
+      "winsorization must preserve the central return level");
+  }
+});
+
 test("strategy learning ignores duplicate closed trade records before selecting the latest 20", () => {
   const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const history = engine.configs.flatMap(config => {
