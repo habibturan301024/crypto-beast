@@ -102,6 +102,19 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the timeout must be cleared after each endpoint attempt");
 });
 
+test("dashboard clamps malformed optional open-position accounting inputs", () => {
+  assert.ok(status.includes('Number.isFinite(margin)&&margin>0?margin:0'),
+    "negative or non-finite margin must not inflate locked margin");
+  assert.ok(status.includes('Number.isFinite(rawMark)&&rawMark>0?rawMark:Number(p.entry)'),
+    "invalid mark prices must fall back to the validated entry price");
+  assert.ok(status.includes('p.estimatedExitCostRate<=1?p.estimatedExitCostRate:0'),
+    "exit-cost rates outside the zero-to-one range must not create impossible prices");
+  assert.ok(status.includes('Number.isFinite(fee)&&fee>=0?fee:0'),
+    "negative or non-finite fees must not inflate floating PnL");
+  assert.ok(status.includes('Number.isFinite(funding)?funding:0'),
+    "non-finite funding must not poison floating PnL");
+});
+
 test("dashboard ignores malformed open-position entries before rendering", () => {
   assert.ok(status.includes('position.side==="LONG"||position.side==="SHORT"'),
     "positions must use a recognized direction");
@@ -329,7 +342,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v55";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v56";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
