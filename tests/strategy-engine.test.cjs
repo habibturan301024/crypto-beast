@@ -481,6 +481,19 @@ test("paper runner persists regime diagnostics and dashboard reports regime cove
   assert.match(dashboard,/Rejim doğrulaması/);
   assert.match(dashboard,/regimePerformance\.passed/);
 });
+test("backtest treats malformed cost options as safe defaults",()=>{
+ const bars=Array.from({length:320},(_,i)=>{
+  const close=100+i*0.03+Math.sin(i/5)*0.4;
+  return {time:i*300000,open:close,high:close+0.12,low:close-0.12,close};
+ });
+ const cfg=engine.configs[0];
+ const baseline=engine.backtest(bars,cfg,"spot");
+ for (const invalid of [null,[], "invalid", 42]) {
+  const result=engine.backtest(bars,cfg,"spot",cfg.slow+16,[],invalid);
+  assert.deepEqual(result,baseline);
+ }
+});
+
 test("backtest sorts and validates funding events before settlement",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/const orderedFundingEvents = normalizeFundingEvents\(fundingEvents\)/);
