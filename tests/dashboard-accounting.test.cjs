@@ -120,11 +120,11 @@ test("core validation workflows explicitly use read-only repository permissions"
 
 test("background paper bot keeps write credentials only in the persistent state checkout", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "background-paper-bot.yml"), "utf8");
-  const applicationCheckout = workflow.match(/- name: Checkout application[\\s\\S]*?(?=\\n      - name:|$)/);
-  const stateCheckout = workflow.match(/- name: Checkout persistent paper state[\\s\\S]*?(?=\\n      - name:|$)/);
+  const applicationCheckout = workflow.match(/- name: Checkout application[\s\S]*?(?=\n      - name:|$)/);
+  const stateCheckout = workflow.match(/- name: Checkout persistent paper state[\s\S]*?(?=\n      - name:|$)/);
   assert.ok(applicationCheckout, "application checkout step must exist");
   assert.ok(stateCheckout, "persistent state checkout step must exist");
-  assert.match(applicationCheckout[0], /persist-credentials:\\s*false/);
-  assert.match(stateCheckout[0], /persist-credentials:\\s*true/);
-  assert.match(workflow, /^permissions:\\s*\\n\\s+contents:\\s*write\\s*$/m);
+  assert.match(applicationCheckout[0], /persist-credentials:\s*false/);
+  assert.match(stateCheckout[0], /persist-credentials:\s*true/);
+  assert.match(workflow, /^permissions:\s*\n\s+contents:\s*write\s*$/m);
 });
