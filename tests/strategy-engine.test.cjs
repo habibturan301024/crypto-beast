@@ -481,6 +481,12 @@ test("paper runner persists regime diagnostics and dashboard reports regime cove
   assert.match(dashboard,/Rejim doğrulaması/);
   assert.match(dashboard,/regimePerformance\.passed/);
 });
+test("backtest sorts and validates funding events before settlement",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ assert.match(source,/const orderedFundingEvents = Array\.isArray\(fundingEvents\)[\s\S]*?\.sort\(\(a,b\) => a\.time - b\.time\)/);
+ assert.match(source,/for \(const event of orderedFundingEvents\)/);
+});
+
 test("backtest funding loop skips null event records",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/if \(event && Number\.isFinite\(event\.time\) && Number\.isFinite\(event\.rate\) &&/);
