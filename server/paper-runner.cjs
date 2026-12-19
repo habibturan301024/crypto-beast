@@ -461,7 +461,9 @@ function verifyAuditTrail(records) {
     const closeFieldsValid=!hasCloseFields||(closeFields.every(key=>Number.isFinite(trade[key]))&&
       ["entry","entryFill","exitReference","exit"].every(key=>trade[key]>0)&&
       Math.abs(trade.realizedGross-(trade.exit-trade.entryFill)*trade.qty*(trade.side==="LONG"?1:-1))<=
-        1e-8*Math.max(1,Math.abs(trade.realizedGross)));
+        1e-8*Math.max(1,Math.abs(trade.realizedGross))&&
+      Math.abs(trade.gross-(trade.exitReference-trade.entry)*trade.qty*(trade.side==="LONG"?1:-1))<=
+        1e-8*Math.max(1,Math.abs(trade.gross)));
     const validTrade=trade&&typeof trade==="object"&&
       typeof trade.positionId==="string"&&trade.positionId.length>0&&
       typeof trade.positionClosed==="boolean"&&
@@ -498,37 +500,6 @@ function verifyAuditTrail(records) {
     previousHash=record.hash;
   }
   return {valid:true,records:records.length,head:previousHash};
-}
-function aggregateClosedPositionEvidence(trades) {
-  const groups=new Map();
-  for(const trade of Array.isArray(trades)?trades:[]) {
-    if(!trade||typeof trade.positionId!=="string"||!trade.positionId) continue;
-    if(!groups.has(trade.positionId)) groups.set(trade.positionId,[]);
-    groups.get(trade.positionId).push(trade);
-  }
-  const result=[];
-  for(const slices of groups.values()) {
-    const terminal=slices.filter(slice=>slice.positionClosed===true);
-    if(terminal.length!==1) continue;
-    const ordered=slices.slice().sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
-    const totalQty=ordered.reduce((sum,slice)=>sum+slice.qty,0);
-    const totalNotional=ordered.reduce((sum,slice)=>sum+slice.notional,0);
-    if(!(totalQty>0)||!(totalNotional>0)||![totalQty,totalNotional].every(Number.isFinite)) continue;
-    const aggregate={...terminal[0],qty:totalQty,notional:totalNotional,
-      opened:ordered[0].opened,closed:terminal[0].closed,
-      returnPct:ordered.reduce((sum,slice)=>sum+slice.net,0)/totalNotional};
-    for(const field of ["net","gross","fees","executionCosts","fundingPaid","realizedGross"]) {
-      if(ordered.every(slice=>Number.isFinite(slice[field])))
-        aggregate[field]=ordered.reduce((sum,slice)=>sum+slice[field],0);
-    }
-    const priceFields=["entry","entryFill","exitReference","exit"];
-    if(ordered.every(slice=>priceFields.every(field=>Number.isFinite(slice[field])))) {
-      for(const field of priceFields)
-        aggregate[field]=ordered.reduce((sum,slice)=>sum+slice[field]*slice.qty,0)/totalQty;
-    }
-    result.push(aggregate);
-  }
-  return result;
 }
 function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, exitCostRates = {}, closeQty = p.qty) {
   // Reject malformed accounting inputs before changing cooldowns, balances, positions or audit history.
@@ -594,12 +565,13 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
     closed:new Date().toISOString(),entryContext:p.entryContext||null,regime:p.entryRegime||"unknown"};
   if(existingTrail.some(record=>record&&record.trade&&auditTradeSignature(record.trade)===auditTradeSignature(sliceTrade))) return null;
   const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
-    executionCosts:0,fundingPaid:0,net:0,executionCostBreakdown:{}};
+    executionCosts:0,fundingPaid:0,net:0,exitQtyValue:0,exitReferenceQtyValue:0,executionCostBreakdown:{}};
   const totals={
     notional:previous.notional+closedNotional,qty:previous.qty+quantity,margin:previous.margin+allocatedInitialMargin,
     gross:previous.gross+gross,realizedGross:previous.realizedGross+realizedGross,fees:previous.fees+fees,
     executionCosts:previous.executionCosts+executionCosts,fundingPaid:previous.fundingPaid+fundingPaid,
-    net:previous.net+net,
+    net:previous.net+net,exitQtyValue:(previous.exitQtyValue||0)+exit*quantity,
+    exitReferenceQtyValue:(previous.exitReferenceQtyValue||0)+price*quantity,
     executionCostBreakdown:Object.fromEntries([...new Set([
       ...Object.keys(previous.executionCostBreakdown||{}),...Object.keys(executionCostBreakdown)
     ])].map(key=>[key,(Number(previous.executionCostBreakdown&&previous.executionCostBreakdown[key])||0)+
@@ -607,7 +579,11 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   };
   if(isFinal){
     const closedTrade={...sliceTrade,...totals,positionClosed:true,
+      exit:totals.qty>0?totals.exitQtyValue/totals.qty:sliceTrade.exit,
+      exitReference:totals.qty>0?totals.exitReferenceQtyValue/totals.qty:sliceTrade.exitReference,
       returnPct:totals.notional>0?totals.net/totals.notional:0};
+    delete closedTrade.exitQtyValue;
+    delete closedTrade.exitReferenceQtyValue;
     closedTrade.diagnosis=Agents.reviewOutcome(closedTrade);
     if(!appendAuditRecord(s,closedTrade)) return null;
     // Commit wallet/history/position changes only after the terminal audit is durable in state.
@@ -1030,7 +1006,7 @@ async function main() {
     s.errors = errors.slice(0,10);
   }
   const audit = verifyAuditTrail(s.auditTrail);
-  const auditTrades = audit.valid ? aggregateClosedPositionEvidence(s.auditTrail.map(record=>record.trade)) : [];
+  const auditTrades = audit.valid ? s.auditTrail.map(record=>record.trade).filter(trade=>trade&&trade.positionClosed===true) : [];
   s.profitabilityEvidence = audit.valid ? Strategy.evaluateForwardEvidence(auditTrades,s.evidenceStartedAt,Date.now()) :
     {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
@@ -1044,4 +1020,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,aggregateClosedPositionEvidence,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
