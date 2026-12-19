@@ -2126,3 +2126,20 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   assert.equal(timeRejected.markets.spot.invalidRecords,1);
   assert.equal(timeRejected.markets.futures.invalidRecords,0);
 });
+
+
+test("paper runner fails closed when the daily loss reference or equity is invalid",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const state=Paper.fresh();
+ assert.equal(Paper.dailyLossFraction(state),0);
+ state.dailyStart=0;
+ assert.equal(Paper.dailyLossFraction(state),Infinity);
+ assert.match(Paper.riskReason(state),/risk referansı geçersiz/i);
+ state.dailyStart=100;
+ state.spot=NaN;
+ assert.equal(Paper.dailyLossFraction(state),Infinity);
+ assert.match(Paper.riskReason(state),/risk referansı geçersiz/i);
+ state.spot=98;
+ assert.ok(Math.abs(Paper.dailyLossFraction(state)-0.02)<1e-12);
+ assert.match(Paper.riskReason(state),/1,5 sanal zarar sınırı/);
+});
