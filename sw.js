@@ -31,7 +31,9 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const target=event.notification.data&&typeof event.notification.data.url==="string"?event.notification.data.url:"./";
+ const requested=event.notification.data&&typeof event.notification.data.url==="string"?event.notification.data.url:"./";
+ let target="./";
+ try{const parsed=new URL(requested,self.location.origin);if(parsed.origin===self.location.origin)target=parsed.href;}catch(_){}
  event.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(windows=>{
   const existing=windows.find(client=>new URL(client.url).origin===self.location.origin);
   if(existing)return existing.navigate(target).then(()=>existing.focus());
