@@ -536,7 +536,7 @@
       if (position) {
         if (kind === "futures" && Array.isArray(fundingEvents)) {
           for (const event of fundingEvents) {
-            if (Number.isFinite(event.time) && Number.isFinite(event.rate) &&
+            if (event && Number.isFinite(event.time) && Number.isFinite(event.rate) &&
                 event.time > position.lastFundingTime && event.time <= bar.time + CANDLE_MS_FOR_TEST) {
               position.fundingCostPct += event.rate * (position.side === "LONG" ? 1 : -1);
               position.lastFundingTime = event.time;
