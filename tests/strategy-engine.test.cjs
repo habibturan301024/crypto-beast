@@ -1675,6 +1675,15 @@ test("walk-forward research fails closed when there are too few independent peri
  assert.equal(result.passed,false);
  assert.ok(result.requiredSample>=1200);
 });
+test("walk-forward readiness accounts for step spacing between validation folds",()=>{
+ const bars=Array.from({length:650},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100}));
+ const result=engine.walkForwardResearch(bars,"spot",{trainSize:300,testSize:100,stepSize:200,minFolds:3});
+ assert.equal(result.ready,false);
+ assert.equal(result.sampleSize,650);
+ assert.equal(result.requiredSample,700);
+ assert.equal(result.folds.length,0);
+});
+
 test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
  const Strategy=require("../strategy-engine.js");
  const bars=Array.from({length:1800},(_,i)=>({
