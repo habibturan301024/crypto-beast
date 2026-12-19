@@ -259,8 +259,11 @@ async function fetchOrderBook(kind, symbol) {
 
 function correlation(a,b){
   if(!Array.isArray(a)||!Array.isArray(b))return null;
-  const bm=new Map(b.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x.close]));
-  const common=a.filter(x=>x&&bm.has(x.time)).sort((x,y)=>x.time-y.time);
+  const valid=bars=>new Map(bars.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0)
+    .map(x=>[x.time,x]));
+  // Count each candle timestamp once so duplicate bars cannot inflate the sample size.
+  const am=valid(a),bm=valid(b);
+  const common=[...am.values()].filter(x=>bm.has(x.time)).sort((x,y)=>x.time-y.time);
   if(common.length<32)return null;
   const x=[],y=[];
   for(let i=1;i<common.length;i++){
