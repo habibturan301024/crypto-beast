@@ -31,7 +31,7 @@ test("paper runner allocates a partial exit proportionally and preserves the ope
   "cumulative wallet balance must reconcile to released margin, realized PnL and exit fees");
  assert.equal(finalTrade.positionId,position.id);
  assert.ok(Math.abs(finalTrade.returnPct-finalTrade.net/finalTrade.notional)<1e-12);
- assert.ok(Math.abs(finalTrade.exit-(trade.exit*4+finalTrade.exit*6)/10)<1e-10,
+ assert.ok(Math.abs(finalTrade.exit-((105*(1-0.0023)*4)+(106*(1-0.0023)*6))/10)<1e-10,
   "terminal execution price must be quantity-weighted across partial and final exits");
  assert.ok(Math.abs(finalTrade.exitReference-(105*4+106*6)/10)<1e-10,
   "terminal reference price must be quantity-weighted across all exit slices");
