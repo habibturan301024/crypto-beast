@@ -1684,6 +1684,16 @@ test("walk-forward readiness accounts for step spacing between validation folds"
  assert.equal(result.folds.length,0);
 });
 
+test("walk-forward becomes ready at the exact minimum sample boundary",()=>{
+ const bars=Array.from({length:800},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100}));
+ const result=engine.walkForwardResearch(bars,"spot",{trainSize:300,testSize:100,stepSize:200,minFolds:3});
+ assert.equal(result.ready,true);
+ assert.equal(result.sampleSize,800);
+ assert.equal(result.foldCount,3);
+ assert.equal(result.validFolds,0);
+ assert.equal(result.passed,false);
+});
+
 test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
  const Strategy=require("../strategy-engine.js");
  const bars=Array.from({length:1800},(_,i)=>({
