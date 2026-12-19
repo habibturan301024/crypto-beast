@@ -685,10 +685,19 @@
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
+      const seenOutcomeKeys = new Set();
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct) &&
           typeof t.closed === "string" && Number.isFinite(Date.parse(t.closed)))
         .sort((a, b) => Date.parse(b.closed) - Date.parse(a.closed))
+        .filter(t => {
+          const key = t.id != null ? String(t.id) : JSON.stringify([
+            t.symbol, t.kind, t.side, t.strategyId, t.opened, t.closed, t.qty, t.entryFill ?? t.entry, t.exit
+          ]);
+          if (seenOutcomeKeys.has(key)) return false;
+          seenOutcomeKeys.add(key);
+          return true;
+        })
         .slice(0, 20) : [];
       const learningAvgReturn = outcomes.length
         ? outcomes.reduce((sum, t) => sum + t.returnPct, 0) / outcomes.length : 0;
