@@ -9,13 +9,15 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: crypto-beast-background-paper
   cancel-in-progress: false
 jobs:
   paper-bot:
     if: github.repository == 'habibturan301024/crypto-beast'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
