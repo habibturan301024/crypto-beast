@@ -291,6 +291,12 @@ function aggregateOpenRiskCash(s){
     return Number.isFinite(total)?total:Infinity;
   },0);
 }
+function openRiskCashPercent(s){
+  const totalRisk=aggregateOpenRiskCash(s);
+  const totalEquity=equity(s);
+  return Number.isFinite(totalRisk)&&Number.isFinite(totalEquity)&&totalEquity>0
+    ? totalRisk/totalEquity : Infinity;
+}
 function correlatedRisk(s,kind,symbol,bars,side){
   if(!s||!Array.isArray(s.positions)||!Array.isArray(bars)||
      !["LONG","SHORT"].includes(side))return Infinity;
@@ -891,7 +897,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
           Strategy.simulateBookFill(orderBook,decision.side,estimatedOrderNotional,Date.now(),0.8,candle.time+CANDLE_MS,60000):null;
         const correlatedRiskPct=correlatedRisk(s,kind,symbol,workingBars,decision.side)/Math.max(equity(s),0.01);
         const review = Agents.review({ decision, closes, kind, history:s.history, profile,
-          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality:candleMarketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, executionFill, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct: s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0)/Math.max(equity(s),0.01), maxOpenRiskPct:MAX_OPEN_RISK } });;
+          context:{ feedFresh:true, dailyStopped:!!riskReason(s), sameMarketPosition:s.positions.some(p=>p.kind===kind&&p.symbol===symbol), marketQuality:candleMarketQuality, marketBars:workingBars, correlatedOpenRiskPct:correlatedRiskPct, maxCorrelatedRiskPct:0.006, executionFill, entryContext:Agents.captureContext(closes, decision.side, profile), openRiskPct:openRiskCashPercent(s), maxOpenRiskPct:MAX_OPEN_RISK } });;
         s.agentDecisions = { at:new Date().toISOString(), kind, symbol, allowed:review.allowed, scan:review.agents.find(a=>a.name==="Coin tarayıcı")||null,
           approved:review.approved, total:review.total, reason:review.reason, agents:review.agents,
           strategyId:decision.id, qualityPass:decision.qualityPass,
@@ -1102,4 +1108,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
