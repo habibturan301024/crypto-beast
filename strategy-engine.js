@@ -298,6 +298,18 @@
     const validWindow = Number.isFinite(start) && Number.isFinite(now) && start <= now;
     const elapsedDays = validWindow ? (now-start)/86400000 : 0;
     const markets = {};
+    // Position IDs identify a completed position globally, not independently per market.
+    const inWindowClosed = (Array.isArray(trades)?trades:[]).filter(t=>{
+      if(!t||t.positionClosed!==true||!["spot","futures"].includes(t.kind))return false;
+      const closedAt=Date.parse(t.closed||"");
+      return !Number.isFinite(closedAt)||!validWindow||(closedAt>=start&&closedAt<=now);
+    });
+    const positionIdCounts = new Map();
+    for(const trade of inWindowClosed) if(typeof trade.positionId==="string"&&trade.positionId.trim()){
+      const id=trade.positionId.trim();
+      positionIdCounts.set(id,(positionIdCounts.get(id)||0)+1);
+    }
+    const globallyDuplicatedPositionIds = new Set([...positionIdCounts].filter(([,count])=>count>1).map(([id])=>id));
     for (const kind of ["spot","futures"]) {
       const isFiniteEvidenceNumber=value=>value!==null&&value!==undefined&&
         !(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
@@ -307,7 +319,8 @@
         return !Number.isFinite(closedAt)||!validWindow||(closedAt>=start&&closedAt<=now);
       });
       const seenRecords=new Set();
-      const duplicates=new Set();
+      const duplicates=new Set(candidates.filter(trade=>
+        typeof trade.positionId==="string"&&globallyDuplicatedPositionIds.has(trade.positionId.trim())));
       for(const trade of candidates){
         const identity=trade.positionId?String(trade.positionId):JSON.stringify([
           trade.kind,trade.symbol,trade.side,trade.opened,trade.closed,trade.net,trade.returnPct
