@@ -257,6 +257,19 @@ function correlation(a,b){
   for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
   return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
 }
+function aggregateOpenRiskCash(s){
+  if(!s||!Array.isArray(s.positions))return Infinity;
+  return s.positions.reduce((sum,p)=>{
+    if(!p||typeof p!=="object")return Infinity;
+    const risk=Object.prototype.hasOwnProperty.call(p,"riskBudgetCash")
+      ? p.riskBudgetCash
+      : (Number.isFinite(p.qty)&&p.qty>0&&Number.isFinite(p.entry)&&p.entry>0&&
+         Number.isFinite(p.stop)&&p.stop>0?p.qty*Math.abs(p.entry-p.stop):NaN);
+    if(!Number.isFinite(risk)||risk<0)return Infinity;
+    const total=sum+risk;
+    return Number.isFinite(total)?total:Infinity;
+  },0);
+}
 function correlatedRisk(s,kind,symbol,bars,side){
   if(!s||!Array.isArray(s.positions)||!Array.isArray(bars)||
      !["LONG","SHORT"].includes(side))return Infinity;
@@ -717,7 +730,7 @@ function openPosition(s, kind, symbol, side, price, profile, strategyId = null, 
   const stopPct = profile && profile.ready ? profile.stopPct : 0.01;
   const spreadRate = marketQuality && Number.isFinite(marketQuality.spreadPct) && marketQuality.spreadPct >= 0 ? marketQuality.spreadPct : MAX_SPREAD_PCT;
   const walletCapFraction = kind === "futures" ? 1 : 0.25;
-  const openRiskCash = s.positions.reduce((sum,p) => sum + (Number.isFinite(p.riskBudgetCash) ? p.riskBudgetCash : p.qty * Math.abs(p.entry-p.stop)),0);
+  const openRiskCash = aggregateOpenRiskCash(s);
   // Reserve both-side fees, slippage, the observed spread and a conservative impact estimate before sizing.
   const impactReserveRate = executionImpactRate(candle,balance*walletCapFraction);
   const roundTripCostRate = 2*(FEE+SLIP) + spreadRate + 2*impactReserveRate;
@@ -810,7 +823,7 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
       const profile = Strategy.riskProfile(closes);
       if (!profile.tooVolatile) {
         const walletBalance = s[kind === "spot" ? "spot" : "futures"];
-        const openRiskCash = s.positions.reduce((sum,p)=>sum+(Number.isFinite(p.riskBudgetCash)?p.riskBudgetCash:p.qty*Math.abs(p.entry-p.stop)),0);
+        const openRiskCash = aggregateOpenRiskCash(s);
         const spreadReserve = candleMarketQuality && Number.isFinite(candleMarketQuality.spreadPct) ? candleMarketQuality.spreadPct : MAX_SPREAD_PCT;
         const impactReserve = executionImpactRate(candle,walletBalance*(kind==="futures"?1:0.25));
         const sizingEstimate = Strategy.calculatePositionSize({equity:equity(s),balance:walletBalance,price:candle.close,
