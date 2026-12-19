@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-19T11:43:19.180Z",
-  "lastRunAt": "2026-12-19T11:43:19.180Z",
+  "updatedAt": "2026-12-19T11:44:38.808Z",
+  "lastRunAt": "2026-12-19T11:44:38.808Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -635134,9 +635134,9 @@
     "closedTrades": 0,
     "winRate": 0,
     "openPositions": 0,
-    "dailyTrades": 0,
+    "dailyTrades": null,
     "dailyLossPct": 0,
-    "riskPause": null
+    "riskPause": "Günlük 10 sanal işlem sınırı"
   },
   "agentDecisions": {
     "at": "2026-12-19T11:41:58.052Z",
@@ -635352,7 +635352,7 @@
       ]
     }
   },
-  "historyBackfillCursor": 24,
+  "historyBackfillCursor": 28,
   "strategyLearning": {
     "futures:SOLUSDT": {
       "at": "2026-12-19T11:40:53.389Z",
@@ -647107,7 +647107,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 2.640759571759259,
+    "elapsedDays": 2.6416811921296297,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -647221,7 +647221,7 @@
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-19T11:43:19.181Z",
+    "updatedAt": "2026-12-19T11:44:38.809Z",
     "latestDecisionAt": "2026-12-19T11:41:58.052Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
