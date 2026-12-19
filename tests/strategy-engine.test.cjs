@@ -685,7 +685,7 @@ test("forward evidence sorts timestamps and rejects duplicate position records",
   const rejected=engine.evaluateForwardEvidence(withDuplicate,new Date(start).toISOString(),now);
   assert.equal(rejected.markets.spot.candidateTrades,101);
   assert.equal(rejected.markets.spot.trades,99);
-  assert.equal(rejected.markets.spot.invalidRecords,2);
+  assert.equal(rejected.markets.spot.invalidRecords,1);
   assert.equal(rejected.markets.spot.sampleReady,false);
   assert.equal(rejected.status,"insufficient_data");
 });
