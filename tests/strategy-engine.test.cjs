@@ -697,7 +697,7 @@ test("adaptive optimizer tests a bounded candidate pool and blocks weak out-of-s
   assert.match(source, /validationStats\.netReturn > 0\.001/);
   assert.match(source, /validationStats\.profitFactor >= 1\.25/);
   assert.match(source, /validationStats\.maxDrawdown <= 0\.035/);
-  assert.match(source, /qualityPass && patternPass && !signalProfile\.tooVolatile/);
+  assert.match(source, /qualityPass && patternPass && confidencePass && !signalProfile\.tooVolatile/);
   assert.match(source, /Bağımsız doğrulama döneminde en az 15 işlem oluşmadı/);
 });
 
