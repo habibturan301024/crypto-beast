@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-19T11:45:20.774Z",
-  "lastRunAt": "2026-12-19T11:45:20.774Z",
+  "updatedAt": "2026-12-19T11:45:37.734Z",
+  "lastRunAt": "2026-12-19T11:45:37.734Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -64504,7 +64504,6 @@
       96.29
     ],
     "spot:FILUSDT": [
-      0.3975,
       0.3979,
       0.3986,
       0.3977,
@@ -66303,7 +66302,8 @@
       0.4671,
       0.4679,
       0.4688,
-      0.469
+      0.469,
+      0.4686
     ],
     "futures:FILUSDT": [
       0.3976,
@@ -600017,15 +600017,6 @@
     ],
     "spot:FILUSDT": [
       {
-        "time": 1797140400000,
-        "open": 0.3977,
-        "high": 0.3977,
-        "low": 0.3975,
-        "close": 0.3975,
-        "volume": 6544.213627,
-        "quoteVolume": 2601.9254705217
-      },
-      {
         "time": 1797140700000,
         "open": 0.3974,
         "high": 0.3979,
@@ -616215,6 +616206,15 @@
         "close": 0.469,
         "volume": 4090.94298,
         "quoteVolume": 1917.7729112855
+      },
+      {
+        "time": 1797680400000,
+        "open": 0.469,
+        "high": 0.4691,
+        "low": 0.4685,
+        "close": 0.4686,
+        "volume": 13772.868313,
+        "quoteVolume": 6458.6134685213
       }
     ],
     "futures:FILUSDT": [
@@ -635152,7 +635152,7 @@
     "futures:UNIUSDT": 1797680400000,
     "futures:ARBUSDT": 1797525000000,
     "futures:AAVEUSDT": 1797680400000,
-    "spot:FILUSDT": 1797680100000,
+    "spot:FILUSDT": 1797680400000,
     "futures:FILUSDT": 1797680400000,
     "spot:AAVEUSDT": 1797499200000
   },
@@ -635175,9 +635175,9 @@
     "riskPause": null
   },
   "agentDecisions": {
-    "at": "2026-12-19T11:45:20.774Z",
-    "kind": "futures",
-    "symbol": "AAVEUSDT",
+    "at": "2026-12-19T11:45:36.942Z",
+    "kind": "spot",
+    "symbol": "FILUSDT",
     "allowed": false,
     "scan": {
       "name": "Coin tarayıcı",
@@ -635185,9 +635185,9 @@
       "score": 0,
       "reason": "Tarama için yeterli mum veya yönlü sinyal yok"
     },
-    "approved": 4,
+    "approved": 5,
     "total": 12,
-    "reason": "Coin tarayıcı: Tarama için yeterli mum veya yönlü sinyal yok · Bağımsız borsa doğrulayıcı: Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi · Emir yürütme denetçisi: Simüle edilen yürütme en az %80 dolum eşiğini geçemedi · Piyasa rejimi: Trend sinyalin ters yönünde · Sinyal analisti: Geçerli giriş sinyali yok · Karşı-tez araştırmacısı: Karşı-tez için yeterli ve geçerli fiyat verisi yok · Portföy korelasyon denetçisi: Korelasyon bazlı portföy riski hesaplanamadı; yeni giriş reddedildi · Şüpheci denetçi: Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz",
+    "reason": "Coin tarayıcı: Tarama için yeterli mum veya yönlü sinyal yok · Bağımsız borsa doğrulayıcı: Bağımsız borsa fiyatı güncel değil veya OKX ile tutarsız; yeni giriş reddedildi · Emir yürütme denetçisi: Simüle edilen yürütme en az %80 dolum eşiğini geçemedi · Sinyal analisti: Geçerli giriş sinyali yok · Karşı-tez araştırmacısı: Karşı-tez için yeterli ve geçerli fiyat verisi yok · Portföy korelasyon denetçisi: Korelasyon bazlı portföy riski hesaplanamadı; yeni giriş reddedildi · Şüpheci denetçi: Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz",
     "agents": [
       {
         "name": "Coin tarayıcı",
@@ -635208,8 +635208,8 @@
       },
       {
         "name": "Piyasa rejimi",
-        "ok": false,
-        "reason": "Trend sinyalin ters yönünde"
+        "ok": true,
+        "reason": "Trend işlem yönüyle uyumlu"
       },
       {
         "name": "Sinyal analisti",
@@ -635225,14 +635225,14 @@
         "name": "Hata öğrenme ajanı",
         "ok": true,
         "reason": "Öğrenme için en az 5 kapanmış işlem bekleniyor",
-        "samples": 1,
+        "samples": 0,
         "similarSamples": 0
       },
       {
         "name": "Performans analisti",
         "ok": true,
         "ready": false,
-        "samples": 1,
+        "samples": 0,
         "reason": "Gerçek paper işlem geçmişinde en az 10 örnek bekleniyor; bu kapı henüz veto üretmiyor"
       },
       {
@@ -635248,9 +635248,9 @@
       {
         "name": "Anomali ve manipülasyon denetçisi",
         "ok": true,
-        "volumeRatio": 2.072050521481198,
-        "rangeRatio": 0.8568758067147669,
-        "rangePct": 0.0018693529961573642,
+        "volumeRatio": 0.794873143942079,
+        "rangeRatio": 0.5043747332479493,
+        "rangePct": 0.0012804097311139339,
         "reason": "Hacim ve mum aralığında kritik eşzamanlı anomali yok"
       },
       {
@@ -635265,131 +635265,121 @@
       "valid": false,
       "divergencePct": null,
       "referenceSource": null,
-      "referenceAgeMs": 1797680720555
+      "referenceAgeMs": 1797680736580
     },
     "orderBook": {
       "valid": true,
-      "spreadPct": 0.00010383676859981429,
-      "depthQuote": 14223.9899,
-      "snapshotAgeMs": 1069,
-      "requestLatencyMs": 1812
+      "spreadPct": 0.0004266211604095093,
+      "depthQuote": 24210.072611763902,
+      "snapshotAgeMs": 437,
+      "requestLatencyMs": 202
     },
     "executionFill": null,
     "historicalLearning": {
-      "trainingTrades": 57,
-      "trainingLosses": 31,
-      "patternCount": 14,
-      "blockedPatternCount": 1,
+      "trainingTrades": 32,
+      "trainingLosses": 17,
+      "patternCount": 10,
+      "blockedPatternCount": 2,
       "matchingPattern": null,
       "patterns": [
         {
-          "key": "SHORT|weak|normal|mid",
+          "key": "LONG|weak|high|mid",
           "trades": 2,
           "losses": 2,
           "lossRate": 1,
-          "averageReturn": -0.010389642996898756,
-          "blocked": false
-        },
-        {
-          "key": "LONG|strong|high|high",
-          "trades": 2,
-          "losses": 2,
-          "lossRate": 1,
-          "averageReturn": -0.010738964691634559,
-          "blocked": false
-        },
-        {
-          "key": "LONG|weak|normal|high",
-          "trades": 1,
-          "losses": 1,
-          "lossRate": 1,
-          "averageReturn": -0.010252549261523684,
-          "blocked": false
-        },
-        {
-          "key": "LONG|flat|normal|mid",
-          "trades": 1,
-          "losses": 1,
-          "lossRate": 1,
-          "averageReturn": -0.010366074615313954,
-          "blocked": false
-        },
-        {
-          "key": "LONG|strong|normal|high",
-          "trades": 7,
-          "losses": 5,
-          "lossRate": 0.7142857142857143,
-          "averageReturn": -0.005511059983952384,
-          "blocked": true
-        },
-        {
-          "key": "SHORT|strong|high|low",
-          "trades": 3,
-          "losses": 2,
-          "lossRate": 0.6666666666666666,
-          "averageReturn": -0.006781340307319539,
+          "averageReturn": -0.011239528250282347,
           "blocked": false
         },
         {
           "key": "LONG|strong|normal|mid",
+          "trades": 6,
+          "losses": 4,
+          "lossRate": 0.6666666666666666,
+          "averageReturn": -0.00430397011057707,
+          "blocked": true
+        },
+        {
+          "key": "LONG|strong|high|mid",
           "trades": 3,
           "losses": 2,
           "lossRate": 0.6666666666666666,
-          "averageReturn": -0.003315105300891533,
+          "averageReturn": -0.006625405761809716,
           "blocked": false
         },
         {
-          "key": "SHORT|weak|normal|low",
-          "trades": 10,
-          "losses": 5,
+          "key": "LONG|weak|normal|mid",
+          "trades": 5,
+          "losses": 3,
+          "lossRate": 0.6,
+          "averageReturn": -0.00355572062629692,
+          "blocked": true
+        },
+        {
+          "key": "LONG|strong|high|high",
+          "trades": 6,
+          "losses": 3,
           "lossRate": 0.5,
-          "averageReturn": -0.003086296959020939,
+          "averageReturn": -0.0033034926872170457,
+          "blocked": false
+        },
+        {
+          "key": "LONG|strong|normal|high",
+          "trades": 2,
+          "losses": 1,
+          "lossRate": 0.5,
+          "averageReturn": -0.004748437139837347,
+          "blocked": false
+        },
+        {
+          "key": "LONG|flat|normal|mid",
+          "trades": 2,
+          "losses": 1,
+          "lossRate": 0.5,
+          "averageReturn": -0.003726329536728217,
+          "blocked": false
+        },
+        {
+          "key": "LONG|weak|normal|high",
+          "trades": 2,
+          "losses": 0,
+          "lossRate": 0,
+          "averageReturn": 0.0008634660735621514,
           "blocked": false
         }
       ]
     },
     "regimePerformance": {
-      "ready": true,
+      "ready": false,
       "passed": false,
       "minimumTrades": 5,
-      "representedRegimes": 2,
+      "representedRegimes": 1,
       "invalidTrades": 0,
-      "reason": "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız",
+      "reason": "En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok",
       "regimes": [
         {
           "regime": "bear_trend",
-          "trades": 11,
-          "wins": 4,
-          "winRate": 0.36363636363636365,
-          "netReturn": -0.06623327520418087,
-          "averageReturn": -0.006194789693935871,
-          "profitFactor": 0.06290193128277405,
-          "maxDrawdown": 0.06627481949378125
+          "trades": 3,
+          "wins": 1,
+          "winRate": 0.3333333333333333,
+          "netReturn": -0.011186649657720205,
+          "averageReturn": -0.0036824208612205468,
+          "profitFactor": 0.5173691355369455,
+          "maxDrawdown": 0.012363333841919233
         },
         {
           "regime": "bull_trend",
           "trades": 21,
-          "wins": 11,
-          "winRate": 0.5238095238095238,
-          "netReturn": -0.059013582254115904,
-          "averageReturn": -0.0028577238230266667,
-          "profitFactor": 0.4367371203435968,
-          "maxDrawdown": 0.06160134701017785
-        },
-        {
-          "regime": "range",
-          "trades": 3,
-          "wins": 2,
-          "winRate": 0.6666666666666666,
-          "netReturn": 0.013587575774935745,
-          "averageReturn": 0.004564696255419889,
-          "profitFactor": 2.319219319800367,
-          "maxDrawdown": 0.010380448922118535
+          "wins": 15,
+          "winRate": 0.7142857142857143,
+          "netReturn": 0.05474616309137481,
+          "averageReturn": 0.002586786186792814,
+          "profitFactor": 1.8302964571028626,
+          "maxDrawdown": 0.02203165452334211
         }
       ]
     }
   },
-  "historyBackfillCursor": 2,
+  "historyBackfillCursor": 6,
   "strategyLearning": {
     "futures:BNBUSDT": {
       "at": "2026-12-19T11:45:18.954Z",
@@ -645191,7 +645181,7 @@
       }
     },
     "spot:FILUSDT": {
-      "at": "2026-12-19T11:40:53.698Z",
+      "at": "2026-12-19T11:45:36.942Z",
       "kind": "spot",
       "symbol": "FILUSDT",
       "strategyId": "EMA 9/21 · RSI 48–68",
@@ -645200,23 +645190,11 @@
       "researchCandidates": [
         {
           "id": "Range breakout · 20 bars 0.10%",
-          "score": -3.376243751394808,
+          "score": -3.4356576341537384,
           "trainingTrades": 3,
-          "trainingReturn": -0.0177861582819272,
-          "trainingProfitFactor": 0.14334008595481113,
-          "trainingDrawdown": 0.022657975651678805,
-          "learningTrades": 0,
-          "learningAvgReturn": 0,
-          "blockedPatterns": 0,
-          "selected": false
-        },
-        {
-          "id": "Range MR · BB30 z1.8 RSI≤42",
-          "score": -7.907470950804095,
-          "trainingTrades": 5,
-          "trainingReturn": -0.042864393399595246,
-          "trainingProfitFactor": 0.0016684648311708961,
-          "trainingDrawdown": 0.04529417885114157,
+          "trainingReturn": -0.018205840451269828,
+          "trainingProfitFactor": 0.13170972748198437,
+          "trainingDrawdown": 0.022657977253121655,
           "learningTrades": 0,
           "learningAvgReturn": 0,
           "blockedPatterns": 0,
@@ -645224,11 +645202,23 @@
         },
         {
           "id": "Range MR · BB20 z1.4 RSI≤48",
-          "score": -8.43870585165013,
+          "score": -8.627293615008643,
           "trainingTrades": 8,
-          "trainingReturn": -0.04554069000015504,
-          "trainingProfitFactor": 0.14413005554528457,
-          "trainingDrawdown": 0.051260399186906926,
+          "trainingReturn": -0.04666178938575005,
+          "trainingProfitFactor": 0.13097437632497366,
+          "trainingDrawdown": 0.051969703011513727,
+          "learningTrades": 0,
+          "learningAvgReturn": 0,
+          "blockedPatterns": 0,
+          "selected": false
+        },
+        {
+          "id": "Range MR · BB30 z1.8 RSI≤42",
+          "score": -9.794363590666425,
+          "trainingTrades": 5,
+          "trainingReturn": -0.05343485584805918,
+          "trainingProfitFactor": 0,
+          "trainingDrawdown": 0.05563597507325634,
           "learningTrades": 0,
           "learningAvgReturn": 0,
           "blockedPatterns": 0,
@@ -645236,11 +645226,11 @@
         },
         {
           "id": "Range MR · BB24 z1.6 RSI≤45",
-          "score": -10.408111430600567,
+          "score": -12.137465774659493,
           "trainingTrades": 8,
-          "trainingReturn": -0.04526621630880612,
-          "trainingProfitFactor": 0.14956804625079878,
-          "trainingDrawdown": 0.05132302336370189,
+          "trainingReturn": -0.05631436819160507,
+          "trainingProfitFactor": 0.11644957472677012,
+          "trainingDrawdown": 0.058508791469864256,
           "learningTrades": 0,
           "learningAvgReturn": 0,
           "blockedPatterns": 1,
@@ -645248,11 +645238,11 @@
         },
         {
           "id": "EMA 10/30 · RSI 47–67",
-          "score": -22.82826461426788,
-          "trainingTrades": 31,
-          "trainingReturn": -0.0956157161674358,
-          "trainingProfitFactor": 0.46161016131787364,
-          "trainingDrawdown": 0.12448885299376386,
+          "score": -23.304532126090564,
+          "trainingTrades": 30,
+          "trainingReturn": -0.09901323926298067,
+          "trainingProfitFactor": 0.4451299714720958,
+          "trainingDrawdown": 0.125886289462508,
           "learningTrades": 0,
           "learningAvgReturn": 0,
           "blockedPatterns": 2,
@@ -645260,38 +645250,38 @@
         },
         {
           "id": "EMA 9/21 · RSI 48–68",
-          "score": -22.92254090440837,
-          "trainingTrades": 33,
-          "trainingReturn": -0.1073182575214231,
-          "trainingProfitFactor": 0.3915675523160715,
-          "trainingDrawdown": 0.13472583100925206,
+          "score": -25.49496105820402,
+          "trainingTrades": 32,
+          "trainingReturn": -0.11121174693797331,
+          "trainingProfitFactor": 0.37115131856136346,
+          "trainingDrawdown": 0.1366314167781092,
           "learningTrades": 0,
           "learningAvgReturn": 0,
-          "blockedPatterns": 1,
+          "blockedPatterns": 2,
           "selected": true
         },
         {
-          "id": "EMA 11/24 · RSI 43–63",
-          "score": -26.71782816479991,
+          "id": "EMA 12/26 · RSI 45–65",
+          "score": -26.46770749151682,
           "trainingTrades": 30,
-          "trainingReturn": -0.10732809769930851,
-          "trainingProfitFactor": 0.3920738968885217,
-          "trainingDrawdown": 0.13216411550252302,
-          "learningTrades": 0,
-          "learningAvgReturn": 0,
-          "blockedPatterns": 3,
-          "selected": false
-        },
-        {
-          "id": "EMA 6/28 · RSI 50–70",
-          "score": -27.44481622403302,
-          "trainingTrades": 34,
-          "trainingReturn": -0.13691593589347695,
-          "trainingProfitFactor": 0.2942433138252914,
-          "trainingDrawdown": 0.15243234506779077,
+          "trainingReturn": -0.1316371583323267,
+          "trainingProfitFactor": 0.3274040945368166,
+          "trainingDrawdown": 0.14743872250111717,
           "learningTrades": 0,
           "learningAvgReturn": 0,
           "blockedPatterns": 1,
+          "selected": false
+        },
+        {
+          "id": "EMA 11/24 · RSI 43–63",
+          "score": -27.1603849634917,
+          "trainingTrades": 29,
+          "trainingReturn": -0.10927381229075261,
+          "trainingProfitFactor": 0.38487730294950734,
+          "trainingDrawdown": 0.13512899611050877,
+          "learningTrades": 0,
+          "learningAvgReturn": 0,
+          "blockedPatterns": 3,
           "selected": false
         }
       ],
@@ -645301,23 +645291,23 @@
         "passed": false,
         "reason": "Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi",
         "validFolds": 6,
-        "passedFolds": 2,
+        "passedFolds": 1,
         "validationTrades": 37,
-        "compoundedReturn": -0.013875733427567538,
-        "maxDrawdown": 0.08045673134400189,
+        "compoundedReturn": -0.06678686584386173,
+        "maxDrawdown": 0.10200585457493438,
         "folds": [
           {
             "trainStart": 0,
             "trainEnd": 600,
             "testStart": 600,
             "testEnd": 800,
-            "selectedStrategy": "EMA 14/35 · RSI 44–64",
-            "trainingTrades": 15,
-            "trainingReturn": -0.06310574478162567,
+            "selectedStrategy": "EMA 5/18 · RSI 48–68",
+            "trainingTrades": 19,
+            "trainingReturn": -0.08474082328303623,
             "validationTrades": 7,
-            "validationReturn": -0.014395947588352387,
-            "validationProfitFactor": 0.690028659247534,
-            "validationDrawdown": 0.03380398012910609,
+            "validationReturn": -0.030132278512477018,
+            "validationProfitFactor": 0.3564093830937829,
+            "validationDrawdown": 0.043587659962969566,
             "passed": false,
             "reason": "İleri dönem penceresi kalite eşiklerini geçmedi"
           },
@@ -645328,11 +645318,11 @@
             "testEnd": 1000,
             "selectedStrategy": "EMA 12/26 · RSI 45–65",
             "trainingTrades": 15,
-            "trainingReturn": -0.034268838822297254,
+            "trainingReturn": -0.03622741372637239,
             "validationTrades": 5,
-            "validationReturn": -0.05362924118330381,
+            "validationReturn": -0.05413480821850625,
             "validationProfitFactor": 0,
-            "validationDrawdown": 0.05381644674008829,
+            "validationDrawdown": 0.05413956413754617,
             "passed": false,
             "reason": "İleri dönem penceresi kalite eşiklerini geçmedi"
           },
@@ -645341,13 +645331,13 @@
             "trainEnd": 1000,
             "testStart": 1000,
             "testEnd": 1200,
-            "selectedStrategy": "EMA 5/18 · RSI 48–68",
+            "selectedStrategy": "EMA 10/30 · RSI 47–67",
             "trainingTrades": 16,
-            "trainingReturn": -0.06285087583348492,
-            "validationTrades": 10,
-            "validationReturn": 0.020879951489528148,
-            "validationProfitFactor": 2.826659765155915,
-            "validationDrawdown": 0.014155594572331287,
+            "trainingReturn": -0.06605718426752805,
+            "validationTrades": 12,
+            "validationReturn": 0.030894894118348004,
+            "validationProfitFactor": 3.9052366241025087,
+            "validationDrawdown": 0.021114814253318386,
             "passed": true,
             "reason": "Bağımsız ileri dönem penceresi geçti"
           },
@@ -645356,15 +645346,15 @@
             "trainEnd": 1200,
             "testStart": 1200,
             "testEnd": 1400,
-            "selectedStrategy": "EMA 9/21 · RSI 48–68",
-            "trainingTrades": 22,
-            "trainingReturn": -0.031229339653258692,
-            "validationTrades": 5,
-            "validationReturn": 0.012506038595786473,
-            "validationProfitFactor": 1.6937914712597766,
-            "validationDrawdown": 0.010433540698461585,
-            "passed": true,
-            "reason": "Bağımsız ileri dönem penceresi geçti"
+            "selectedStrategy": "EMA 11/24 · RSI 43–63",
+            "trainingTrades": 18,
+            "trainingReturn": -0.033857565986595284,
+            "validationTrades": 3,
+            "validationReturn": -0.03399527098388222,
+            "validationProfitFactor": 0,
+            "validationDrawdown": 0.03399527098388222,
+            "passed": false,
+            "reason": "İleri dönem penceresi kalite eşiklerini geçmedi"
           },
           {
             "trainStart": 800,
@@ -645373,11 +645363,11 @@
             "testEnd": 1600,
             "selectedStrategy": "EMA 9/21 · RSI 48–68",
             "trainingTrades": 22,
-            "trainingReturn": 0.027558178135803857,
+            "trainingReturn": 0.019390455604980872,
             "validationTrades": 4,
-            "validationReturn": 0.02636884585113397,
-            "validationProfitFactor": 3.299736088095066,
-            "validationDrawdown": 0.015480781704205155,
+            "validationReturn": 0.025820653866086785,
+            "validationProfitFactor": 3.2321469266220335,
+            "validationDrawdown": 0.015796386404413387,
             "passed": false,
             "reason": "İleri dönem penceresi kalite eşiklerini geçmedi"
           },
@@ -645388,58 +645378,58 @@
             "testEnd": 1800,
             "selectedStrategy": "EMA 10/30 · RSI 47–67",
             "trainingTrades": 17,
-            "trainingReturn": 0.08756965147027818,
+            "trainingReturn": 0.08155623887081842,
             "validationTrades": 6,
-            "validationReturn": -0.0034660599232575473,
-            "validationProfitFactor": 0.900169478923056,
-            "validationDrawdown": 0.03350196066003787,
+            "validationReturn": -0.004195663367006608,
+            "validationProfitFactor": 0.8780831127559421,
+            "validationDrawdown": 0.033811688160384504,
             "passed": false,
             "reason": "İleri dönem penceresi kalite eşiklerini geçmedi"
           }
         ]
       },
       "costStress": {
-        "passed": true,
+        "passed": false,
         "ready": true,
         "scenarios": [
           {
             "id": "base",
             "feeRate": 0.001,
             "slippageRate": 0.0003,
-            "spreadRate": 0.00021319688732553992,
+            "spreadRate": 0.0004266211604095093,
             "spreadMultiplier": 1,
             "impactCoefficientBps": 12,
             "fundingMultiplier": 1,
             "trades": 24,
-            "netReturn": 0.059743451355309896,
-            "profitFactor": 1.6784002837678942,
-            "maxDrawdown": 0.033487052534313055
+            "netReturn": 0.04294708728704699,
+            "profitFactor": 1.4900095420945887,
+            "maxDrawdown": 0.03379678321931362
           },
           {
             "id": "moderate_cost",
             "feeRate": 0.0015,
             "slippageRate": 0.00045,
-            "spreadRate": 0.0003197953309883099,
+            "spreadRate": 0.000639931740614264,
             "spreadMultiplier": 1.5,
             "impactCoefficientBps": 18,
             "fundingMultiplier": 1,
             "trades": 23,
-            "netReturn": 0.015997632082491053,
-            "profitFactor": 1.1755671147932722,
-            "maxDrawdown": 0.0370475220203805
+            "netReturn": -0.0019400849130016828,
+            "profitFactor": 0.9916786077725894,
+            "maxDrawdown": 0.0375094813211752
           },
           {
             "id": "severe_cost",
             "feeRate": 0.002,
             "slippageRate": 0.0006,
-            "spreadRate": 0.00042639377465107984,
+            "spreadRate": 0.0008532423208190186,
             "spreadMultiplier": 2,
             "impactCoefficientBps": 24,
             "fundingMultiplier": 1,
             "trades": 23,
-            "netReturn": 0.0007536936574934483,
-            "profitFactor": 1.0185844525192196,
-            "maxDrawdown": 0.038473359258984034
+            "netReturn": -0.014442183013841259,
+            "profitFactor": 0.8766875038824491,
+            "maxDrawdown": 0.03920301953910156
           }
         ],
         "assumptions": {
@@ -645471,52 +645461,44 @@
             "trades": 3,
             "wins": 1,
             "winRate": 0.3333333333333333,
-            "netReturn": -0.01086957296060298,
-            "averageReturn": -0.0035759379107256077,
-            "profitFactor": 0.5269582282375502,
-            "maxDrawdown": 0.012257778113961448
+            "netReturn": -0.011186649657720205,
+            "averageReturn": -0.0036824208612205468,
+            "profitFactor": 0.5173691355369455,
+            "maxDrawdown": 0.012363333841919233
           },
           {
             "regime": "bull_trend",
             "trades": 21,
             "wins": 15,
             "winRate": 0.7142857142857143,
-            "netReturn": 0.07138899217494199,
-            "averageReturn": 0.0033365315547267643,
-            "profitFactor": 2.081430935644594,
-            "maxDrawdown": 0.02182259597720873
+            "netReturn": 0.05474616309137481,
+            "averageReturn": 0.002586786186792814,
+            "profitFactor": 1.8302964571028626,
+            "maxDrawdown": 0.02203165452334211
           }
         ]
       },
       "historicalLearning": {
-        "trainingTrades": 33,
-        "trainingLosses": 18,
+        "trainingTrades": 32,
+        "trainingLosses": 17,
         "patternCount": 10,
-        "blockedPatternCount": 1,
+        "blockedPatternCount": 2,
         "matchingPattern": null,
         "patterns": [
-          {
-            "key": "LONG|strong|normal|high",
-            "trades": 2,
-            "losses": 2,
-            "lossRate": 1,
-            "averageReturn": -0.005439961317825269,
-            "blocked": false
-          },
           {
             "key": "LONG|weak|high|mid",
             "trades": 2,
             "losses": 2,
             "lossRate": 1,
-            "averageReturn": -0.011133848294189112,
+            "averageReturn": -0.011239528250282347,
             "blocked": false
           },
           {
             "key": "LONG|strong|normal|mid",
-            "trades": 7,
-            "losses": 5,
-            "lossRate": 0.7142857142857143,
-            "averageReturn": -0.005070980408469218,
+            "trades": 6,
+            "losses": 4,
+            "lossRate": 0.6666666666666666,
+            "averageReturn": -0.00430397011057707,
             "blocked": true
           },
           {
@@ -645524,15 +645506,31 @@
             "trades": 3,
             "losses": 2,
             "lossRate": 0.6666666666666666,
-            "averageReturn": -0.006483563712635092,
+            "averageReturn": -0.006625405761809716,
             "blocked": false
+          },
+          {
+            "key": "LONG|weak|normal|mid",
+            "trades": 5,
+            "losses": 3,
+            "lossRate": 0.6,
+            "averageReturn": -0.00355572062629692,
+            "blocked": true
           },
           {
             "key": "LONG|strong|high|high",
             "trades": 6,
             "losses": 3,
             "lossRate": 0.5,
-            "averageReturn": -0.0031683650268793423,
+            "averageReturn": -0.0033034926872170457,
+            "blocked": false
+          },
+          {
+            "key": "LONG|strong|normal|high",
+            "trades": 2,
+            "losses": 1,
+            "lossRate": 0.5,
+            "averageReturn": -0.004748437139837347,
             "blocked": false
           },
           {
@@ -645540,15 +645538,7 @@
             "trades": 2,
             "losses": 1,
             "lossRate": 0.5,
-            "averageReturn": -0.003566296604072563,
-            "blocked": false
-          },
-          {
-            "key": "LONG|weak|normal|mid",
-            "trades": 5,
-            "losses": 2,
-            "lossRate": 0.4,
-            "averageReturn": -0.0013434612828427926,
+            "averageReturn": -0.003726329536728217,
             "blocked": false
           },
           {
@@ -645556,7 +645546,7 @@
             "trades": 2,
             "losses": 0,
             "lossRate": 0,
-            "averageReturn": 0.001077300256581259,
+            "averageReturn": 0.0008634660735621514,
             "blocked": false
           }
         ]
@@ -647146,7 +647136,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 2.642166909722222,
+    "elapsedDays": 2.6423631944444446,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -647260,8 +647250,8 @@
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-19T11:45:20.775Z",
-    "latestDecisionAt": "2026-12-19T11:45:20.774Z",
+    "updatedAt": "2026-12-19T11:45:37.735Z",
+    "latestDecisionAt": "2026-12-19T11:45:36.942Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
     "qualityBlockedMarkets": 30,
@@ -647290,6 +647280,19 @@
       }
     ],
     "markets": [
+      {
+        "key": "spot:FILUSDT",
+        "kind": "spot",
+        "symbol": "FILUSDT",
+        "strategyId": "EMA 9/21 · RSI 48–68",
+        "qualityPass": false,
+        "reason": "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı",
+        "trainingTrades": 32,
+        "walkForwardPassed": false,
+        "costStressPassed": false,
+        "regimePassed": false,
+        "at": "2026-12-19T11:45:36.942Z"
+      },
       {
         "key": "futures:AAVEUSDT",
         "kind": "futures",
@@ -647666,19 +647669,6 @@
         "costStressPassed": false,
         "regimePassed": false,
         "at": "2026-12-19T11:45:13.332Z"
-      },
-      {
-        "key": "spot:FILUSDT",
-        "kind": "spot",
-        "symbol": "FILUSDT",
-        "strategyId": "EMA 9/21 · RSI 48–68",
-        "qualityPass": false,
-        "reason": "Eğitim döneminde yeterli işlem ve getiri kanıtı oluşmadı",
-        "trainingTrades": 33,
-        "walkForwardPassed": false,
-        "costStressPassed": true,
-        "regimePassed": false,
-        "at": "2026-12-19T11:40:53.698Z"
       }
     ]
   }
