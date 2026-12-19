@@ -173,7 +173,11 @@
    rsiBucket:rsi<40?"low":rsi>60?"high":"mid",valid:true};
  }
  function similarLoss(a,b){
-  if(!a||!b||a.valid===false||b.valid===false)return false;
+  const validContext=x=>x&&x.valid!==false&&["LONG","SHORT"].includes(x.side)&&
+   ["flat","weak","strong"].includes(x.trendBucket)&&
+   ["low","normal","high"].includes(x.volatilityBucket)&&
+   ["low","mid","high"].includes(x.rsiBucket);
+  if(!validContext(a)||!validContext(b))return false;
   return a.side===b.side && a.trendBucket===b.trendBucket &&
    a.volatilityBucket===b.volatilityBucket && a.rsiBucket===b.rsiBucket;
  }
