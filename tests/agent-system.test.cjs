@@ -172,6 +172,17 @@ test("historical critic excludes malformed net and impossible return records",()
  assert.equal(result.similarLosses,4);
 });
 
+test("historical critic excludes explicitly open positions from research samples",()=>{
+ const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const closed=Array.from({length:5},()=>({kind:"spot",strategyId:"EMA open-check",net:1,returnPct:0.01,entryContext:context}));
+ const open=Array.from({length:8},()=>({kind:"spot",strategyId:"EMA open-check",positionClosed:false,net:-10,returnPct:-0.5,entryContext:context}));
+ const result=agents.criticAgent({id:"EMA open-check"},[...open,...closed],"spot",{entryContext:context});
+ assert.equal(result.samples,5);
+ assert.equal(result.similarSamples,5);
+ assert.equal(result.similarLosses,0);
+ assert.equal(result.averageReturn,0.01);
+});
+
 test("historical critic uses recent positive outcomes without false regime matches", () => {
   const history = Array.from({length:5}, (_, i) => ({
     kind:"spot", strategyId:"EMA test", returnPct:0.002, net:1,
