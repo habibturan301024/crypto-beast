@@ -32,7 +32,7 @@
     const madMiddle = Math.floor(deviations.length / 2);
     const mad = deviations.length % 2 ? deviations[madMiddle] :
       (deviations[madMiddle - 1] + deviations[madMiddle]) / 2;
-    const radius = 3 * 1.4826 * mad;
+    const radius = Math.max(0.03, 3 * 1.4826 * mad);
     const lower = median - radius, upper = median + radius;
     return values.reduce((sum, value) => sum + Math.max(lower, Math.min(upper, value)), 0) / values.length;
   }
