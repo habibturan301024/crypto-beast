@@ -125,7 +125,11 @@ test("background paper bot keeps write credentials only in the persistent state 
   assert.ok(applicationCheckout, "application checkout step must exist");
   assert.ok(stateCheckout, "persistent state checkout step must exist");
   assert.match(applicationCheckout[0], /persist-credentials:\s*false/);
-  assert.match(stateCheckout[0], /persist-credentials:\s*true/);
+  assert.match(stateCheckout[0], /persist-credentials:\s*false/);
+  const saveStep = workflow.match(/- name: Save paper state[\s\S]*?(?=\n      - name:|$)/);
+  assert.ok(saveStep, "state save step must exist");
+  assert.match(saveStep[0], /GH_TOKEN:\s*\$\{\{\s*github\.token\s*\}\}/);
+  assert.match(saveStep[0], /git -c http\.extraheader=.*push origin HEAD:refs\/heads\/bot-state/);
   assert.match(workflow, /^permissions:\s*\n\s+contents:\s*read\s*$/m);
   assert.match(workflow, /^jobs:\s*\n\s+paper-bot:\s*\n(?:.*\n)*?\s+permissions:\s*\n\s+contents:\s*write\s*$/m);
   assert.match(workflow, /git push origin HEAD:refs\/heads\/bot-state/);
