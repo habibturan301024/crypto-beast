@@ -303,7 +303,7 @@ test("dashboard separates Spot and Futures net, gross, fees, execution costs and
  const dashboard=fs.readFileSync(require("node:path").join(__dirname,"../server-status.js"),"utf8");
  assert.match(dashboard,/const marketAccounting=\["spot","futures"\]/);
  assert.match(dashboard,/const net=sum\("net"\),gross=sum\("gross"\),fees=sum\("fees"\),execution=sum\("executionCosts"\),funding=sum\("fundingPaid"\)/);
- assert.match(dashboard,/Net '\+money\(net\)\+' · brüt '\+money\(gross\)/);
+ assert.match(dashboard,/Net '\+amount\(net\)\+' · brüt '\+amount\(gross\)/);
  assert.match(dashboard,/hash-zincirli kayıt/);
  assert.match(dashboard,/terminalAuditEntries=auditEntries\.filter\(record=>record\.trade\.positionClosed===true\)/);
  assert.match(dashboard,/kısmi audit kaydı/);
