@@ -2179,7 +2179,7 @@ test("daily paper-trade counter fails closed on malformed records and timestamps
  assert.equal(Paper.tradeCount(state),2);
  state.history[0].closed="not-a-date";
  assert.equal(Paper.tradeCount(state),Infinity);
- assert.match(Paper.riskReason(state),/Günlük 10 sanal işlem sınırı/);
+ assert.match(Paper.riskReason(state),/Günlük işlem sayacı geçersiz/);
  state.history=[];
  state.positions[0].opened="not-a-date";
  assert.equal(Paper.tradeCount(state),Infinity);
