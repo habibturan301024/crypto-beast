@@ -332,12 +332,17 @@
       const realizedStateValid=t=>!Object.prototype.hasOwnProperty.call(t,"unrealized")||
         (isFiniteEvidenceNumber(t.unrealized)&&Math.abs(Number(t.unrealized))<=1e-10);
       const closeExecutionValid=t=>{
-        const priceFields=["entry","entryFill","exitReference","exit","qty"];
+        const priceFields=["entry","entryFill","exitReference","exit","qty","notional"];
         if(!priceFields.some(field=>Object.prototype.hasOwnProperty.call(t,field)))return true;
         if(!priceFields.every(field=>isFiniteEvidenceNumber(t[field]))||
           !["LONG","SHORT"].includes(t.side)||priceFields.some(field=>Number(t[field])<=0))return false;
         const openedAt=Date.parse(t.opened||""),closedAt=Date.parse(t.closed||"");
         if(!Number.isFinite(openedAt)||!Number.isFinite(closedAt)||closedAt<=openedAt)return false;
+        // Quote notional per unit must remain close to the recorded reference entry price.
+        // A 5% band accommodates simulated spread/impact while rejecting unit/scale mismatches.
+        const unitNotional=Number(t.notional)/Number(t.qty);
+        const referenceEntry=Number(t.entry);
+        if(Math.abs(unitNotional-referenceEntry)>0.05*referenceEntry)return false;
         const direction=t.side==="LONG"?1:-1;
         const expectedRealized=(Number(t.exit)-Number(t.entryFill))*Number(t.qty)*direction;
         const expectedGross=(Number(t.exitReference)-Number(t.entry))*Number(t.qty)*direction;
