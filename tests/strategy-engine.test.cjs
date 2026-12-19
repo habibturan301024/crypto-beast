@@ -509,6 +509,12 @@ test("position sizing shrinks with higher costs and respects remaining portfolio
   assert.ok(capped.riskBudgetCash<=0.5000001);
   assert.equal(engine.calculatePositionSize({...base,openRiskCash:10.5,roundTripCostRate:0.001}),null);
 });
+test("position sizing rejects an explicitly null portfolio risk total", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01,roundTripCostRate:0.001};
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:null}),null);
+  assert.ok(engine.calculatePositionSize(base));
+});
+
 test("position sizing fails closed on invalid prices, stops, and costs", () => {
   const base={equity:1000,balance:1000,price:100,stopPct:0.01,roundTripCostRate:0.002};
   assert.equal(engine.calculatePositionSize({...base,price:0}),null);
