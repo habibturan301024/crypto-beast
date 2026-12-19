@@ -247,6 +247,6 @@
   if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
- root.CryptoBeastAgents={review,reviewOutcome,captureContext,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent,performanceAnalyst};
+ root.CryptoBeastAgents={review,reviewOutcome,captureContext,riskAgent,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent,performanceAnalyst};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.CryptoBeastAgents;
 })(typeof globalThis!=="undefined"?globalThis:this);
