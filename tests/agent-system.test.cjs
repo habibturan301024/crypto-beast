@@ -3,6 +3,27 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const agents = require("../agent-system.js");
 
+test("research context treats flat prices as neutral RSI instead of overbought",()=>{
+ const context=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
+ assert.equal(context.valid,true);
+ assert.equal(context.rsi,50);
+ assert.equal(context.rsiBucket,"mid");
+});
+
+test("research context marks malformed price samples invalid and excludes them from loss matching",()=>{
+ const invalid=agents.captureContext([100,101,0,102],"LONG",{volatility:0.001});
+ const valid=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
+ assert.equal(invalid.valid,false);
+ assert.equal(invalid.rsi,50);
+ assert.equal(agents.criticAgent({id:"research-A"},[{
+  kind:"spot",strategyId:"research-A",returnPct:-0.01,net:-1,
+  entryContext:{...invalid}
+ },{kind:"spot",strategyId:"research-A",returnPct:-0.01,net:-1,entryContext:{...invalid}},
+ {kind:"spot",strategyId:"research-A",returnPct:-0.01,net:-1,entryContext:{...invalid}},
+ {kind:"spot",strategyId:"research-A",returnPct:-0.01,net:-1,entryContext:{...invalid}}],
+ "spot",{entryContext:valid}).similarSamples,0);
+});
+
 test("coin scanner rejects a negative spread even with otherwise eligible liquidity",()=>{
  const closes=Array.from({length:100},(_,i)=>100+i*0.1);
  const base={eligible:true,snapshotAt:Date.now(),turnover24h:5000000,spreadPct:0.001};
