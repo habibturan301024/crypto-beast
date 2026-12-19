@@ -201,7 +201,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA document theme color matches the installed app manifest", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
-  const theme = html.match(/<meta\\s+name="theme-color"\\s+content="([^"]+)"/i);
+  const theme = html.match(/<meta\s+name="theme-color"\s+content="([^"]+)"/i);
   assert.ok(theme, "document must declare a browser theme color");
   assert.match(manifest.theme_color, /^#[0-9a-f]{6}$/i, "manifest theme color must be a six-digit hex color");
   assert.equal(theme[1].toLowerCase(), manifest.theme_color.toLowerCase(),
