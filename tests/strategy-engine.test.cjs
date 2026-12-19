@@ -774,7 +774,7 @@ test("paper bot skips unobserved funding settlements missed while app was closed
 test("service worker cache version is bumped for the persistence update", () => {
   const fs = require("node:fs");
   const sw = fs.readFileSync(require("node:path").join(__dirname, "../sw.js"), "utf8");
-  assert.match(sw, /crypto-beast-v39/);
+  assert.match(sw, /crypto-beast-v40/);
 });
 
 
@@ -1172,7 +1172,7 @@ test("PWA shows one canonical account and does not load a second device trading 
   assert.doesNotMatch(html, /Nasıl çalışıyor/);
   assert.doesNotMatch(html, /app\.js/);
   assert.match(html, /Tek bot/);
-  assert.match(sw, /crypto-beast-v39/);
+  assert.match(sw, /crypto-beast-v40/);
 });
 
 test("live entry signals use completed 15-minute candles while live ticks manage Spot risk", () => {
