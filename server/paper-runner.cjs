@@ -445,11 +445,13 @@ function tradeCount(s) {
 }
 function lossStreak(s) {
   if (!s || !Array.isArray(s.history)) return Infinity;
-  let n = 0;
+  let n = 0, previousClosed = Infinity;
   for (const t of s.history) {
-    if (!t || typeof t !== "object" || typeof t.closed !== "string" ||
-        !Number.isFinite(Date.parse(t.closed))) return Infinity;
-    if (dayKey(Date.parse(t.closed)) !== s.day) break;
+    if (!t || typeof t !== "object" || typeof t.closed !== "string") return Infinity;
+    const closedAt = Date.parse(t.closed);
+    if (!Number.isFinite(closedAt) || closedAt > previousClosed) return Infinity;
+    previousClosed = closedAt;
+    if (dayKey(closedAt) !== s.day) break;
     if (!Number.isFinite(t.net)) return Infinity;
     if (t.net < 0) n++; else break;
   }
