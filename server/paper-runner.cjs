@@ -86,13 +86,17 @@ function saveState(state, filePath = STATE_PATH) {
 let activeMarketRequests = 0;
 const marketRequestWaiters = [];
 async function acquireMarketSlot() {
-  if (activeMarketRequests >= 6) await new Promise(resolve => marketRequestWaiters.push(resolve));
-  activeMarketRequests++;
+  if (activeMarketRequests < 6) {
+    activeMarketRequests++;
+    return;
+  }
+  // A queued waiter inherits the released slot; it must not increment again.
+  await new Promise(resolve => marketRequestWaiters.push(resolve));
 }
 function releaseMarketSlot() {
-  activeMarketRequests--;
   const next = marketRequestWaiters.shift();
   if (next) next();
+  else activeMarketRequests--;
 }
 function isRetryableMarketError(error) {
   const status = Number(error && error.status);
@@ -1096,4 +1100,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
