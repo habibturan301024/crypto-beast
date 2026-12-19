@@ -30,6 +30,12 @@ test("dashboard performance excludes malformed closed-trade records", () => {
   assert.match(status, /history\.filter\(validClosedTrade\)/);
 });
 
+test("dashboard performance aggregates fail closed on numeric overflow", () => {
+  assert.ok(status.includes('const sum=items=>{const total=items.reduce((value,t)=>value+t.net,0);return Number.isFinite(total)?total:null;}'));
+  assert.ok(status.includes('const metricMoney=value=>Number.isFinite(value)?money(value):"—";'));
+  assert.ok(status.includes('Number.isFinite(s.dd)?(s.dd*100).toFixed(2)+"%":"—"'));
+});
+
 test("dashboard rejects closed trades with malformed gross P/L metrics", () => {
   assert.ok(status.includes('t.gross===undefined || (typeof t.gross==="number" && Number.isFinite(t.gross))'));
 });
