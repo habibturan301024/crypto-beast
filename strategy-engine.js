@@ -68,8 +68,10 @@
     const qty = notional / price;
     const stopLossCash = notional * stopPct;
     const estimatedCostsCash = notional * roundTripCostRate;
-    return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash:stopLossCash+estimatedCostsCash,
-      remainingRisk,roundTripCostRate};
+    const riskBudgetCash = stopLossCash + estimatedCostsCash;
+    if (![qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash,remainingRisk].every(Number.isFinite) ||
+        qty <= 0 || stopLossCash < 0 || estimatedCostsCash < 0 || riskBudgetCash > riskCash + Number.EPSILON * Math.max(1,riskCash)) return null;
+    return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash,remainingRisk,roundTripCostRate};
   }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
