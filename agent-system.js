@@ -119,6 +119,8 @@
     net+=trade.net;
     if(trade.net>0)wins+=trade.net;else if(trade.net<0)losses+=Math.abs(trade.net);
     equity*=1+trade.returnPct;
+    if(![net,wins,losses,equity].every(Number.isFinite))return {name,ok:false,ready:false,samples:rows.length,
+      reason:"Performans toplamlarında sayısal taşma oluştu; araştırma onayı reddedildi"};
     peak=Math.max(peak,equity);
     maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:1);
   }
