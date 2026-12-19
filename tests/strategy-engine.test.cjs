@@ -2515,3 +2515,25 @@ test("strategy learning excludes mathematically impossible returns below minus 1
   assert.equal(candidate.learningTrades, 6);
   assert.ok(Math.abs(candidate.learningAvgReturn - (-0.01 * 5 - 0.04) / 6) < 1e-12);
 });
+
+
+test("strategy learning deduplicates fallback outcomes across side casing", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const base = {
+    kind:"spot", side:"LONG", strategyId:engine.configs[0].id,
+    opened:"2026-11-10T00:00:00.000Z", closed:"2026-11-11T00:00:00.000Z",
+    qty:1, entry:100, exit:99, returnPct:-0.01
+  };
+  const history = [
+    ...Array.from({length:4}, (_,i) => ({
+      ...base, opened:new Date(Date.UTC(2026,10,i+1)).toISOString(),
+      closed:new Date(Date.UTC(2026,10,i+2)).toISOString()
+    })),
+    base,
+    {...base, side:" long "}
+  ];
+  const result = engine.analyze(closes, "spot", history);
+  const candidate = result.researchCandidates.find(item => item.id === engine.configs[0].id);
+  assert.equal(candidate.learningTrades, 5);
+  assert.equal(candidate.learningAvgReturn, -0.01);
+});
