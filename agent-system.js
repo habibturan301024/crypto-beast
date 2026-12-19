@@ -164,10 +164,11 @@
   if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
-  if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
+  if((fast!==null&&!Number.isFinite(fast))||(slow!==null&&!Number.isFinite(slow))||
+     (Number.isFinite(slow)&&slow<=0))
    return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
     volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
-  const trendStrength=(fast-slow)/slow;
+  const trendStrength=Number.isFinite(fast)&&Number.isFinite(slow)?(fast-slow)/slow:0;
   if(!Number.isFinite(trendStrength))
    return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
     volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
