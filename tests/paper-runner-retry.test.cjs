@@ -72,3 +72,22 @@ test("retry classifier only retries transient HTTP and transport failures", () =
   assert.equal(Paper.isRetryableMarketError(new TypeError("fetch failed")), true);
   assert.equal(Paper.isRetryableMarketError(new Error("invalid market payload")), false);
 });
+test("market request slot handoff never allows more than six active requests", async () => {
+  for (let i = 0; i < 6; i++) await Paper.acquireMarketSlot();
+
+  let seventhAcquired = false;
+  const seventh = Paper.acquireMarketSlot().then(() => { seventhAcquired = true; });
+  Paper.releaseMarketSlot();
+
+  let eighthAcquired = false;
+  const eighth = Paper.acquireMarketSlot().then(() => { eighthAcquired = true; });
+  await seventh;
+  await Promise.resolve();
+  assert.equal(seventhAcquired, true);
+  assert.equal(eighthAcquired, false, "a new request must not steal a slot already handed to a waiter");
+
+  Paper.releaseMarketSlot();
+  await eighth;
+  assert.equal(eighthAcquired, true);
+  for (let i = 0; i < 6; i++) Paper.releaseMarketSlot();
+});
