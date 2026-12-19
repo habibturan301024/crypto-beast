@@ -299,6 +299,16 @@ test("market regime classification uses only the supplied trailing history", () 
   assert.equal(engine.classifyMarketRegime(flat),"range");
   assert.equal(engine.classifyMarketRegime([100,101]),"unknown");
 });
+test("regime stability blocks the first candle after a market regime transition", () => {
+  const stable = Array.from({length:120}, (_, i) => 100 + i * 0.2);
+  assert.equal(engine.classifyMarketRegime(stable), "bull_trend");
+  assert.equal(engine.isRegimeStable(stable), true);
+  const transition = [...stable.slice(0, 119), 70];
+  assert.notEqual(engine.classifyMarketRegime(transition), engine.classifyMarketRegime(transition.slice(0, -1)));
+  assert.equal(engine.isRegimeStable(transition), false);
+  assert.equal(engine.isRegimeStable(transition.slice(0, 60)), false);
+});
+
 test("regime attribution reports net performance and requires two sufficiently sampled regimes", () => {
   const trades=[
     ...Array.from({length:5},()=>({regime:"bull_trend",netReturn:0.02})),
