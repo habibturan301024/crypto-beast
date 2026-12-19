@@ -54,7 +54,8 @@
     $("floatingPnl").textContent=money(floatingNet);
     $("floatingPnl").className=""+(floatingNet>=0?"green":"red");
     const lastRun=Date.parse(data.lastRunAt||"");
-    const fresh=Number.isFinite(lastRun)&&Date.now()-lastRun<=15*60*1000;
+    const age=Date.now()-lastRun;
+    const fresh=Number.isFinite(lastRun)&&age>=0&&age<=15*60*1000;
     const status=!Number.isFinite(lastRun)?"İlk çalışma bekleniyor":!fresh?"Güncelleme gecikti":data.status==="active"?"Tek bot aktif":data.status==="degraded"?"Veri bağlantısı kısmi":"Bot beklemede";
     $("remoteBotStatus").textContent=status;
     $("statusDot").className="statusdot "+(fresh&&data.status==="active"?"green":"");
