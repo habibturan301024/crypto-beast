@@ -1789,3 +1789,48 @@ test("forward evidence reports consistent win rate and maximum consecutive losse
     assert.equal(market.trades,market.wins+market.losses+market.breakevenTrades);
   }
 });
+
+
+test("forward evidence reports consistent average win-loss ratio and expectancy per market",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++){
+      const net=i<70?2:i<90?-3:0;
+      trades.push({kind,positionId:kind+"-expectancy-"+i,positionClosed:true,
+        net,returnPct:net>0?0.01:net<0?-0.01:0,
+        closed:new Date(start+i*86400000*0.9).toISOString()});
+    }
+  }
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  for(const kind of ["spot","futures"]){
+    const market=result.markets[kind];
+    assert.equal(market.wins,70);
+    assert.equal(market.losses,20);
+    assert.equal(market.breakevenTrades,10);
+    assert.equal(market.averageWin,2);
+    assert.equal(market.averageLoss,3);
+    assert.ok(Math.abs(market.winLossRatio-2/3)<1e-12);
+    assert.equal(market.expectancy,0.8);
+    assert.equal(market.expectancy,market.net/market.trades);
+    assert.equal(market.profitFactor,140/60);
+    assert.equal(market.invalidRecords,0);
+  }
+});
+
+test("forward evidence handles average loss and win-loss ratio when there are no losing trades",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=["spot","futures"].flatMap(kind=>Array.from({length:100},(_,i)=>({
+    kind,positionId:kind+"-no-loss-"+i,positionClosed:true,net:2,returnPct:0.01,
+    closed:new Date(start+i*86400000*0.9).toISOString()
+  })));
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  for(const kind of ["spot","futures"]){
+    const market=result.markets[kind];
+    assert.equal(market.averageWin,2);
+    assert.equal(market.averageLoss,0);
+    assert.equal(market.winLossRatio,Infinity);
+    assert.equal(market.expectancy,2);
+    assert.equal(market.invalidRecords,0);
+  }
+});
