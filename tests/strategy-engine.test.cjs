@@ -1748,3 +1748,21 @@ test("market quality agents fail closed on negative divergence and spread values
  assert.equal(Agents.executionAgent(valid,fill).ok,true);
  assert.equal(Agents.executionAgent({...valid,orderBook:{...valid.orderBook,spreadPct:-0.001}},fill).ok,false);
 });
+
+test("forward evidence drawdown is deterministic for trades sharing a close timestamp",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    trades.push({kind,positionId:kind+"-a-win",positionClosed:true,net:10,returnPct:0.5,closed:new Date(start).toISOString()});
+    trades.push({kind,positionId:kind+"-b-loss",positionClosed:true,net:-8,returnPct:-0.4,closed:new Date(start).toISOString()});
+    for(let i=2;i<100;i++)trades.push({kind,positionId:kind+"-"+String(i).padStart(3,"0"),positionClosed:true,
+      net:1,returnPct:0,closed:new Date(start+i*86400000*0.9).toISOString()});
+  }
+  const forward=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  const reversed=engine.evaluateForwardEvidence([...trades].reverse(),new Date(start).toISOString(),now);
+  for(const kind of ["spot","futures"]){
+    assert.equal(forward.markets[kind].drawdown,0.4);
+    assert.equal(reversed.markets[kind].drawdown,forward.markets[kind].drawdown);
+    assert.equal(reversed.markets[kind].net,forward.markets[kind].net);
+  }
+});
