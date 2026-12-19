@@ -58,6 +58,12 @@ test("dashboard accounting totals exclude malformed closed trades", () => {
   assert.ok(status.includes("allHistory.filter(trade=>validClosedTrade(trade)&&trade.kind===kind)"));
 });
 
+test("dashboard marks overflowing market accounting aggregates as unavailable", () => {
+  assert.ok(status.includes('return Number.isFinite(total)?total:null;'));
+  assert.ok(status.includes('const amount=value=>value===null?"—":money(value);'));
+  assert.ok(status.includes('amount(net)'));
+});
+
 test("dashboard reports Spot and Futures accounting evidence independently", () => {
   assert.match(status, /marketAccounting/);
   assert.ok(status.includes("allHistory.filter(trade=>validClosedTrade(trade)&&trade.kind===kind)"));
