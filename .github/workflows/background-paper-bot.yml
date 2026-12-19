@@ -23,6 +23,7 @@ jobs:
         with:
           ref: main
           path: app
+          persist-credentials: false
       - name: Checkout persistent paper state
         uses: actions/checkout@v5
         with:
