@@ -30,6 +30,13 @@ test("dashboard performance excludes malformed closed-trade records", () => {
   assert.match(status, /history\.filter\(validClosedTrade\)/);
 });
 
+test("dashboard profitability evidence rejects malformed market metrics instead of rendering zeroes", () => {
+  assert.ok(status.includes('const evidenceCount=value=>Number.isSafeInteger(value)&&value>=0?String(value):"—";'));
+  assert.ok(status.includes('const evidenceNet=value=>Number.isFinite(value)?money(value):"—";'));
+  assert.ok(status.includes('const evidenceDrawdown=value=>Number.isFinite(value)&&value>=0&&value<=1?(value*100).toFixed(2)+"%":"—";'));
+  assert.ok(status.includes('evidenceCount(proof.audit&&proof.audit.records)'));
+});
+
 test("dashboard performance aggregates fail closed on numeric overflow", () => {
   assert.ok(status.includes('const sum=items=>{const total=items.reduce((value,t)=>value+t.net,0);return Number.isFinite(total)?total:null;}'));
   assert.ok(status.includes('const metricMoney=value=>Number.isFinite(value)?money(value):"—";'));
