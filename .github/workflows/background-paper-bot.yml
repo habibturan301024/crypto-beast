@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   paper-bot:
+    if: github.repository == 'habibturan301024/crypto-beast'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
