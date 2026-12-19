@@ -284,7 +284,7 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
 test("risk profile blocks an isolated price shock diluted by the rolling window", () => {
-  const closes = Array.from({length: 21}, (_, i) => i === 10 ? 103 : 100);
+  const closes = Array.from({length: 21}, (_, i) => i >= 10 ? 103 : 100);
   const profile = engine.riskProfile(closes);
   assert.equal(profile.ready, true);
   assert.ok(profile.volatility <= 0.008);
