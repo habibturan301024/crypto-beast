@@ -833,6 +833,8 @@
     return { valid:true, compoundedReturn:equity - 1, maxDrawdown };
   }
   function walkForwardResearch(input, kind, options = {}) {
+    // Public callers may supply null or another non-object; use safe defaults.
+    options = options && typeof options === "object" && !Array.isArray(options) ? options : {};
     if (!['spot','futures'].includes(kind)) return {ready:false,passed:false,
       reason:'Walk-forward için desteklenmeyen piyasa türü',sampleSize:0,requiredSample:0,folds:[]};
     const bars = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
