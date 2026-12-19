@@ -302,7 +302,10 @@ function correlatedRisk(s,kind,symbol,bars,side){
   if(!s||!Array.isArray(s.positions)||!Array.isArray(bars)||
      !["LONG","SHORT"].includes(side))return Infinity;
   return s.positions.reduce((sum,p)=>{
-    if(!p||p.kind!==kind||p.symbol===symbol||p.side!==side)return sum;
+    if(!p||p.kind!==kind||p.symbol===symbol)return sum;
+    // An unknown direction cannot be safely excluded from same-side correlation exposure.
+    if(!["LONG","SHORT"].includes(p.side))return Infinity;
+    if(p.side!==side)return sum;
     const other=s.ohlc&&s.ohlc[p.kind+":"+p.symbol];
     if(!Array.isArray(other))return Infinity;
     const corr=correlation(bars.slice(-80),other.slice(-80));
