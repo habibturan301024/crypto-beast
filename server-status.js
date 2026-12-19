@@ -137,7 +137,7 @@
     const allHistory=Array.isArray(data.history)?data.history:[];
     const allAudit=Array.isArray(data.auditTrail)?data.auditTrail:[];
     const marketAccounting=["spot","futures"].map(kind=>{
-      const trades=allHistory.filter(trade=>trade&&trade.kind===kind);
+      const trades=allHistory.filter(trade=>validClosedTrade(trade)&&trade.kind===kind);
       const legacyTrades=trades.filter(trade=>!trade.positionId&&trade.positionClosed===undefined&&trade.executionCosts===undefined);
       const auditEntries=allAudit.filter(record=>record&&record.trade&&record.trade.kind===kind);
       const terminalAuditEntries=auditEntries.filter(record=>record.trade.positionClosed===true);
