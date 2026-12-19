@@ -101,7 +101,7 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
 });
 
 test("dashboard status timeout reports a clear diagnostic and preserves other endpoint errors", () => {
-  assert.match(status,/controller\.signal\.aborted\?new Error\("İstek zaman aşımına uğradı \(10 saniye\)"\):error/,
+  assert.match(status,/timedOut\?new Error\("İstek zaman aşımına uğradı \(10 saniye\)"\):error/,
     "timeout aborts must be distinguishable from ordinary network failures");
   assert.match(status,/lastError\?\.message\|\|"bağlantı hatası"/,
     "the final connection diagnostic must retain the selected endpoint error");
