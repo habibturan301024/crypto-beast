@@ -701,7 +701,7 @@
       const seenOutcomeKeys = new Set();
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
         .filter(t => t && t.kind === kind && t.strategyId === cfg.id &&
-          (!targetSymbol || (typeof t.symbol === "string" && t.symbol.trim().toUpperCase() === String(targetSymbol).trim().toUpperCase())) && Number.isFinite(t.returnPct) &&
+          (!targetSymbol || (typeof t.symbol === "string" && t.symbol.trim().toUpperCase() === String(targetSymbol).trim().toUpperCase())) && Number.isFinite(t.returnPct) && t.returnPct >= -1 &&
           typeof t.closed === "string" && Number.isFinite(Date.parse(t.closed)))
         .sort((a, b) => Date.parse(b.closed) - Date.parse(a.closed))
         .filter(t => {
