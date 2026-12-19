@@ -102,6 +102,15 @@ test("dashboard status endpoint has a bounded deadline with optional abort suppo
     "the timeout must be cleared after each endpoint attempt");
 });
 
+test("dashboard learning telemetry ignores malformed counters and truthy status strings", () => {
+  assert.ok(status.includes('Number.isSafeInteger(value)&&value>=0?value:0'),
+    "learning counters must be non-negative safe integers");
+  assert.ok(status.includes('Number.isSafeInteger(x.historicalLearning.trainingTrades)&&x.historicalLearning.trainingTrades>=0'),
+    "training rows with invalid sample counts must be excluded");
+  assert.ok(status.includes('x.regimePerformance.ready===true')&&status.includes('x.regimePerformance.passed===true'),
+    "regime readiness and pass status must require explicit booleans");
+});
+
 test("dashboard clamps malformed optional open-position accounting inputs", () => {
   assert.ok(status.includes('Number.isFinite(margin)&&margin>0?margin:0'),
     "negative or non-finite margin must not inflate locked margin");
@@ -342,7 +351,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v56";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v57";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
