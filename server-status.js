@@ -13,7 +13,11 @@
     return !!t && typeof t==="object" && (t.kind==="spot"||t.kind==="futures") &&
       (t.side==="LONG"||t.side==="SHORT") && typeof t.closed==="string" &&
       t.closed.trim().length>0 && Number.isFinite(Date.parse(t.closed)) &&
-      typeof t.net==="number" && Number.isFinite(t.net);
+      typeof t.net==="number" && Number.isFinite(t.net) &&
+      (t.fees===undefined || (typeof t.fees==="number" && Number.isFinite(t.fees) && t.fees>=0)) &&
+      (t.executionCosts===undefined || (typeof t.executionCosts==="number" && Number.isFinite(t.executionCosts) && t.executionCosts>=0)) &&
+      (t.fundingPaid===undefined || (typeof t.fundingPaid==="number" && Number.isFinite(t.fundingPaid))) &&
+      (t.returnPct===undefined || (typeof t.returnPct==="number" && Number.isFinite(t.returnPct)));
   }
   function stats(items, initialCapital = 100) {
     const rows=(Array.isArray(items)?items:[]).filter(validClosedTrade);
