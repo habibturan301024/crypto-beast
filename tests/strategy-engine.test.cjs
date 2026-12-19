@@ -1897,6 +1897,18 @@ test("paper runner persists executable exit cost and dashboard uses it in floati
  assert.match(dashboard,/Tahmini çıkış maliyeti/);
 });
 
+test("walk-forward sample readiness counts unique candle timestamps",()=>{
+ const uniqueBars=Array.from({length:1200},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const duplicatedBars=[...uniqueBars.slice(0,1100),...uniqueBars.slice(0,100)];
+ const result=engine.walkForwardResearch(duplicatedBars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3});
+ assert.equal(result.ready,false);
+ assert.equal(result.sampleSize,1100);
+ assert.equal(result.requiredSample,1200);
+});
+
 test("walk-forward uses execution costs in training and forward validation",()=>{
  const bars=Array.from({length:1800},(_,i)=>{
   const close=100+Math.sin(i/11)*2+i*0.001;
