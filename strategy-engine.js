@@ -322,14 +322,19 @@
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)||
           (a.positionId?String(a.positionId):JSON.stringify([a.kind,a.symbol,a.side,a.opened,a.closed,a.net,a.returnPct]))
             .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
-      let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
+      let net=0,gains=0,losses=0,wins=0,lossTrades=0,breakevenTrades=0;
+      let consecutiveLosses=0,maxConsecutiveLosses=0;
+      let curve=1,peak=1,drawdown=0;
       for(const trade of rows){
         const value=Number(trade.net);net+=value;
-        if(value>0)gains+=value;else if(value<0)losses+=Math.abs(value);
+        if(value>0){gains+=value;wins++;consecutiveLosses=0;}
+        else if(value<0){losses+=Math.abs(value);lossTrades++;consecutiveLosses++;maxConsecutiveLosses=Math.max(maxConsecutiveLosses,consecutiveLosses);}
+        else {breakevenTrades++;consecutiveLosses=0;}
         const pct=Number(trade.returnPct);
         curve*=1+pct;peak=Math.max(peak,curve);
         drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
       }
+      const winRate=rows.length?wins/rows.length:0;
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
       const aggregateValid=[net,gains,losses,curve,peak,drawdown].every(Number.isFinite)&&
         (losses===0||Number.isFinite(profitFactor));
@@ -337,6 +342,7 @@
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
       const passed=enough&&integrityIssues===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
       markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords:integrityIssues,
+        wins,losses:lossTrades,breakevenTrades,winRate,maxConsecutiveLosses,
         net:Number.isFinite(net)?net:null,profitFactor,drawdown:Number.isFinite(drawdown)?drawdown:null,
         sampleReady:enough&&integrityIssues===0,passed};
     }
