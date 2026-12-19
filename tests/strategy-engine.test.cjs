@@ -2020,6 +2020,15 @@ test("walk-forward aggregate rejects impossible returns and drawdown inputs", ()
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:NaN,validationDrawdown:0.1}]).valid, false);
 });
 
+test("walk-forward aggregate rejects empty or malformed fold collections", () => {
+  for (const folds of [[], null, undefined, {}]) {
+    const result = engine.aggregateWalkForwardMetrics(folds);
+    assert.equal(result.valid, false);
+    assert.equal(result.compoundedReturn, null);
+    assert.equal(result.maxDrawdown, null);
+  }
+});
+
 test("market quality agents fail closed on negative divergence and spread values",()=>{
  const Agents=require("../agent-system.js");
  assert.equal(Agents.crossExchangeAgent({crossExchangeValid:true,crossExchangeDivergencePct:0.001}).ok,true);
