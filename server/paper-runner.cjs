@@ -62,6 +62,15 @@ function loadState(filePath = STATE_PATH) {
   }
   return state;
 }
+function assertPersistableState(accountingReconciliation, audit) {
+  if (!accountingReconciliation || accountingReconciliation.valid !== true) {
+    throw new Error("Paper state persistence blocked: accounting reconciliation is invalid");
+  }
+  if (!audit || audit.valid !== true) {
+    throw new Error("Paper state persistence blocked: audit chain is invalid");
+  }
+  return true;
+}
 function saveState(state, filePath = STATE_PATH) {
   const target = path.resolve(filePath);
   const temporary = target + ".tmp";
@@ -1081,9 +1090,10 @@ async function main() {
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, ...closedHistoryMetrics,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
     riskPause: riskReason(s) };
+  assertPersistableState(s.accountingReconciliation, audit);
   saveState(s);
   console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
