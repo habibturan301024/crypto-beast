@@ -90,14 +90,17 @@
     const learningSummary=(trainedRows.length
       ? " · Geçmiş eğitim: "+trainedRows.length+" pazar, "+historicalTrades+" sanal işlem, "+historicalLosses+" zarar, "+blockedPatterns+" tekrarlayan zarar örüntüsü"
       : " · Geçmiş eğitim için yeterli mum verisi bekleniyor")+regimeSummary+researchSummary;
+    const telemetryNumber=value=>Number.isFinite(value)&&value>=0?String(value):"—";
+    const telemetryMoney=value=>Number.isFinite(value)&&value>=0?money(value):"—";
+    const telemetryPercent=value=>Number.isFinite(value)&&value>=0&&value<=1?(value*100).toFixed(1)+"%":"—";
     const executionSummary=data.agentDecisions
-      ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid?"uyumlu":"doğrulanamadı")+
-          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")+
-          (Number.isFinite(data.agentDecisions.crossExchange.referenceAgeMs)?" · referans yaş "+data.agentDecisions.crossExchange.referenceAgeMs+" ms":"")):"")+
-        (data.agentDecisions.orderBook?(" · Emir defteri: "+data.agentDecisions.orderBook.snapshotAgeMs+" ms · derinlik "+money(data.agentDecisions.orderBook.depthQuote)):"")+
-        (data.agentDecisions.executionFill?(" · Emir dolumu: "+(data.agentDecisions.executionFill.fillRatio*100).toFixed(1)+"% · gerçekleşen "+money(data.agentDecisions.executionFill.filledNotional)+
-          (data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+money(data.agentDecisions.executionFill.cancelledNotional):"")+
-          (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
+      ? (data.agentDecisions.crossExchange?(" · Bağımsız borsa: "+(data.agentDecisions.crossExchange.valid===true?"uyumlu":"doğrulanamadı")+
+          (Number.isFinite(data.agentDecisions.crossExchange.divergencePct)&&data.agentDecisions.crossExchange.divergencePct>=0?" ("+(data.agentDecisions.crossExchange.divergencePct*100).toFixed(3)+"%)":"")+
+          (Number.isFinite(data.agentDecisions.crossExchange.referenceAgeMs)&&data.agentDecisions.crossExchange.referenceAgeMs>=0?" · referans yaş "+data.agentDecisions.crossExchange.referenceAgeMs+" ms":"")):"")+
+        (data.agentDecisions.orderBook?(" · Emir defteri: "+telemetryNumber(data.agentDecisions.orderBook.snapshotAgeMs)+" ms · derinlik "+telemetryMoney(data.agentDecisions.orderBook.depthQuote)):"")+
+        (data.agentDecisions.executionFill?(" · Emir dolumu: "+telemetryPercent(data.agentDecisions.executionFill.fillRatio)+" · gerçekleşen "+telemetryMoney(data.agentDecisions.executionFill.filledNotional)+
+          (Number.isFinite(data.agentDecisions.executionFill.cancelledNotional)&&data.agentDecisions.executionFill.cancelledNotional>0?" · iptal "+telemetryMoney(data.agentDecisions.executionFill.cancelledNotional):"")+
+          (Number.isFinite(data.agentDecisions.executionFill.requestLatencyMs)&&data.agentDecisions.executionFill.requestLatencyMs>=0?" · veri RTT "+data.agentDecisions.executionFill.requestLatencyMs+" ms":"")):"")
       : "";
     $("agentSummary").textContent=(data.agentDecisions?("Son karar: "+(data.agentDecisions.allowed?"Onaylandı":"Yeni işlem açılmadı")+" · "+(data.agentDecisions.approved||0)+"/"+(data.agentDecisions.total||12)+" ajan · "+(data.agentDecisions.reason||"")):"Henüz ajan kararı kaydedilmedi.")+executionSummary+learningSummary;
     const agentRows=Array.isArray(data.agentDecisions?.agents)?data.agentDecisions.agents:[];
