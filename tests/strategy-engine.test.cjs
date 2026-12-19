@@ -1743,6 +1743,23 @@ test("snapshot spread is multiplied exactly once in execution-cost stress",()=>{
  assert.equal(result.scenarios[1].spreadRate,0.0015);
  assert.equal(result.scenarios[2].spreadRate,0.002);
 });
+test("funding normalization excludes conflicting rates at the same settlement timestamp",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  fundingEvents:[
+   {time:200*300000,rate:0.0002},
+   {time:200*300000,rate:-0.0003},
+   {time:220*300000,rate:0.0001}
+  ]
+ });
+ assert.equal(result.assumptions.fundingEventsProvided,1);
+ assert.equal(result.assumptions.fundingStressTested,true);
+ assert.equal(result.scenarios.at(-1).id,"funding_2x");
+});
+
 test("futures cost stress only claims funding stress when historical funding events are supplied",()=>{
  const bars=Array.from({length:500},(_,i)=>{
   const close=100+i*0.025+Math.sin(i/4)*0.35;
