@@ -10,6 +10,13 @@ const statusPath = path.join(root, "server-status.js");
 const status = fs.readFileSync(statusPath, "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
+test("service worker normalizes non-object push payloads before reading notification fields", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker, /if\(!payload\|\|typeof payload!==\"object\"\|\|Array\.isArray\(payload\)\)payload=\{\};/);
+  assert.match(worker, /const title=typeof payload\.title===\"string\"/);
+  assert.match(worker, /const body=typeof payload\.body===\"string\"/);
+});
+
 test("service worker displays push notifications and safely handles notification clicks", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
   assert.match(worker, /self\.addEventListener\("push"/);
