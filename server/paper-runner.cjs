@@ -76,7 +76,7 @@ function saveState(state, filePath = STATE_PATH) {
   const temporary = target + ".tmp";
   fs.mkdirSync(path.dirname(target), { recursive: true });
   try {
-    fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + "\n");
+    fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     fs.renameSync(temporary, target);
   } catch (error) {
     try { fs.unlinkSync(temporary); } catch {}
