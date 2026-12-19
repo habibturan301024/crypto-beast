@@ -778,3 +778,11 @@ test("paper state persistence fails closed when accounting or audit integrity is
     /persistence blocked: audit chain is invalid/i
   );
 });
+
+test("Futures liquidation penalty uses quantity times trigger reference price",()=>{
+ const position={qty:2,notional:200,margin:50};
+ assert.equal(Paper.forcedLiquidationFee(position,80),0.8);
+ assert.equal(Paper.forcedLiquidationFee({...position,margin:0.5},80),0.5);
+ assert.equal(Paper.forcedLiquidationFee({...position,qty:0},80),NaN);
+ assert.equal(Paper.forcedLiquidationFee(position,0),NaN);
+});
