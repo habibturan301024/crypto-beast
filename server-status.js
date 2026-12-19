@@ -59,8 +59,11 @@
     const status=!Number.isFinite(lastRun)?"İlk çalışma bekleniyor":!fresh?"Güncelleme gecikti":data.status==="active"?"Tek bot aktif":data.status==="degraded"?"Veri bağlantısı kısmi":"Bot beklemede";
     $("remoteBotStatus").textContent=status;
     $("statusDot").className="statusdot "+(fresh&&data.status==="active"?"green":"");
-    $("remoteBotErrors").textContent=Array.isArray(data.errors)&&data.errors.length?data.errors.join(" · "):"Tek hesap verisi güncel. Ayrı cihaz hesabı bulunmuyor.";
-    $("remoteBotErrors").className="note "+(data.errors?.length?"red":"muted");
+    const reportedErrors=Array.isArray(data.errors)?data.errors.filter(error=>typeof error==="string"&&error.trim()).slice(0,5).map(error=>error.trim().slice(0,160)):[];
+    const omittedErrorCount=Array.isArray(data.errors)?Math.max(0,data.errors.length-reportedErrors.length):0;
+    const errorSummary=reportedErrors.join(" · ")+(omittedErrorCount?" · +"+omittedErrorCount+" ek hata":"");
+    $("remoteBotErrors").textContent=errorSummary||"Tek hesap verisi güncel. Ayrı cihaz hesabı bulunmuyor.";
+    $("remoteBotErrors").className="note "+(errorSummary?"red":"muted");
     $("remotePositionUpdated").textContent="Tek hesabın son sunucu güncellemesi: "+date(data.lastRunAt)+" · Yeni sinyal değerlendirme aralığı: 5 dakika.";
     const learningRows=Object.values(data.strategyLearning||{});
     const trainedRows=learningRows.filter(x=>x&&x.historicalLearning&&Number.isFinite(x.historicalLearning.trainingTrades));
