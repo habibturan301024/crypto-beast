@@ -227,6 +227,12 @@
     const spread = (fast-slow)/slow;
     return spread > 0.0005 ? "bull_trend" : spread < -0.0005 ? "bear_trend" : "range";
   }
+  function isRegimeStable(closes) {
+    if (!Array.isArray(closes) || closes.length < 61) return false;
+    const current = classifyMarketRegime(closes);
+    const previous = classifyMarketRegime(closes.slice(0, -1));
+    return current !== "unknown" && current === previous;
+  }
   function summarizeRegimePerformance(trades, minimumTrades = 5) {
     const groups = new Map();
     let invalidTrades = 0;
@@ -528,7 +534,9 @@
         const knownCloses = closes.slice(0, i);
         const profile = riskProfile(knownCloses);
         const regime = classifyMarketRegime(knownCloses);
-        const side = profile.tooVolatile ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
+        // Do not enter on the first candle that changes the trailing regime classification.
+        const regimeStable = isRegimeStable(knownCloses);
+        const side = profile.tooVolatile || !regimeStable ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
           const entryCost = slippageRate + executionCostRate(bar);
@@ -819,6 +827,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
