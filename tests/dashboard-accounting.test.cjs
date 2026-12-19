@@ -87,6 +87,15 @@ test("dashboard status refreshes never overlap", () => {
     "refresh lock must always be released after success or failure");
 });
 
+test("dashboard status endpoint requests abort after a bounded timeout", () => {
+  assert.match(status,/const controller=new AbortController\(\);\s*const timeout=setTimeout\(\(\)=>controller\.abort\(\),10000\);/,
+    "a stalled status endpoint must not block the fallback endpoint indefinitely");
+  assert.match(status,/signal:controller\.signal/,
+    "the endpoint request must receive the abort signal");
+  assert.match(status,/finally\s*\{\s*clearTimeout\(timeout\);\s*\}/,
+    "the timeout must be cleared after each endpoint attempt");
+});
+
 test("dashboard accounting panel script parses and is mounted", () => {
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", statusPath]));
   assert.match(html, /id="accountingReconciliation"/);
