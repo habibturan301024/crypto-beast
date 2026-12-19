@@ -279,6 +279,27 @@ test("strategy learning orders valid closed outcomes by timestamp and ignores in
   }
 });
 
+test("strategy learning ignores duplicate closed trade records before selecting the latest 20", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => {
+    const outcomes = Array.from({length:20}, (_,i) => ({
+      id:`trade-${config.id}-${i}`, symbol:"BTCUSDT", kind:"futures",
+      strategyId:config.id, side:"long", qty:1, entryFill:100+i, exit:101+i,
+      opened:new Date(Date.UTC(2026,0,i+1)).toISOString(),
+      closed:new Date(Date.UTC(2026,1,i+1)).toISOString(), returnPct:0.01
+    }));
+    return [...outcomes, {...outcomes[19], returnPct:-0.9}];
+  });
+  const result = engine.analyze(closes, "futures", history);
+  assert.equal(result.ready, true);
+  assert.ok(result.researchCandidates.length > 0);
+  for (const candidate of result.researchCandidates) {
+    assert.equal(candidate.learningTrades, 20);
+    assert.ok(Math.abs(candidate.learningAvgReturn - 0.01) < 1e-12,
+      "duplicate records must not overweight a closed trade outcome");
+  }
+});
+
 test("analysis reports a large independent out-of-sample validation window", () => {
   const closes = Array.from({length: 1800}, (_, i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const result = engine.analyze(closes, "futures");
