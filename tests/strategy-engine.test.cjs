@@ -2205,8 +2205,8 @@ test("daily loss streak rejects out-of-order closed trade history",()=>{
  const state=Paper.fresh();
  const now=Date.now();
  state.history=[
-  {closed:new Date(now).toISOString(),net:-1},
-  {closed:new Date(now+60000).toISOString(),net:-1}
+  {closed:new Date(now-60000).toISOString(),net:-1},
+  {closed:new Date(now).toISOString(),net:1}
  ];
  assert.match(Paper.riskReason(state),/Günlük 2 ardışık zarar sonrası yeni girişler durduruldu/);
  state.history.reverse();
