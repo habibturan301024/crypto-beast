@@ -295,7 +295,8 @@
     const minimumProfitFactor = Number.isFinite(options.minimumProfitFactor) ? options.minimumProfitFactor : 1.2;
     const maximumDrawdown = Number.isFinite(options.maximumDrawdown) ? options.maximumDrawdown : 0.10;
     const start = Date.parse(startedAt || "");
-    const elapsedDays = Number.isFinite(start) ? Math.max(0,(now-start)/86400000) : 0;
+    const validWindow = Number.isFinite(start) && Number.isFinite(now) && start <= now;
+    const elapsedDays = validWindow ? (now-start)/86400000 : 0;
     const markets = {};
     for (const kind of ["spot","futures"]) {
       const isFiniteEvidenceNumber=value=>value!==null&&value!==undefined&&
@@ -303,7 +304,7 @@
       const marketTrades=(Array.isArray(trades)?trades:[]).filter(t=>t&&t.kind===kind&&t.positionClosed===true);
       const candidates=marketTrades.filter(t=>{
         const closedAt=Date.parse(t.closed||"");
-        return !Number.isFinite(closedAt)||!Number.isFinite(start)||closedAt>=start;
+        return !Number.isFinite(closedAt)||!validWindow||(closedAt>=start&&closedAt<=now);
       });
       const invalidRecords=candidates.filter(t=>!Number.isFinite(Date.parse(t.closed||""))||
         !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
@@ -325,7 +326,7 @@
     }
     // Count every in-window record toward sample maturity, including malformed records.
     // Integrity failures then produce a failed result instead of being hidden as missing sample size.
-    const ready=Number.isFinite(start)&&elapsedDays>=minimumDays&&
+    const ready=validWindow&&elapsedDays>=minimumDays&&
       markets.spot.candidateTrades>=minimumTrades&&markets.futures.candidateTrades>=minimumTrades;
     const passed=ready&&markets.spot.passed&&markets.futures.passed;
     return {status:passed?"passed":ready?"failed":"insufficient_data",passed,ready,
