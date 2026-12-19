@@ -80,6 +80,13 @@ test("dashboard monitoring marks future server timestamps as stale", () => {
     "future-dated server updates must not be reported as fresh");
 });
 
+test("dashboard status refreshes never overlap", () => {
+  assert.match(status,/let refreshInFlight=false;\s*async function refresh\(\)\s*\{\s*if\(refreshInFlight\)return;\s*refreshInFlight=true;\s*try\s*\{/,
+    "a slow status request must block concurrent interval or visibility refreshes");
+  assert.match(status,/finally\s*\{\s*refreshInFlight=false;\s*\}/,
+    "refresh lock must always be released after success or failure");
+});
+
 test("dashboard accounting panel script parses and is mounted", () => {
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", statusPath]));
   assert.match(html, /id="accountingReconciliation"/);
