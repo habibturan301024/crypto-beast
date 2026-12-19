@@ -360,6 +360,13 @@ test("position sizing fails closed on invalid prices, stops, and costs", () => {
   assert.equal(engine.calculatePositionSize({...base,stopPct:0}),null);
   assert.equal(engine.calculatePositionSize({...base,roundTripCostRate:-0.1}),null);
 });
+test("position sizing rejects risk and wallet allocation fractions above 100 percent", () => {
+  const base={equity:1000,balance:1000,price:100,stopPct:0.01};
+  assert.equal(engine.calculatePositionSize({...base,riskFraction:1.01}),null);
+  assert.equal(engine.calculatePositionSize({...base,maxOpenRiskFraction:1.01}),null);
+  assert.equal(engine.calculatePositionSize({...base,walletCapFraction:1.01}),null);
+  assert.ok(engine.calculatePositionSize({...base,riskFraction:1,maxOpenRiskFraction:1,walletCapFraction:1}));
+});
 test("paper app applies dynamic stop sizing and volatility entry guard", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
