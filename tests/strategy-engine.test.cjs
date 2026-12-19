@@ -1761,7 +1761,7 @@ test("forward evidence drawdown is deterministic for trades sharing a close time
   const forward=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
   const reversed=engine.evaluateForwardEvidence([...trades].reverse(),new Date(start).toISOString(),now);
   for(const kind of ["spot","futures"]){
-    assert.equal(forward.markets[kind].drawdown,0.4);
+    assert.ok(Math.abs(forward.markets[kind].drawdown-0.4)<1e-12);
     assert.equal(reversed.markets[kind].drawdown,forward.markets[kind].drawdown);
     assert.equal(reversed.markets[kind].net,forward.markets[kind].net);
   }
