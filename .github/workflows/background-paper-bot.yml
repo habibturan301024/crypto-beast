@@ -40,7 +40,7 @@ jobs:
           git add bot-state.json
           if ! git diff --cached --quiet; then
             git commit -m "Update background paper trading state"
-            git push origin bot-state
+            git push origin HEAD:refs/heads/bot-state
           else
             echo "No state changes to save."
           fi
