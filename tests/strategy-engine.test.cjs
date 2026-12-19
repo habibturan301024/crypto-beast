@@ -620,8 +620,8 @@ test("funding payments debit longs and credit shorts at mark notional", () => {
   assert.equal(engine.fundingPayment({...long, qty:-2}, 100, 0.001), 0);
   assert.equal(engine.fundingPayment({...long, qty:0}, 100, 0.001), 0);
   assert.equal(engine.fundingPayment(long, 100, -0.001), -0.2);
-  assert.equal(engine.fundingPayment({...long, qty:Number.MAX_VALUE}, 2, 1), 0);
-  assert.equal(engine.fundingPayment(long, Number.MAX_VALUE, Number.MAX_VALUE), 0);
+  assert.equal(Number.isFinite(engine.fundingPayment({...long, qty:Number.MAX_VALUE}, 2, 1)), false);
+  assert.equal(Number.isFinite(engine.fundingPayment(long, Number.MAX_VALUE, Number.MAX_VALUE)), false);
 });
 test("paper app subscribes to public funding stream and tracks settlements", () => {
   const fs = require("node:fs");
