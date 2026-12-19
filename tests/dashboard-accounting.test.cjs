@@ -37,6 +37,8 @@ test("service worker displays push notifications and safely handles notification
   assert.match(worker, /clients\.openWindow\(target\)/);
   assert.match(worker, /existing\.navigate\(target\)\.then\(\(\)=>existing\.focus\(\)\)\.catch\(\(\)=>clients\.openWindow\(target\)\)/,
     "failed navigation of an existing client must fall back to opening the safe notification target");
+  assert.match(worker, /\}\)\.catch\(\(\)=>clients\.openWindow\(target\)\)\);/,
+    "failed window-client lookup must also fall back to opening the safe notification target");
 });
 
 test("dashboard keeps compact, overflow-safe layout on narrow mobile screens", () => {
@@ -240,7 +242,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v40";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v41";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
