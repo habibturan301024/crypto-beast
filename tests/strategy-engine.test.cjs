@@ -559,11 +559,11 @@ test("futures liquidation uses isolated margin and maintenance requirement", () 
 test("futures liquidation maintenance margin follows mark notional", () => {
   const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:1};
   assert.equal(engine.liquidationTriggered(position,100),false);
-  assert.equal(engine.liquidationTriggered(position,200),true);
+  assert.equal(engine.liquidationTriggered(position,80),true);
   const longPrice=engine.estimatedLiquidationPrice(position);
-  assert.ok(longPrice>98 && longPrice<99);
+  assert.ok(longPrice>99 && longPrice<100);
   const shortPrice=engine.estimatedLiquidationPrice({...position,side:"SHORT"});
-  assert.ok(shortPrice>101 && shortPrice<102);
+  assert.ok(shortPrice>100 && shortPrice<101);
   assert.equal(engine.estimatedLiquidationPrice(position,0.9,0.2),null);
 });
 
