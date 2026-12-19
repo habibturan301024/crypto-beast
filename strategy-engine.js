@@ -55,8 +55,9 @@
     const minNotional = options.minNotional ?? 5;
     const values = [equity,balance,price,stopPct,openRiskCash,riskFraction,maxOpenRiskFraction,walletCapFraction,roundTripCostRate,minNotional];
     if (values.some(value => !Number.isFinite(value)) || equity <= 0 || balance < 0 || price <= 0 ||
-        stopPct <= 0 || stopPct >= 1 || openRiskCash < 0 || riskFraction <= 0 ||
-        maxOpenRiskFraction <= 0 || walletCapFraction <= 0 || roundTripCostRate < 0 || minNotional < 0) return null;
+        stopPct <= 0 || stopPct >= 1 || openRiskCash < 0 || riskFraction <= 0 || riskFraction > 1 ||
+        maxOpenRiskFraction <= 0 || maxOpenRiskFraction > 1 || walletCapFraction <= 0 || walletCapFraction > 1 ||
+        roundTripCostRate < 0 || minNotional < 0) return null;
     const remainingRisk = Math.max(0, equity * maxOpenRiskFraction - openRiskCash);
     const riskCash = Math.min(equity * riskFraction, remainingRisk);
     const perUnitRiskRate = stopPct + roundTripCostRate;
