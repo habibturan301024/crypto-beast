@@ -1,4 +1,4 @@
-const CACHE="crypto-beast-v41";
+const CACHE="crypto-beast-v42";
 const FILES=["./","./index.html","./server-status.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("crypto-beast-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
@@ -20,7 +20,10 @@ self.addEventListener("fetch",e=>{
 });
 self.addEventListener("push",event=>{
  let payload={};
- try{payload=event.data?event.data.json():{};}catch(_){payload={body:event.data?event.data.text():""};}
+ try{payload=event.data?event.data.json():{};}catch(_){
+  try{const text=event.data?event.data.text():"";payload={body:typeof text==="string"?text:""};}
+  catch(_){payload={};}
+ }
  if(!payload||typeof payload!=="object"||Array.isArray(payload))payload={};
  const title=typeof payload.title==="string"&&payload.title.trim()?payload.title.trim().slice(0,80):"Crypto Beast";
  const body=typeof payload.body==="string"&&payload.body.trim()?payload.body.trim().slice(0,240):"Paper hesapta yeni bir güncelleme var.";
