@@ -87,12 +87,16 @@ test("dashboard status refreshes never overlap", () => {
     "refresh lock must always be released after success or failure");
 });
 
-test("dashboard status endpoint requests abort after a bounded timeout", () => {
-  assert.match(status,/const controller=new AbortController\(\);\s*const timeout=setTimeout\(\(\)=>controller\.abort\(\),10000\);/,
-    "a stalled status endpoint must not block the fallback endpoint indefinitely");
-  assert.match(status,/signal:controller\.signal/,
-    "the endpoint request must receive the abort signal");
-  assert.match(status,/finally\s*\{\s*clearTimeout\(timeout\);\s*\}/,
+test("dashboard status endpoint has a bounded deadline with optional abort support", () => {
+  assert.match(status,/controller=typeof AbortController==="function"\?new AbortController\(\):null/,
+    "older browser contexts without AbortController must still attempt endpoint fallback");
+  assert.match(status,/const deadline=new Promise\(\(_?,reject\)=>\{timeout=setTimeout\(\(\)=>\{timedOut=true;if\(controller\)controller\.abort\(\);reject\(new Error\("İstek zaman aşımına uğradı \(10 saniye\)"\)\);\},10000\);\}\)/,
+    "the request must stop blocking refresh after the ten-second deadline even without abort support");
+  assert.match(status,/Promise\.race\(\[request,deadline\]\)/,
+    "the endpoint response must be bounded by the deadline");
+  assert.match(status,/if\(controller\)requestOptions\.signal=controller\.signal/,
+    "supported browsers must receive the abort signal");
+  assert.match(status,/finally\s*\{\s*if\(timeout!==null\)clearTimeout\(timeout\);\s*\}/,
     "the timeout must be cleared after each endpoint attempt");
 });
 
@@ -294,7 +298,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v47";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v48";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
