@@ -95,11 +95,12 @@
         ![position.qty,position.entry,position.notional,position.margin,feeRate,maintenanceRate].every(Number.isFinite) ||
         position.qty <= 0 || position.entry <= 0 || position.notional <= 0 || position.margin < 0 ||
         feeRate < 0 || feeRate >= 1 || maintenanceRate < 0 || maintenanceRate >= 1) return null;
-    const maintenance = position.notional * maintenanceRate;
     const numerator = position.side === "LONG"
-      ? maintenance - position.margin + position.entry * position.qty
-      : position.margin + position.entry * position.qty - maintenance;
-    const denominator = position.qty * (position.side === "LONG" ? 1 - feeRate : 1 + feeRate);
+      ? position.entry * position.qty - position.margin
+      : position.margin + position.entry * position.qty;
+    const denominator = position.qty * (position.side === "LONG"
+      ? 1 - feeRate - maintenanceRate : 1 + feeRate + maintenanceRate);
+    if (!(denominator > 0)) return null;
     const price = numerator / denominator;
     return Number.isFinite(price) && price > 0 ? price : null;
   }
@@ -118,7 +119,7 @@
     const gross = (markPrice - position.entry) * position.qty * direction;
     const estimatedExitFee = position.qty * markPrice * feeRate;
     const isolatedEquity = position.margin + gross - estimatedExitFee;
-    const maintenanceMargin = position.notional * maintenanceRate;
+    const maintenanceMargin = position.qty * markPrice * maintenanceRate;
     return isolatedEquity <= maintenanceMargin + 1e-9;
   }
   function ema(a, n) {
