@@ -12,9 +12,11 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("service worker normalizes non-object push payloads before reading notification fields", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /if\(!payload\|\|typeof payload!==\"object\"\|\|Array\.isArray\(payload\)\)payload=\{\};/);
-  assert.match(worker, /const title=typeof payload\.title===\"string\"/);
-  assert.match(worker, /const body=typeof payload\.body===\"string\"/);
+  const normalize=worker.indexOf('if(!payload||typeof payload!=="object"||Array.isArray(payload))payload={};');
+  const title=worker.indexOf('const title=typeof payload.title==="string"');
+  const body=worker.indexOf('const body=typeof payload.body==="string"');
+  assert.ok(normalize>=0&&title>normalize&&body>normalize,
+    "null, array, and primitive payloads must be normalized before notification fields are read");
 });
 
 test("service worker displays push notifications and safely handles notification clicks", () => {
