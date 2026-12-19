@@ -1614,7 +1614,7 @@ test("aggregate open portfolio risk rejects negative, invalid, and overflowing r
  assert.match(runner,/function aggregateOpenRiskCash\(s\)/);
  assert.match(runner,/if\(!Number\.isFinite\(risk\)\|\|risk<0\)return Infinity/);
  assert.match(runner,/return Number\.isFinite\(total\)\?total:Infinity/);
- assert.equal((runner.match(/aggregateOpenRiskCash\(s\)/g)||[]).length,3);
+ assert.equal((runner.match(/aggregateOpenRiskCash\(s\)/g)||[]).length,4);
 });
 test("runner derives relative volume anomaly checks from OHLCV and correlates simultaneous positions",()=>{
  const fs=require("node:fs");
