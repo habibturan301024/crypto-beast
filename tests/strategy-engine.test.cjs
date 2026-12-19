@@ -2410,6 +2410,33 @@ test("strategy learning isolates outcomes by symbol when a symbol is supplied", 
   assert.ok(btcWithOtherSymbols.researchCandidates.every(c => c.learningTrades === 5));
 });
 
+test("strategy learning deduplicates fallback outcomes across symbol casing", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const base = {
+    kind:"spot", side:"long", strategyId:engine.configs[0].id,
+    opened:"2026-11-01T00:00:00.000Z", closed:"2026-11-02T00:00:00.000Z",
+    qty:1, entry:100, exit:99, returnPct:-0.01
+  };
+  const history = [
+    ...Array.from({length:4}, (_,i) => ({
+      ...base, symbol:"BTCUSDT", opened:new Date(Date.UTC(2026,10,i+1)).toISOString(),
+      closed:new Date(Date.UTC(2026,10,i+2)).toISOString()
+    })),
+    {
+      ...base, symbol:"BTCUSDT", opened:"2026-11-10T00:00:00.000Z",
+      closed:"2026-11-11T00:00:00.000Z"
+    },
+    {
+      ...base, symbol:" btcusdt ", opened:"2026-11-10T00:00:00.000Z",
+      closed:"2026-11-11T00:00:00.000Z"
+    }
+  ];
+  const result = engine.analyze(closes, "spot", history, [], {}, "BTCUSDT");
+  const candidate = result.researchCandidates.find(item => item.id === engine.configs[0].id);
+  assert.equal(candidate.learningTrades, 5);
+  assert.equal(candidate.learningAvgReturn, -0.01);
+});
+
 test("strategy learning keeps spot and futures outcomes isolated", () => {
   const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
   const history = engine.configs.flatMap(config => [
