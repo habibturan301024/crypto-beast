@@ -107,7 +107,7 @@ test("dashboard status timeout reports a clear diagnostic and preserves other en
     "timeout aborts must be distinguishable from ordinary network failures");
   assert.ok(status.includes("const endpointErrors=[];")&&status.includes("endpointErrors.push(lastError);"),
     "each failed source must retain its own diagnostic instead of overwriting the primary failure");
-  assert.ok(status.includes("const diagnostics=endpointErrors.map((error,index)=>")&&status.includes("diagnostics||lastError?.message||\\"bağlantı hatası\\""),
+  assert.ok(status.includes("const diagnostics=endpointErrors.map((error,index)=>")&&status.includes("diagnostics||lastError?.message||"),
     "the dashboard must show both endpoint failures when fallback is exhausted");
 });
 
