@@ -439,10 +439,18 @@ function rollDay(s) {
     s.dailyStart = equity(s);
   }
 }
+function dailyLossFraction(s) {
+  if (!s || !Number.isFinite(s.dailyStart) || s.dailyStart <= 0) return Infinity;
+  const currentEquity = equity(s);
+  if (!Number.isFinite(currentEquity) || currentEquity < 0) return Infinity;
+  const loss = (s.dailyStart - currentEquity) / s.dailyStart;
+  return Number.isFinite(loss) ? loss : Infinity;
+}
 function riskReason(s) {
   rollDay(s);
   if (s.accountingReconciliation && s.accountingReconciliation.valid === false) return "Muhasebe uzlaştırma hatası; yeni girişler durduruldu";
-  const loss = s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0;
+  const loss = dailyLossFraction(s);
+  if (!Number.isFinite(loss)) return "Günlük risk referansı geçersiz; yeni girişler durduruldu";
   if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
@@ -1047,4 +1055,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,equity,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,equity,dailyLossFraction,riskReason,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,summarizeEntryGateDiagnostics,summarizeClosedHistory};
