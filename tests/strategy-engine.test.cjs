@@ -684,10 +684,10 @@ test("forward evidence sorts timestamps and rejects duplicate position records",
   const withDuplicate=[...trades.slice(1),trades[0],duplicate];
   const rejected=engine.evaluateForwardEvidence(withDuplicate,new Date(start).toISOString(),now);
   assert.equal(rejected.markets.spot.candidateTrades,101);
-  assert.equal(rejected.markets.spot.trades,99);
+  assert.equal(rejected.markets.spot.trades,100);
   assert.equal(rejected.markets.spot.invalidRecords,1);
   assert.equal(rejected.markets.spot.sampleReady,false);
-  assert.equal(rejected.status,"insufficient_data");
+  assert.equal(rejected.status,"failed");
 });
 
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
