@@ -688,7 +688,7 @@
       patterns, blockedPatterns:patterns.filter(x => x.blocked)
     };
   }
-  function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}) {
+  function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}, targetSymbol = null) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
     const closes = sample.map(x => x.close);
@@ -700,7 +700,8 @@
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const seenOutcomeKeys = new Set();
       const outcomes = Array.isArray(tradeHistory) ? tradeHistory
-        .filter(t => t && t.kind === kind && t.strategyId === cfg.id && Number.isFinite(t.returnPct) &&
+        .filter(t => t && t.kind === kind && t.strategyId === cfg.id &&
+          (!targetSymbol || (typeof t.symbol === "string" && t.symbol.trim().toUpperCase() === String(targetSymbol).trim().toUpperCase())) && Number.isFinite(t.returnPct) &&
           typeof t.closed === "string" && Number.isFinite(Date.parse(t.closed)))
         .sort((a, b) => Date.parse(b.closed) - Date.parse(a.closed))
         .filter(t => {
