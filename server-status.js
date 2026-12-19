@@ -67,13 +67,14 @@
     $("remoteBotErrors").className="note "+(errorSummary?"red":"muted");
     $("remotePositionUpdated").textContent="Tek hesabın son sunucu güncellemesi: "+date(data.lastRunAt)+" · Yeni sinyal değerlendirme aralığı: 5 dakika.";
     const learningRows=Object.values(data.strategyLearning||{});
-    const trainedRows=learningRows.filter(x=>x&&x.historicalLearning&&Number.isFinite(x.historicalLearning.trainingTrades));
-    const historicalTrades=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingTrades||0),0);
-    const historicalLosses=trainedRows.reduce((n,x)=>n+(x.historicalLearning.trainingLosses||0),0);
-    const blockedPatterns=trainedRows.reduce((n,x)=>n+(x.historicalLearning.blockedPatternCount||0),0);
-    const regimeRows=learningRows.filter(x=>x&&x.regimePerformance);
-    const regimeReady=regimeRows.filter(x=>x.regimePerformance.ready);
-    const regimePassed=regimeReady.filter(x=>x.regimePerformance.passed).length;
+    const safeLearningCount=value=>Number.isSafeInteger(value)&&value>=0?value:0;
+    const trainedRows=learningRows.filter(x=>x&&typeof x==="object"&&x.historicalLearning&&typeof x.historicalLearning==="object"&&!Array.isArray(x.historicalLearning)&&Number.isSafeInteger(x.historicalLearning.trainingTrades)&&x.historicalLearning.trainingTrades>=0);
+    const historicalTrades=trainedRows.reduce((n,x)=>n+safeLearningCount(x.historicalLearning.trainingTrades),0);
+    const historicalLosses=trainedRows.reduce((n,x)=>n+safeLearningCount(x.historicalLearning.trainingLosses),0);
+    const blockedPatterns=trainedRows.reduce((n,x)=>n+safeLearningCount(x.historicalLearning.blockedPatternCount),0);
+    const regimeRows=learningRows.filter(x=>x&&typeof x==="object"&&x.regimePerformance&&typeof x.regimePerformance==="object"&&!Array.isArray(x.regimePerformance));
+    const regimeReady=regimeRows.filter(x=>x.regimePerformance.ready===true);
+    const regimePassed=regimeReady.filter(x=>x.regimePerformance.passed===true).length;
     const regimeSummary=regimeRows.length
       ? " · Rejim doğrulaması: "+regimeReady.length+"/"+regimeRows.length+" hazır, "+regimePassed+" geçti"
       : " · Rejim bazlı performans verisi bekleniyor";
