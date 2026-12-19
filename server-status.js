@@ -184,19 +184,23 @@
     }
     const status=evidence.passed?"BAŞARILI":evidence.status==="audit_invalid"?"DENETİM HATASI":evidence.status==="failed"?"BAŞARISIZ":"VERİ TOPLANIYOR";
     const statusClass=evidence.passed?"green":(evidence.status==="failed"||evidence.status==="audit_invalid")?"red":"muted";
-    const pf=value=>Number.isFinite(value)?value.toFixed(2):value===Infinity?"∞":"—";
+    const pf=value=>Number.isFinite(value)&&value>=0?value.toFixed(2):value===Infinity?"∞":"—";
+    const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):"—";
+    const net=value=>Number.isFinite(value)?money(value):"—";
+    const drawdown=value=>Number.isFinite(value)&&value>=0&&value<=1?(value*100).toFixed(2)+"%":"—";
+    const minimumTrades=Number.isSafeInteger(evidence.minimumTrades)&&evidence.minimumTrades>0?evidence.minimumTrades:100;
     const market=(label,item)=>{
       const m=item||{};
-      return '<div class="metric"><small>'+label+'</small><strong>'+Number(m.trades||0)+' / '+Number(evidence.minimumTrades||100)+' işlem</strong>'+
-        '<div class="note">Aday kayıt: '+Number(m.candidateTrades||0)+' · Geçersiz: '+Number(m.invalidRecords||0)+
-        ' · Net: '+money(m.net)+' · PF: '+pf(m.profitFactor)+' · DD: '+(Number(m.drawdown||0)*100).toFixed(2)+'%'+
+      return '<div class="metric"><small>'+label+'</small><strong>'+count(m.trades)+' / '+minimumTrades+' işlem</strong>'+
+        '<div class="note">Aday kayıt: '+count(m.candidateTrades)+' · Geçersiz: '+count(m.invalidRecords)+
+        ' · Net: '+net(m.net)+' · PF: '+pf(m.profitFactor)+' · DD: '+drawdown(m.drawdown)+
         ' · '+(m.passed?"eşikler geçti":m.sampleReady?"performans eşiği başarısız":"örneklem bekleniyor")+'</div></div>';
     };
     const audit=evidence.audit;
     const auditText=audit?(audit.valid?"Hash zinciri doğrulandı · "+audit.records+" kayıt":"Hash zinciri geçersiz · "+esc(audit.reason||"kayıt doğrulaması başarısız")):"Hash zinciri bilgisi yok";
     target.innerHTML='<div class="metric"><small>İLERİ DÖNEM DURUMU</small><strong class="'+statusClass+'">'+status+'</strong>'+
       '<div class="note">'+esc(evidence.reason||"")+'</div></div>'+
-      '<div class="metric"><small>GÖZLEM SÜRESİ</small><strong>'+Number(evidence.elapsedDays||0).toFixed(1)+' / '+Number(evidence.minimumDays||90)+' gün</strong></div>'+
+      '<div class="metric"><small>GÖZLEM SÜRESİ</small><strong>'+(Number.isFinite(evidence.elapsedDays)&&evidence.elapsedDays>=0?evidence.elapsedDays.toFixed(1):"—")+' / '+(Number.isFinite(evidence.minimumDays)&&evidence.minimumDays>0?evidence.minimumDays:90)+' gün</strong></div>'+
       market("SPOT",evidence.markets&&evidence.markets.spot)+market("FUTURES",evidence.markets&&evidence.markets.futures)+
       '<div class="detail"><small>Denetim bütünlüğü</small><b>'+auditText+'</b></div>';
   }
