@@ -55,6 +55,20 @@ test("portfolio correlation gate fails closed when risk inputs are absent", () =
   assert.match(result.reason, /hesaplanamadı/);
 });
 
+test("risk agent fails closed on invalid or missing configured open-risk metrics",()=>{
+ const profile={tooVolatile:false};
+ const base={feedFresh:true,dailyStopped:false,sameMarketPosition:false};
+ for(const context of [
+  {openRiskPct:Infinity,maxOpenRiskPct:0.0105},
+  {openRiskPct:NaN,maxOpenRiskPct:0.0105},
+  {openRiskPct:-0.01,maxOpenRiskPct:0.0105},
+  {openRiskPct:0.001,maxOpenRiskPct:NaN},
+  {openRiskPct:0.001,maxOpenRiskPct:0}
+ ]) assert.equal(agents.riskAgent(profile,{...base,...context}).ok,false);
+ assert.equal(agents.riskAgent(profile,{...base,openRiskPct:0.001,maxOpenRiskPct:0.0105}).ok,true);
+ assert.equal(agents.riskAgent(profile,base).ok,true,"legacy callers without optional metrics retain behavior");
+});
+
 test("portfolio correlation gate blocks exposure at or above its cap", () => {
   const result = agents.portfolioRiskAgent({
     correlatedOpenRiskPct:0.006,
