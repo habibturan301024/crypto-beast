@@ -2136,6 +2136,16 @@ test("walk-forward drawdown compounds across consecutive validation folds", () =
   assert.ok(Math.abs(result.maxDrawdown - 0.19) < 1e-12);
 });
 
+test("walk-forward aggregate preserves peak drawdown after a later recovery", () => {
+  const result = engine.aggregateWalkForwardMetrics([
+    {validationReturn:-0.20,validationDrawdown:0.20},
+    {validationReturn:0.50,validationDrawdown:0}
+  ]);
+  assert.equal(result.valid,true);
+  assert.ok(Math.abs(result.compoundedReturn - 0.20) < 1e-12);
+  assert.ok(Math.abs(result.maxDrawdown - 0.20) < 1e-12);
+});
+
 test("walk-forward aggregate rejects impossible returns and drawdown inputs", () => {
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:-1.1,validationDrawdown:0.1}]).valid, false);
   assert.equal(engine.aggregateWalkForwardMetrics([{validationReturn:0.1,validationDrawdown:1}]).valid, false);
