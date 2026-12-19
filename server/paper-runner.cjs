@@ -996,8 +996,8 @@ async function main() {
     {status:"audit_invalid",passed:false,ready:false,reason:audit.reason,markets:{}};
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
   s.entryGateDiagnostics = summarizeEntryGateDiagnostics(s.strategyLearning);
-  s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, closedTrades: s.history.length,
-    winRate: s.history.length ? s.history.filter(t => t.net > 0).length / s.history.length : 0,
+  const closedHistoryMetrics = summarizeClosedHistory(s.history);
+  s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, ...closedHistoryMetrics,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
     riskPause: riskReason(s) };
   saveState(s);
