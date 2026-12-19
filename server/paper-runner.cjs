@@ -727,6 +727,18 @@ function executionImpactRate(candle, notional) {
   const participation = Math.min(1, notional / candle.quoteVolume);
   return Math.min(0.02, 0.0012 * Math.sqrt(participation));
 }
+function applyFundingSettlement(position, payment, fundingTime) {
+  if (!position || !Number.isFinite(payment) || !Number.isFinite(fundingTime))
+    throw new Error("Invalid funding settlement values");
+  const current = position.fundingPaid === undefined ? 0 : position.fundingPaid;
+  if (!Number.isFinite(current)) throw new Error("Invalid accumulated funding balance");
+  const next = current + payment;
+  if (!Number.isFinite(next)) throw new Error("Funding balance overflow");
+  // Advance the cursor only after the new balance has been validated.
+  position.fundingPaid = next;
+  position.lastFundingTime = fundingTime;
+  return next;
+}
 function forcedLiquidationFee(position, referencePrice, feeRate = 0.005) {
   if (!position || !Number.isFinite(position.qty) || position.qty <= 0 ||
       !Number.isFinite(position.margin) || position.margin < 0 ||
@@ -1015,8 +1027,7 @@ async function processFunding(s, errors = []) {
         if (!Number.isFinite(payment)) throw new Error("Invalid realized funding payment for " + instId);
         // Keep collateral unchanged; signed funding is tracked once as a liability/credit
         // and settled against the wallet when the position closes.
-        p.fundingPaid = (p.fundingPaid || 0) + payment;
-        p.lastFundingTime = Number(settlement.fundingTime);
+        applyFundingSettlement(p, payment, Number(settlement.fundingTime));
       }
       p.markPrice = mark;
       p.fundingRate = rate;
@@ -1123,4 +1134,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
