@@ -707,7 +707,7 @@
         .filter(t => {
           const key = t.id != null ? String(t.id) : JSON.stringify([
             typeof t.symbol === "string" ? t.symbol.trim().toUpperCase() : t.symbol,
-            t.kind, t.side, t.strategyId, t.opened, t.closed, t.qty, t.entryFill ?? t.entry, t.exit
+            t.kind, typeof t.side === "string" ? t.side.trim().toUpperCase() : t.side, t.strategyId, t.opened, t.closed, t.qty, t.entryFill ?? t.entry, t.exit
           ]);
           if (seenOutcomeKeys.has(key)) return false;
           seenOutcomeKeys.add(key);
