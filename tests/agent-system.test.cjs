@@ -157,6 +157,21 @@ test("historical critic ignores incomplete or unknown research context categorie
  assert.equal(result.similarSamples,0);
 });
 
+test("historical critic excludes malformed net and impossible return records",()=>{
+ const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const invalid=[
+  {returnPct:-0.02},
+  {net:NaN,returnPct:-0.02},
+  {net:-1,returnPct:-1.2},
+  {net:"-1",returnPct:-0.02}
+ ].map(row=>({kind:"spot",strategyId:"EMA test",entryContext:context,...row}));
+ const valid={kind:"spot",strategyId:"EMA test",net:-1,returnPct:-0.01,entryContext:context};
+ const result=agents.criticAgent({id:"EMA test"},[...invalid,valid],"spot",{entryContext:context});
+ assert.equal(result.samples,1);
+ assert.equal(result.similarSamples,1);
+ assert.equal(result.similarLosses,1);
+});
+
 test("historical critic uses recent positive outcomes without false regime matches", () => {
   const history = Array.from({length:5}, (_, i) => ({
     kind:"spot", strategyId:"EMA test", returnPct:0.002, net:1,
