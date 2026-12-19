@@ -9,8 +9,14 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const price = n => Number.isFinite(Number(n)) ? "$" + Number(n).toLocaleString("en-US",{maximumFractionDigits:8}) : "—";
   const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("tr-TR") : "—";
+  function validClosedTrade(t) {
+    return !!t && typeof t==="object" && (t.kind==="spot"||t.kind==="futures") &&
+      (t.side==="LONG"||t.side==="SHORT") && typeof t.closed==="string" &&
+      t.closed.trim().length>0 && Number.isFinite(Date.parse(t.closed)) &&
+      typeof t.net==="number" && Number.isFinite(t.net);
+  }
   function stats(items, initialCapital = 100) {
-    const rows=(Array.isArray(items)?items:[]).filter(t=>Number.isFinite(Number(t.net)));
+    const rows=(Array.isArray(items)?items:[]).filter(validClosedTrade);
     const wins=rows.filter(t=>t.net>0),losses=rows.filter(t=>t.net<0),net=rows.reduce((s,t)=>s+Number(t.net),0);
     const winSum=wins.reduce((s,t)=>s+Number(t.net),0),lossSum=Math.abs(losses.reduce((s,t)=>s+Number(t.net),0));
     // Drawdown is measured against account equity, not against accumulated profit.
@@ -23,7 +29,7 @@
     $("remoteBotUpdated").textContent=date(data.lastRunAt);
     $("remoteBotEquity").textContent=money(metrics.equity??(Number(data.spot)+Number(data.futures)));
     $("remoteBotPnl").textContent=money(metrics.pnl??0);
-    $("remoteBotTrades").textContent=String(history.length);
+    $("remoteBotTrades").textContent=String(history.filter(validClosedTrade).length);
     $("remoteBotOpen").textContent=String(positions.length);
     $("spotBalance").textContent=money(data.spot);
     $("futuresBalance").textContent=money(data.futures);
@@ -98,7 +104,7 @@
     $("remoteHistory").innerHTML=history.length?history.map(t=>'<div class="trade-card"><div class="trade-head"><div><b>'+esc(t.symbol)+' · '+esc(t.side)+' · '+esc(String(t.kind||"").toUpperCase())+'</b><div class="note">'+date(t.opened)+' → '+date(t.closed)+' · '+esc(t.reason||"Kapanış nedeni yok")+'</div></div><b class="'+(Number(t.net)>=0?"green":"red")+'">'+money(t.net)+'<small>'+((Number(t.returnPct)||0)*100).toFixed(2)+'%</small></b></div><div class="detail-grid">'+[["Referans giriş",price(t.entry)],["Gerçekleşen giriş",price(t.entryFill??t.entry)],["Referans çıkış",price(t.exitReference??t.exit)],["Gerçekleşen çıkış",price(t.exit)],["Miktar",Number(t.qty||0).toPrecision(7)],["Nominal",money(t.notional)],["Brüt piyasa K/Z",money(t.gross)],["Komisyon",money(t.fees)],["Spread / kayma / etki",money(t.executionCosts||0)],["Fonlama",money(t.fundingPaid||0)],["Strateji",esc(t.strategyId||"Belirtilmemiş")]].map(x=>'<div class="detail"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("")+'</div><p class="note">'+esc(t.diagnosis||"İşlem sonrası analiz bulunmuyor.")+'</p></div>').join(""):'<div class="empty-state">Henüz kapanmış işlem yok.</div>';
     const s=stats(history,Number(data.initial)||100),pf=Number.isFinite(s.pf)?s.pf.toFixed(2):s.pf===Infinity?"∞":"—";
     const rows=[["Gerçekleşen net K/Z",money(s.net)],["Kapanan işlem",s.count],["Kazanan / kaybeden",s.wins+" / "+s.losses],["Kazanma oranı",(s.rate*100).toFixed(1)+"%"],["Toplam net K/Z",money(s.net)],["Toplam ücret",money(s.fees)],["Kâr faktörü",pf],["Ortalama kazanç",money(s.avgWin)],["Ortalama kayıp",money(-s.avgLoss)],["En iyi / en kötü",money(s.best)+" / "+money(s.worst)],["İşlem bazlı azami düşüş",(s.dd*100).toFixed(2)+"%"]];
-    const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history);
+    const strategyRows=window.CryptoBeastStrategy.summarizeStrategyOutcomes(history.filter(validClosedTrade));
     const proof=data.profitabilityEvidence||{status:"insufficient_data",reason:"İleri dönem kanıtı henüz oluşturulmadı",markets:{}};
     const marketProof=["spot","futures"].map(kind=>{const m=proof.markets&&proof.markets[kind]||{};return kind.toUpperCase()+": "+(m.trades||0)+" işlem · net "+money(m.net||0)+" · PF "+(Number.isFinite(m.profitFactor)?m.profitFactor.toFixed(2):m.profitFactor===Infinity?"∞":"—")+" · DD "+((m.drawdown||0)*100).toFixed(2)+"%";}).join("<br>");
     const proofHtml='<div class="detail" style="grid-column:1/-1"><small>İleri dönem kârlılık kanıtı · '+esc(proof.status||"bilinmiyor")+' · denetim zinciri '+(proof.audit&&proof.audit.valid?"geçerli":"doğrulanmadı")+'</small><b>'+esc(proof.reason||"")+'<br>'+marketProof+'<br>Denetlenen kayıt: '+((proof.audit&&proof.audit.records)||0)+'</b></div>';
