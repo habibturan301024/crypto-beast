@@ -29,6 +29,12 @@ test("service worker normalizes non-object push payloads before reading notifica
     "empty or whitespace-only push bodies must use a readable fallback message");
 });
 
+test("service worker activation survives failures while deleting old caches", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker,/keys\.filter\(k=>k\.startsWith\("crypto-beast-"\)&&k!==CACHE\)\.map\(k=>caches\.delete\(k\)\.catch\(\(\)=>false\)\)/,
+    "an old-cache deletion failure must not prevent clients.claim during activation");
+});
+
 test("service worker cache write failures do not create unhandled rejections", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
   assert.equal((worker.match(/caches\.open\(CACHE\)\.then\(c=>c\.put\(e\.request,copy\)\)\.catch\(\(\)=>\{\}\)/g)||[]).length,2,
@@ -252,7 +258,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v43";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v44";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
