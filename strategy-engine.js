@@ -622,6 +622,8 @@
       netReturn, profitFactor, maxDrawdown:maxDD, score, tradeDetails:trades };
   }
   function costStressTest(input, cfg, kind, options = {}) {
+    // Treat malformed public options as omitted configuration, matching backtest().
+    options = options && typeof options === "object" && !Array.isArray(options) ? options : {};
     const bars = normalizeBars(input);
     const fundingEvents = normalizeFundingEvents(options.fundingEvents);
     const baseFee = Number.isFinite(options.feeRate) && options.feeRate >= 0 ? options.feeRate : FEE;
