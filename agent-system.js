@@ -164,7 +164,13 @@
   if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
-  const trendStrength=fast&&slow?(fast-slow)/slow:0;
+  if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
+   return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
+    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
+  const trendStrength=(fast-slow)/slow;
+  if(!Number.isFinite(trendStrength))
+   return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
+    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const recent=a.slice(-15);
   let gains=0,losses=0;
   for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses-=d;}
