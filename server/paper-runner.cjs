@@ -566,12 +566,17 @@ function recordClose(s, p, price, reason, forcedFee = 0, exitCandleTime = null, 
   if(existingTrail.some(record=>record&&record.trade&&auditTradeSignature(record.trade)===auditTradeSignature(sliceTrade))) return null;
   const previous=p.realizedTotals||{notional:0,qty:0,margin:0,gross:0,realizedGross:0,fees:0,
     executionCosts:0,fundingPaid:0,net:0,exitQtyValue:0,exitReferenceQtyValue:0,executionCostBreakdown:{}};
+  const previousQty=Number(previous.qty)||0;
+  const previousExitQtyValue=Number.isFinite(previous.exitQtyValue)?previous.exitQtyValue:
+    (previousQty>0?previousQty*(p.entry+previous.realizedGross/(previousQty*direction)):0);
+  const previousExitReferenceQtyValue=Number.isFinite(previous.exitReferenceQtyValue)?previous.exitReferenceQtyValue:
+    (previousQty>0?previousQty*(benchmarkEntry+previous.gross/(previousQty*direction)):0);
   const totals={
     notional:previous.notional+closedNotional,qty:previous.qty+quantity,margin:previous.margin+allocatedInitialMargin,
     gross:previous.gross+gross,realizedGross:previous.realizedGross+realizedGross,fees:previous.fees+fees,
     executionCosts:previous.executionCosts+executionCosts,fundingPaid:previous.fundingPaid+fundingPaid,
-    net:previous.net+net,exitQtyValue:(previous.exitQtyValue||0)+exit*quantity,
-    exitReferenceQtyValue:(previous.exitReferenceQtyValue||0)+price*quantity,
+    net:previous.net+net,exitQtyValue:previousExitQtyValue+exit*quantity,
+    exitReferenceQtyValue:previousExitReferenceQtyValue+price*quantity,
     executionCostBreakdown:Object.fromEntries([...new Set([
       ...Object.keys(previous.executionCostBreakdown||{}),...Object.keys(executionCostBreakdown)
     ])].map(key=>[key,(Number(previous.executionCostBreakdown&&previous.executionCostBreakdown[key])||0)+
