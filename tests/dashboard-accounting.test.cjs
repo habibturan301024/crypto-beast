@@ -320,7 +320,7 @@ test("service worker prefers fresh navigation responses and uses the app shell o
   assert.ok(navigation, "navigation requests must have a dedicated network-first path");
   assert.ok(navigation[1].indexOf("fetch(e.request)") < navigation[1].indexOf('caches.match("./index.html")'),
     "online navigation must try the network before the offline shell");
-  assert.match(navigation[1], /catch\(\(\)=>caches\.match\("\.\/index\.html"\)\.catch\(\(\)=>undefined\),
+  assert.match(navigation[1], /catch\(\(\)=>caches\.match\("\.\/index\.html"\)\.catch\(\(\)=>undefined\)/,
     "offline shell lookup failures must resolve to a safe fallback");
   assert.match(worker, /caches\.match\(e\.request\)\.catch\(\(\)=>undefined\)\.then\(hit=>hit\|\|fetch\(e\.request\)/,
     "static same-origin assets should retain cache-first behavior");
