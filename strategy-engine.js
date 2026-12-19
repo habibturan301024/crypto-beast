@@ -329,9 +329,14 @@
         drawdown=Math.max(drawdown,peak>0?(peak-curve)/peak:0);
       }
       const profitFactor=losses?gains/losses:(gains?Infinity:0);
+      const aggregateValid=[net,gains,losses,curve,peak,drawdown].every(Number.isFinite)&&
+        (losses===0||Number.isFinite(profitFactor));
+      const integrityIssues=invalidRecords+(aggregateValid?0:1);
       const enough=rows.length>=minimumTrades&&elapsedDays>=minimumDays;
-      const passed=enough&&invalidRecords===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
-      markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords,net,profitFactor,drawdown,sampleReady:enough&&invalidRecords===0,passed};
+      const passed=enough&&integrityIssues===0&&net>0&&profitFactor>=minimumProfitFactor&&drawdown<=maximumDrawdown;
+      markets[kind]={trades:rows.length,candidateTrades:candidates.length,invalidRecords:integrityIssues,
+        net:Number.isFinite(net)?net:null,profitFactor,drawdown:Number.isFinite(drawdown)?drawdown:null,
+        sampleReady:enough&&integrityIssues===0,passed};
     }
     // Count every in-window record toward sample maturity, including malformed records.
     // Integrity failures then produce a failed result instead of being hidden as missing sample size.
