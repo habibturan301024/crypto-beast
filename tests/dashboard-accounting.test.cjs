@@ -182,6 +182,11 @@ test("dashboard performance aggregates fail closed on numeric overflow", () => {
   assert.ok(status.includes('Number.isFinite(s.dd)?(s.dd*100).toFixed(2)+"%":"—"'));
 });
 
+test("dashboard rejects closed trades with missing or blank symbols", () => {
+  assert.ok(status.includes('typeof t.symbol==="string" && t.symbol.trim().length>0'),
+    "closed trades without a usable symbol must not enter performance totals or history rendering");
+});
+
 test("dashboard rejects closed trades with malformed gross P/L metrics", () => {
   assert.ok(status.includes('t.gross===undefined || (typeof t.gross==="number" && Number.isFinite(t.gross))'));
 });
@@ -324,7 +329,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v54";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v55";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
