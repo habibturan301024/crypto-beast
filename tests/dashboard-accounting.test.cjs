@@ -129,4 +129,5 @@ test("background paper bot keeps write credentials only in the persistent state 
   assert.match(workflow, /^permissions:\s*\n\s+contents:\s*write\s*$/m);
   assert.match(workflow, /git push origin HEAD:refs\/heads\/bot-state/);
   assert.doesNotMatch(workflow, /git push origin (?:main|HEAD:refs\/heads\/main)\b/);
+  assert.match(workflow, /if:\s*github\.repository\s*==\s*['"]habibturan301024\/crypto-beast['"]/);
 });
