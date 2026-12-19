@@ -146,6 +146,16 @@ test("core CI workflows pin checkout and Node.js setup actions to immutable v5 c
   }
 });
 
+test("background paper bot uses a pinned Node.js 20 runtime", () => {
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "background-paper-bot.yml"), "utf8");
+  const setup = workflow.match(/- name: Set up Node\.js[\s\S]*?(?=\n      - name:|$)/);
+  assert.ok(setup, "background paper bot must configure Node.js explicitly");
+  assert.match(setup[0], /uses:\s*actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444\s+# v5/);
+  assert.match(setup[0], /node-version:\s*20\b/);
+  assert.ok(workflow.indexOf(setup[0]) < workflow.indexOf("- name: Run paper trading cycle"),
+    "Node.js must be configured before the paper cycle runs");
+});
+
 test("background paper bot serializes state updates without cancelling an active cycle", () => {
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "background-paper-bot.yml"), "utf8");
   assert.match(workflow, /^concurrency:\s*\n\s+group:\s*crypto-beast-background-paper\s*\n\s+cancel-in-progress:\s*false\s*$/m);
