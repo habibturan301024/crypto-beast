@@ -31,8 +31,8 @@ test("dashboard performance excludes malformed closed-trade records", () => {
 });
 
 test("dashboard history list excludes records rejected by performance validation", () => {
-  assert.match(status, /const validHistory=history\\.filter\\(validClosedTrade\\)/);
-  assert.match(status, /remoteHistory\\)\\.innerHTML=validHistory\\.length\\?validHistory\\.map/);
+  assert.match(status, /const validHistory=history\.filter\(validClosedTrade\)/);
+  assert.match(status, /remoteHistory\)\.innerHTML=validHistory\.length\?validHistory\.map/);
 });
 
 test("dashboard exposes recent audit entries and hash-chain metadata", () => {
