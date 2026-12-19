@@ -786,3 +786,20 @@ test("Futures liquidation penalty uses quantity times trigger reference price",(
  assert.equal(Paper.forcedLiquidationFee({...position,qty:0},80),NaN);
  assert.equal(Paper.forcedLiquidationFee(position,0),NaN);
 });
+
+test("funding settlement rejects accumulated overflow without advancing settlement cursor",()=>{
+ const position={fundingPaid:Number.MAX_VALUE,lastFundingTime:1000};
+ assert.throws(()=>Paper.applyFundingSettlement(position,Number.MAX_VALUE,2000),/overflow/i);
+ assert.equal(position.fundingPaid,Number.MAX_VALUE);
+ assert.equal(position.lastFundingTime,1000);
+});
+test("funding settlement validates prior balance and commits balance with cursor atomically",()=>{
+ const position={lastFundingTime:1000};
+ assert.equal(Paper.applyFundingSettlement(position,2,2000),2);
+ assert.equal(position.fundingPaid,2);
+ assert.equal(position.lastFundingTime,2000);
+ const invalid={fundingPaid:null,lastFundingTime:3000};
+ assert.throws(()=>Paper.applyFundingSettlement(invalid,1,4000),/accumulated funding/i);
+ assert.equal(invalid.fundingPaid,null);
+ assert.equal(invalid.lastFundingTime,3000);
+});
