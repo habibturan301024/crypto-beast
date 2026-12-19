@@ -30,6 +30,13 @@ test("dashboard performance excludes malformed closed-trade records", () => {
   assert.match(status, /history\.filter\(validClosedTrade\)/);
 });
 
+test("dashboard rejects closed trades with malformed optional cost and return metrics", () => {
+  assert.match(status, /t\.fees===undefined/);
+  assert.match(status, /t\.executionCosts===undefined/);
+  assert.match(status, /t\.fundingPaid===undefined/);
+  assert.match(status, /t\.returnPct===undefined/);
+});
+
 test("dashboard history list excludes records rejected by performance validation", () => {
   assert.match(status, /const validHistory=history\.filter\(validClosedTrade\)/);
   assert.match(status, /\$\("remoteHistory"\)\.innerHTML=validHistory\.length\?validHistory\.map/);
