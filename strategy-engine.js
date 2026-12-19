@@ -713,10 +713,11 @@
         })
         .slice(0, 20) : [];
       const learningAvgReturn = robustMean(outcomes.map(t => t.returnPct));
+      const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
-        ? Math.max(-5, Math.min(5, learningAvgReturn * 100)) : 0;
+        ? Math.max(-5, Math.min(5, learningAvgReturn * 100 * learningConfidence)) : 0;
       const lossPatternPenalty = historicalLearning.blockedPatterns.length * 2;
-      return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningAdjustment,
+      return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningConfidence, learningAdjustment,
         lossPatternPenalty, score:trainingStats.score + learningAdjustment - lossPatternPenalty };
     }).sort((a,b)=>b.score-a.score);
     const best = ranked[0];
