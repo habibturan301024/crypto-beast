@@ -11,7 +11,7 @@
   const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("tr-TR") : "—";
   function validClosedTrade(t) {
     return !!t && typeof t==="object" && (t.kind==="spot"||t.kind==="futures") &&
-      (t.side==="LONG"||t.side==="SHORT") && typeof t.closed==="string" &&
+      (t.side==="LONG"||t.side==="SHORT") && typeof t.symbol==="string" && t.symbol.trim().length>0 && typeof t.closed==="string" &&
       t.closed.trim().length>0 && Number.isFinite(Date.parse(t.closed)) &&
       typeof t.net==="number" && Number.isFinite(t.net) &&
       (t.gross===undefined || (typeof t.gross==="number" && Number.isFinite(t.gross))) &&
