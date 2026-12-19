@@ -608,7 +608,11 @@
   }
   function costStressTest(input, cfg, kind, options = {}) {
     const bars = normalizeBars(input);
-    const fundingEvents = Array.isArray(options.fundingEvents) ? options.fundingEvents : [];
+    const fundingEvents = Array.isArray(options.fundingEvents)
+      ? Array.from(new Map(options.fundingEvents
+        .filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
+        .map(event => [event.time, event])).values()).sort((a,b) => a.time - b.time)
+      : [];
     const baseFee = Number.isFinite(options.feeRate) && options.feeRate >= 0 ? options.feeRate : FEE;
     const baseSlip = Number.isFinite(options.slippageRate) && options.slippageRate >= 0 ? options.slippageRate : SLIP;
     const start = Number.isInteger(options.tradeStartIndex) ? options.tradeStartIndex : cfg.slow + 16;
