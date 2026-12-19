@@ -2379,6 +2379,44 @@ test("strategy learning loss-streak penalty scales predictably, resets on a win,
   }
 });
 
+test("strategy learning keeps spot and futures outcomes isolated", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const history = engine.configs.flatMap(config => [
+    ...Array.from({length:5}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,10,i+1)).toISOString()
+    })),
+    ...Array.from({length:5}, (_,i) => ({
+      kind:"spot", strategyId:config.id, returnPct:0.5,
+      closed:new Date(Date.UTC(2026,11,i+1)).toISOString()
+    }))
+  ]);
+  const futuresOnly = history.filter(trade => trade.kind === "futures");
+  const spotOnly = history.filter(trade => trade.kind === "spot");
+  const futuresWithSpotNoise = engine.analyze(closes, "futures", history);
+  const futuresBaseline = engine.analyze(closes, "futures", futuresOnly);
+  const spotWithFuturesNoise = engine.analyze(closes, "spot", history);
+  const spotBaseline = engine.analyze(closes, "spot", spotOnly);
+  for (const [actual, expected] of [
+    [futuresWithSpotNoise, futuresBaseline],
+    [spotWithFuturesNoise, spotBaseline]
+  ]) {
+    assert.equal(actual.ready, true);
+    assert.deepEqual(
+      actual.researchCandidates.map(c => ({
+        id:c.id, learningTrades:c.learningTrades, learningAvgReturn:c.learningAvgReturn,
+        learningAdjustment:c.learningAdjustment, recentLossStreak:c.recentLossStreak,
+        learningStreakPenalty:c.learningStreakPenalty, score:c.score
+      })),
+      expected.researchCandidates.map(c => ({
+        id:c.id, learningTrades:c.learningTrades, learningAvgReturn:c.learningAvgReturn,
+        learningAdjustment:c.learningAdjustment, recentLossStreak:c.recentLossStreak,
+        learningStreakPenalty:c.learningStreakPenalty, score:c.score
+      }))
+    );
+  }
+});
+
 test("strategy research ranking breaks equal scores deterministically by strategy id", () => {
   const closes = Array.from({length:1800}, () => 100);
   const first = engine.analyze(closes, "futures", []);
