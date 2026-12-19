@@ -193,7 +193,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
     assert.ok(iconPath.startsWith(root + path.sep), "icon path must remain inside the app root");
     assert.ok(fs.existsSync(iconPath), "declared app icon must exist");
     const svg = fs.readFileSync(iconPath, "utf8");
-    assert.match(svg, /^<svg\\s/);
+    assert.match(svg, /^<svg\s/);
     assert.match(svg, /viewBox="0 0 512 512"/);
     assert.ok(worker.includes(JSON.stringify(icon.src)), "offline precache must include the declared app icon");
   }
