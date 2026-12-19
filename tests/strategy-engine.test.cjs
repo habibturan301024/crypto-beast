@@ -299,6 +299,18 @@ test("market regime classification uses only the supplied trailing history", () 
   assert.equal(engine.classifyMarketRegime(flat),"range");
   assert.equal(engine.classifyMarketRegime([100,101]),"unknown");
 });
+test("signal confidence is bounded and penalizes RSI values near strategy limits", () => {
+  const config = {longMin:40,longMax:60,shortMin:40,shortMax:60};
+  assert.equal(engine.scoreSignalConfidence("LONG",50,config),1);
+  assert.equal(engine.scoreSignalConfidence("LONG",40,config),0.5);
+  assert.equal(engine.scoreSignalConfidence("SHORT",60,config),0.5);
+  assert.equal(engine.scoreSignalConfidence("LONG",39,config),null);
+  assert.equal(engine.scoreSignalConfidence("LONG",NaN,config),null);
+  assert.equal(engine.scoreSignalConfidence("BUY",50,config),null);
+  const range = {mode:"range",longRsiMax:48,shortRsiMin:52};
+  assert.ok(engine.scoreSignalConfidence("LONG",40,range) > engine.scoreSignalConfidence("LONG",47,range));
+});
+
 test("regime stability blocks the first candle after a market regime transition", () => {
   const stable = Array.from({length:120}, (_, i) => 100 + i * 0.2);
   assert.equal(engine.classifyMarketRegime(stable), "bull_trend");
