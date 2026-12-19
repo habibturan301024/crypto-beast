@@ -2513,5 +2513,5 @@ test("strategy learning excludes mathematically impossible returns below minus 1
   const result = engine.analyze(closes, "spot", history);
   const candidate = result.researchCandidates.find(item => item.id === config.id);
   assert.equal(candidate.learningTrades, 6);
-  assert.ok(Math.abs(candidate.learningAvgReturn - (-0.01 * 5 - 1) / 6) < 1e-12);
+  assert.ok(Math.abs(candidate.learningAvgReturn - (-0.01 * 5 - 0.04) / 6) < 1e-12);
 });
