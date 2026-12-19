@@ -283,6 +283,13 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
+test("risk profile blocks an isolated price shock diluted by the rolling window", () => {
+  const closes = Array.from({length: 21}, (_, i) => i === 10 ? 103 : 100);
+  const profile = engine.riskProfile(closes);
+  assert.equal(profile.ready, true);
+  assert.ok(profile.volatility <= 0.008);
+  assert.equal(profile.tooVolatile, true);
+});
 test("market regime classification uses only the supplied trailing history", () => {
   const rising=Array.from({length:120},(_,i)=>100+i*0.2);
   const falling=Array.from({length:120},(_,i)=>124-i*0.2);
