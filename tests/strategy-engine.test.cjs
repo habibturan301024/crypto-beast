@@ -483,7 +483,8 @@ test("paper runner persists regime diagnostics and dashboard reports regime cove
 });
 test("backtest sorts and validates funding events before settlement",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/const orderedFundingEvents = Array\.isArray\(fundingEvents\)[\s\S]*?\.sort\(\(a,b\) => a\.time - b\.time\)/);
+ assert.match(source,/const orderedFundingEvents = normalizeFundingEvents\(fundingEvents\)/);
+ assert.match(source,/function normalizeFundingEvents\(input\)[\s\S]*conflicts\.add\(event\.time\)[\s\S]*byTime\.delete\(time\)/);
  assert.match(source,/for \(const event of orderedFundingEvents\)/);
 });
 
@@ -1900,7 +1901,7 @@ test("futures cost approval fails closed without sufficient historical funding o
 });
 test("backtest resolves duplicate funding timestamps consistently with cost stress",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/const orderedFundingEvents = Array\.isArray\(fundingEvents\)[\s\S]*new Map\(fundingEvents[\s\S]*\.map\(event => \[event\.time, event\]\)/);
+ assert.match(source,/const orderedFundingEvents = normalizeFundingEvents\(fundingEvents\)/);
 });
 
 test("cost stress counts only valid unique funding observations",()=>{
