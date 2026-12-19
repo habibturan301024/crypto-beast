@@ -193,6 +193,22 @@
     const edgeDistance = Math.min(rsiValue - lower, upper - rsiValue);
     return Math.max(0, Math.min(1, 0.5 + 0.5 * edgeDistance / halfWidth));
   }
+  function normalizeFundingEvents(input) {
+    if (!Array.isArray(input)) return [];
+    const byTime = new Map();
+    const conflicts = new Set();
+    for (const event of input) {
+      if (!event || !Number.isFinite(event.time) || !Number.isFinite(event.rate)) continue;
+      if (byTime.has(event.time) && byTime.get(event.time).rate !== event.rate) {
+        conflicts.add(event.time);
+      } else if (!byTime.has(event.time)) {
+        byTime.set(event.time, event);
+      }
+    }
+    // Conflicting rates for one settlement timestamp are ambiguous; exclude that timestamp.
+    for (const time of conflicts) byTime.delete(time);
+    return [...byTime.values()].sort((a,b) => a.time - b.time);
+  }
   function normalizeBars(input) {
     const byTime = new Map();
     (Array.isArray(input) ? input : []).forEach((x, i) => {
@@ -514,11 +530,7 @@
     };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
     // Resolve duplicate funding timestamps deterministically, matching costStressTest.
-    const orderedFundingEvents = Array.isArray(fundingEvents)
-      ? [...new Map(fundingEvents
-        .filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
-        .map(event => [event.time, event])).values()].sort((a,b) => a.time - b.time)
-      : [];
+    const orderedFundingEvents = normalizeFundingEvents(fundingEvents);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
     function finish(exitRaw, reason, exitTime) {
@@ -610,11 +622,7 @@
   }
   function costStressTest(input, cfg, kind, options = {}) {
     const bars = normalizeBars(input);
-    const fundingEvents = Array.isArray(options.fundingEvents)
-      ? Array.from(new Map(options.fundingEvents
-        .filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
-        .map(event => [event.time, event])).values()).sort((a,b) => a.time - b.time)
-      : [];
+    const fundingEvents = normalizeFundingEvents(options.fundingEvents);
     const baseFee = Number.isFinite(options.feeRate) && options.feeRate >= 0 ? options.feeRate : FEE;
     const baseSlip = Number.isFinite(options.slippageRate) && options.slippageRate >= 0 ? options.slippageRate : SLIP;
     const start = Number.isInteger(options.tradeStartIndex) ? options.tradeStartIndex : cfg.slow + 16;
