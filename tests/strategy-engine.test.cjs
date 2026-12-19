@@ -2378,3 +2378,21 @@ test("strategy learning loss-streak penalty scales predictably, resets on a win,
     assert.equal(candidate.learningStreakPenalty, 0);
   }
 });
+
+test("strategy research ranking breaks equal scores deterministically by strategy id", () => {
+  const closes = Array.from({length:1800}, () => 100);
+  const first = engine.analyze(closes, "futures", []);
+  const second = engine.analyze(closes, "futures", []);
+  assert.equal(first.ready, true);
+  const ranking = first.researchCandidates;
+  assert.ok(ranking.length > 1);
+  assert.deepEqual(
+    ranking.map(candidate => ({id:candidate.id, score:candidate.score})),
+    second.researchCandidates.map(candidate => ({id:candidate.id, score:candidate.score}))
+  );
+  for (let i = 1; i < ranking.length; i++) {
+    if (ranking[i - 1].score === ranking[i].score) {
+      assert.ok(ranking[i - 1].id.localeCompare(ranking[i].id) <= 0);
+    }
+  }
+});
