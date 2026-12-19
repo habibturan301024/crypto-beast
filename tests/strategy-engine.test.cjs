@@ -673,6 +673,22 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const make=(closed)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(closed).toISOString()});
+  const inWindow=[make(start),...Array.from({length:98},(_,i)=>make(start+(i+1)*86400000)),make(now)];
+  const trades=[...inWindow,make(start-1),make(now+1)];
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(result.elapsedDays,90);
+  assert.equal(result.markets.spot.candidateTrades,100);
+  assert.equal(result.markets.spot.trades,100);
+  assert.equal(result.markets.spot.sampleReady,true);
+  const futureStart=engine.evaluateForwardEvidence(inWindow,new Date(now+1).toISOString(),now);
+  assert.equal(futureStart.elapsedDays,0);
+  assert.equal(futureStart.ready,false);
+  assert.equal(futureStart.status,"insufficient_data");
+});
+
 test("Futures forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
   const futures=Array.from({length:100},(_,i)=>({kind:"futures",positionClosed:true,net:0.8,returnPct:0.0008,
