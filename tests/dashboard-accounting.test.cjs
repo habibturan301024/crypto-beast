@@ -182,8 +182,14 @@ test("background paper bot keeps write credentials only in the persistent state 
     "both background bot checkouts must pin the reviewed immutable actions/checkout v5 commit");
 });
 
-test("service worker serves the offline app shell only for navigation requests", () => {
+test("service worker prefers fresh navigation responses and uses the app shell only offline", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /catch\(\(\)=>e\.request\.mode==="navigate"\?caches\.match\("\.\/index\.html"\):Response\.error\(\)\)/);
-  assert.doesNotMatch(worker, /catch\(\(\)=>caches\.match\("\.\/index\.html"\)\)/);
+  const navigation = worker.match(/if\(e\.request\.mode==="navigate"\)\{([\s\S]*?)\n \}/);
+  assert.ok(navigation, "navigation requests must have a dedicated network-first path");
+  assert.ok(navigation[1].indexOf("fetch(e.request)") < navigation[1].indexOf('caches.match("./index.html")'),
+    "online navigation must try the network before the offline shell");
+  assert.match(navigation[1], /catch\(\(\)=>caches\.match\("\.\/index\.html"\)/);
+  assert.match(worker, /caches\.match\(e\.request\)\.then\(hit=>hit\|\|fetch\(e\.request\)/,
+    "static same-origin assets should retain cache-first behavior");
+  assert.doesNotMatch(worker, /catch\(\(\)=>caches\.match\("\.\/index\.html"\)\)\);\n\}\);/);
 });
