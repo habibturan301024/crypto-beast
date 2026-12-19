@@ -274,14 +274,18 @@ function correlation(a,b){
   for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
   return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
 }
+function legacyPositionRiskCash(p){
+  if(!p||!Number.isFinite(p.qty)||p.qty<=0||!Number.isFinite(p.entry)||p.entry<=0||
+     !Number.isFinite(p.stop)||p.stop<=0)return NaN;
+  // Older persisted positions lack a stored budget; include a two-sided fee/slippage reserve.
+  return p.qty*(Math.abs(p.entry-p.stop)+p.entry*2*(FEE+SLIP));
+}
 function aggregateOpenRiskCash(s){
   if(!s||!Array.isArray(s.positions))return Infinity;
   return s.positions.reduce((sum,p)=>{
     if(!p||typeof p!=="object")return Infinity;
     const risk=Object.prototype.hasOwnProperty.call(p,"riskBudgetCash")
-      ? p.riskBudgetCash
-      : (Number.isFinite(p.qty)&&p.qty>0&&Number.isFinite(p.entry)&&p.entry>0&&
-         Number.isFinite(p.stop)&&p.stop>0?p.qty*Math.abs(p.entry-p.stop):NaN);
+      ? p.riskBudgetCash : legacyPositionRiskCash(p);
     if(!Number.isFinite(risk)||risk<0)return Infinity;
     const total=sum+risk;
     return Number.isFinite(total)?total:Infinity;
@@ -298,9 +302,7 @@ function correlatedRisk(s,kind,symbol,bars,side){
     if(!Number.isFinite(corr))return Infinity;
     if(corr<0.85)return sum;
     const risk=Object.prototype.hasOwnProperty.call(p,"riskBudgetCash")
-      ? p.riskBudgetCash
-      : (Number.isFinite(p.qty)&&p.qty>0&&Number.isFinite(p.entry)&&p.entry>0&&
-         Number.isFinite(p.stop)&&p.stop>0?p.qty*Math.abs(p.entry-p.stop):NaN);
+      ? p.riskBudgetCash : legacyPositionRiskCash(p);
     if(!Number.isFinite(risk)||risk<0)return Infinity;
     const total=sum+risk;
     return Number.isFinite(total)?total:Infinity;
@@ -1100,4 +1102,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
