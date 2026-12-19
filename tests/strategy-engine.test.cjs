@@ -720,10 +720,10 @@ test("forward evidence normalizes whitespace around position IDs before duplicat
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
   const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
     net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.9).toISOString()}));
-  trades[0]={...trades[0],positionId:"  spot-0  "};
-  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
-  assert.equal(result.markets.spot.candidateTrades,100);
-  assert.equal(result.markets.spot.trades,99);
+  const paddedDuplicate={...trades[0],positionId:"  spot-0  "};
+  const result=engine.evaluateForwardEvidence([...trades,paddedDuplicate],new Date(start).toISOString(),now);
+  assert.equal(result.markets.spot.candidateTrades,101);
+  assert.equal(result.markets.spot.trades,100);
   assert.equal(result.markets.spot.invalidRecords,1);
   assert.equal(result.markets.spot.sampleReady,false);
   assert.equal(result.status,"insufficient_data");
