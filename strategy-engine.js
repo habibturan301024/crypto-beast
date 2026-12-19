@@ -331,12 +331,27 @@
       };
       const realizedStateValid=t=>!Object.prototype.hasOwnProperty.call(t,"unrealized")||
         (isFiniteEvidenceNumber(t.unrealized)&&Math.abs(Number(t.unrealized))<=1e-10);
+      const closeExecutionValid=t=>{
+        const priceFields=["entry","entryFill","exitReference","exit","qty"];
+        if(!priceFields.some(field=>Object.prototype.hasOwnProperty.call(t,field)))return true;
+        if(!priceFields.every(field=>isFiniteEvidenceNumber(t[field]))||
+          !["LONG","SHORT"].includes(t.side)||priceFields.some(field=>Number(t[field])<=0))return false;
+        const openedAt=Date.parse(t.opened||""),closedAt=Date.parse(t.closed||"");
+        if(!Number.isFinite(openedAt)||!Number.isFinite(closedAt)||closedAt<=openedAt)return false;
+        const direction=t.side==="LONG"?1:-1;
+        const expectedRealized=(Number(t.exit)-Number(t.entryFill))*Number(t.qty)*direction;
+        const expectedGross=(Number(t.exitReference)-Number(t.entry))*Number(t.qty)*direction;
+        const closeTolerance=1e-8*Math.max(1,Math.abs(expectedRealized),Math.abs(expectedGross));
+        return isFiniteEvidenceNumber(t.realizedGross)&&
+          Math.abs(Number(t.realizedGross)-expectedRealized)<=closeTolerance&&
+          Math.abs(Number(t.gross)-expectedGross)<=closeTolerance;
+      };
       const invalidRecords=candidates.filter(t=>duplicates.has(t)||!Number.isFinite(Date.parse(t.closed||""))||
         !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1||
-        !realizedStateValid(t)||!costLedgerValid(t)).length;
+        !realizedStateValid(t)||!closeExecutionValid(t)||!costLedgerValid(t)).length;
       const rows=candidates.filter(t=>!duplicates.has(t)&&Number.isFinite(Date.parse(t.closed||""))&&
         isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1&&
-        realizedStateValid(t)&&costLedgerValid(t))
+        realizedStateValid(t)&&closeExecutionValid(t)&&costLedgerValid(t))
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)||
           (a.positionId?String(a.positionId):JSON.stringify([a.kind,a.symbol,a.side,a.opened,a.closed,a.net,a.returnPct]))
             .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
