@@ -689,3 +689,18 @@ test("realized net P&L reconciles benchmark gross, fill gross and every cost com
     }
   }
 });
+
+
+test("paper evidence metrics count only explicitly closed history records",()=>{
+  const metrics=Paper.summarizeClosedHistory([
+    {positionClosed:true,net:2},
+    {positionClosed:false,net:100},
+    {net:50},
+    null,
+    {positionClosed:true,net:-1}
+  ]);
+  assert.equal(metrics.closedTrades,2);
+  assert.equal(metrics.winRate,0.5);
+  assert.deepEqual(Paper.summarizeClosedHistory([{positionClosed:false,net:5},{net:3}]),
+    {closedTrades:0,winRate:0});
+});
