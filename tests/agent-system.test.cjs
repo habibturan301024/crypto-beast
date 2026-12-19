@@ -143,6 +143,20 @@ test("historical critic vetoes repeated losses in the same market regime", () =>
   assert.equal(result.similarLosses, 4);
 });
 
+test("historical critic ignores incomplete or unknown research context categories",()=>{
+ const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const malformed=[
+  {side:"LONG",trendBucket:"weak",volatilityBucket:"normal"},
+  {side:"LONG",trendBucket:"unknown",volatilityBucket:"normal",rsiBucket:"mid"},
+  {side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid",valid:false},
+  {side:"BUY",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ ];
+ const history=malformed.map(entryContext=>({kind:"spot",strategyId:"EMA test",returnPct:-0.01,net:-1,entryContext}));
+ const result=agents.criticAgent({id:"EMA test"},history,"spot",{entryContext:context});
+ assert.equal(result.ok,true);
+ assert.equal(result.similarSamples,0);
+});
+
 test("historical critic uses recent positive outcomes without false regime matches", () => {
   const history = Array.from({length:5}, (_, i) => ({
     kind:"spot", strategyId:"EMA test", returnPct:0.002, net:1,
