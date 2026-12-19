@@ -10,6 +10,7 @@ const Agents = require("../agent-system.js");
 
 const SYMBOLS = ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","AVAXUSDT","DOTUSDT","LINKUSDT","LTCUSDT","TRXUSDT","BCHUSDT","SUIUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","FILUSDT","ATOMUSDT","ETCUSDT","UNIUSDT","AAVEUSDT","ICPUSDT","INJUSDT","TONUSDT","SHIBUSDT","PEPEUSDT","POLUSDT","XLMUSDT"];
 const FEE = 0.001, SLIP = 0.0003, RISK = 0.0035, DAILY_STOP = 0.015, MAX_OPEN_RISK = 0.0105;
+const MAX_DAILY_TRADES = 10;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
@@ -454,6 +455,7 @@ function riskReason(s) {
   const loss = dailyLossFraction(s);
   if (!Number.isFinite(loss)) return "Günlük risk referansı geçersiz; yeni girişler durduruldu";
   if (loss >= DAILY_STOP) return "Günlük %1,5 sanal zarar sınırı";
+  if (tradeCount(s) >= MAX_DAILY_TRADES) return "Günlük 10 sanal işlem sınırı";
   if (lossStreak(s) >= 2) return "Günlük 2 ardışık zarar sonrası yeni girişler durduruldu";
   return null;
 }
