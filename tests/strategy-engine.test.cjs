@@ -2324,6 +2324,15 @@ test("correlated open risk fails closed when an open position has an unknown dir
  assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"SHORT"),Infinity);
 });
 
+test("correlated open risk does not count duplicate candle timestamps as independent samples",()=>{
+ const Paper=require("../server/paper-runner.cjs");
+ const bars=Array.from({length:40},(_,i)=>({time:Math.floor(i/4)*300000,close:100+i}));
+ const other=Array.from({length:40},(_,i)=>({time:Math.floor(i/4)*300000,close:200+i*2}));
+ const state={positions:[{kind:"spot",symbol:"ETHUSDT",side:"LONG",riskBudgetCash:2}],
+  ohlc:{"spot:ETHUSDT":other}};
+ assert.equal(Paper.correlatedRisk(state,"spot","BTCUSDT",bars,"LONG"),Infinity);
+});
+
 
 test("paper runner blocks new entries after the daily paper-trade limit",()=>{
  const Paper=require("../server/paper-runner.cjs");
