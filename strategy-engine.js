@@ -513,9 +513,11 @@
       return Math.max(0, spread / 2 + impact);
     };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
+    // Resolve duplicate funding timestamps deterministically, matching costStressTest.
     const orderedFundingEvents = Array.isArray(fundingEvents)
-      ? fundingEvents.filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
-        .sort((a,b) => a.time - b.time)
+      ? [...new Map(fundingEvents
+        .filter(event => event && Number.isFinite(event.time) && Number.isFinite(event.rate))
+        .map(event => [event.time, event])).values()].sort((a,b) => a.time - b.time)
       : [];
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
