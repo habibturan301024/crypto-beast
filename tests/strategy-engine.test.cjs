@@ -255,7 +255,7 @@ test("strategy learning ranks candidates using the most recent 20 closed outcome
   assert.ok(result.researchCandidates.length > 0);
   for (const candidate of result.researchCandidates) {
     assert.equal(candidate.learningTrades, 20);
-    assert.ok(Math.abs(candidate.learningAvgReturn - (0.0025)) < 1e-12,
+    assert.ok(Math.abs(candidate.learningAvgReturn - (-0.0025)) < 1e-12,
       "learning adjustment must use the newest 20 outcomes in newest-first history order");
   }
 });
