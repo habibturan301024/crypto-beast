@@ -514,6 +514,7 @@
         "Gerçek piyasa kârlılığı henüz kanıtlanamaz: en az 90 gün ve hem Spot hem Futures için 100 kapanmış işlem gerekli"};
   }
   function backtest(input, cfg, kind, tradeStartIndex = cfg.slow + 16, fundingEvents = [], costOptions = {}) {
+    costOptions = costOptions && typeof costOptions === "object" && !Array.isArray(costOptions) ? costOptions : {};
     const feeRate = Number.isFinite(costOptions.feeRate) && costOptions.feeRate >= 0 ? costOptions.feeRate : FEE;
     const slippageRate = Number.isFinite(costOptions.slippageRate) && costOptions.slippageRate >= 0 ? costOptions.slippageRate : SLIP;
     const configuredSpreadRate = Number.isFinite(costOptions.spreadRate) && costOptions.spreadRate >= 0 ? costOptions.spreadRate : 0;
