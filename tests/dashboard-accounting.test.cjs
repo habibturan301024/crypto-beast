@@ -50,6 +50,10 @@ test("dashboard exposes recent audit entries and hash-chain metadata", () => {
 });
 
 
+test("dashboard accounting totals exclude malformed closed trades", () => {
+  assert.match(status, /allHistory\\.filter\\(trade=>validClosedTrade\\(trade\\)&&trade\\.kind===kind\\)/);
+});
+
 test("dashboard reports Spot and Futures accounting evidence independently", () => {
   assert.match(status, /marketAccounting/);
   assert.match(status, /allHistory\.filter\(trade=>trade&&trade\.kind===kind\)/);
