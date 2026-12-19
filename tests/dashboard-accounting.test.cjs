@@ -10,6 +10,14 @@ const statusPath = path.join(root, "server-status.js");
 const status = fs.readFileSync(statusPath, "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
+test("dashboard keeps compact, overflow-safe layout on narrow mobile screens", () => {
+  assert.match(html, /name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/);
+  assert.match(html, /@media\(max-width:480px\)/);
+  assert.match(html, /\.metric strong\{font-size:clamp\(17px,5vw,21px\);overflow-wrap:anywhere\}/);
+  assert.match(html, /\.trade-head>b\{white-space:normal;text-align:right\}/);
+  assert.match(html, /body\{padding-left:10px;padding-right:10px\}/);
+});
+
 test("dashboard accounting panel script parses and is mounted", () => {
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", statusPath]));
   assert.match(html, /id="accountingReconciliation"/);
