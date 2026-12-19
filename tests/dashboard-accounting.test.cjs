@@ -118,6 +118,19 @@ test("core validation workflows explicitly use read-only repository permissions"
 });
 
 
+test("core CI jobs have explicit bounded execution timeouts", () => {
+  const expected = [
+    ["node-tests.yml", 10],
+    ["strategy-engine.yml", 10],
+    ["pull-request-validation.yml", 5]
+  ];
+  for (const [file, minutes] of expected) {
+    const workflow = fs.readFileSync(path.join(root, ".github", "workflows", file), "utf8");
+    assert.match(workflow, new RegExp("^jobs:\\s*\\n\\s+test:\\s*\\n(?:.*\\n)*?\\s+timeout-minutes:\\s*" + minutes + "\\s*$", "m"),
+      file + " must retain its explicit " + minutes + "-minute job timeout");
+  }
+});
+
 test("core CI workflows pin checkout and Node.js setup actions to immutable v5 commits", () => {
   const expected = [
     ["node-tests.yml", "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"],
