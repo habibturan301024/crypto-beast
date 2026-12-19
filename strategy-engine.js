@@ -809,8 +809,12 @@
   }
 
   function aggregateWalkForwardMetrics(folds) {
+    // An empty or malformed fold collection is missing validation evidence, not a zero-return result.
+    if (!Array.isArray(folds) || folds.length === 0) {
+      return { valid:false, compoundedReturn:null, maxDrawdown:null };
+    }
     let equity = 1, peak = 1, maxDrawdown = 0;
-    for (const fold of Array.isArray(folds) ? folds : []) {
+    for (const fold of folds) {
       if (!fold || !Number.isFinite(fold.validationReturn) || fold.validationReturn <= -1 ||
           !Number.isFinite(fold.validationDrawdown) || fold.validationDrawdown < 0 || fold.validationDrawdown >= 1) {
         return { valid:false, compoundedReturn:null, maxDrawdown:null };
