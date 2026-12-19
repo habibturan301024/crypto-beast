@@ -726,7 +726,7 @@
       return { cfg, trainingStats, historicalLearning, learningTrades:outcomes.length, learningAvgReturn, learningConfidence,
         learningAdjustment, recentLossStreak, learningStreakPenalty,
         lossPatternPenalty, score:trainingStats.score + learningAdjustment - learningStreakPenalty - lossPatternPenalty };
-    }).sort((a,b)=>b.score-a.score);
+    }).sort((a,b)=>b.score-a.score || a.cfg.id.localeCompare(b.cfg.id));
     const best = ranked[0];
     const hasTrainingEvidence = Number.isFinite(best.score) && best.trainingStats.trades >= MIN_TRAINING_TRADES &&
       best.trainingStats.netReturn > 0.001 && best.trainingStats.profitFactor >= 1.15 && best.trainingStats.maxDrawdown <= 0.04;
