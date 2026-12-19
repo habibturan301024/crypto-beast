@@ -270,6 +270,18 @@ test("performance analyst vetoes mature negative, high-drawdown, and malformed s
  assert.equal(invalid.invalidRecords,1);
 });
 
+test("performance analyst rejects numeric overflow in compounded research returns",()=>{
+ const decision={id:"overflow-A"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"spot",strategyId:decision.id,net:1,returnPct:i<2?Number.MAX_VALUE:0,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,trades,"spot");
+ assert.equal(result.ok,false);
+ assert.equal(result.ready,false);
+ assert.match(result.reason,/taşma/);
+});
+
 test("performance analyst accepts mature positive paper outcomes within risk limits",()=>{
  const decision={id:"trend-B"};
  const trades=Array.from({length:10},(_,i)=>({
