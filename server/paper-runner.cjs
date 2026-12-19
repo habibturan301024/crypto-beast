@@ -292,6 +292,7 @@ function aggregateOpenRiskCash(s){
   },0);
 }
 function openRiskCashPercent(s){
+  // Infinity is intentional: the agent risk gate must reject unmeasurable exposure.
   const totalRisk=aggregateOpenRiskCash(s);
   const totalEquity=equity(s);
   return Number.isFinite(totalRisk)&&Number.isFinite(totalEquity)&&totalEquity>0
