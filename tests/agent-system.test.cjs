@@ -165,11 +165,11 @@ test("historical critic excludes malformed net and impossible return records",()
   {net:-1,returnPct:-1.2},
   {net:"-1",returnPct:-0.02}
  ].map(row=>({kind:"spot",strategyId:"EMA test",entryContext:context,...row}));
- const valid={kind:"spot",strategyId:"EMA test",net:-1,returnPct:-0.01,entryContext:context};
- const result=agents.criticAgent({id:"EMA test"},[...invalid,valid],"spot",{entryContext:context});
- assert.equal(result.samples,1);
- assert.equal(result.similarSamples,1);
- assert.equal(result.similarLosses,1);
+ const valid=Array.from({length:4},()=>({kind:"spot",strategyId:"EMA test",net:-1,returnPct:-0.01,entryContext:context}));
+ const result=agents.criticAgent({id:"EMA test"},[...invalid,...valid],"spot",{entryContext:context});
+ assert.equal(result.samples,4);
+ assert.equal(result.similarSamples,4);
+ assert.equal(result.similarLosses,4);
 });
 
 test("historical critic uses recent positive outcomes without false regime matches", () => {
