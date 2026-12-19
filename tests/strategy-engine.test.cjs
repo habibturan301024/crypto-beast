@@ -716,6 +716,18 @@ test("forward evidence sorts timestamps and rejects duplicate position records",
   assert.equal(rejected.status,"insufficient_data");
 });
 
+test("forward evidence normalizes whitespace around position IDs before duplicate checks",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
+    net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.9).toISOString()}));
+  trades[0]={...trades[0],positionId:"  spot-0  "};
+  const result=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(result.markets.spot.candidateTrades,100);
+  assert.equal(result.markets.spot.trades,99);
+  assert.equal(result.markets.spot.invalidRecords,1);
+  assert.equal(result.markets.spot.sampleReady,false);
+  assert.equal(result.status,"insufficient_data");
+});
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
   const make=(closed)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(closed).toISOString()});
