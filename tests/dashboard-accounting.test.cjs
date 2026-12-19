@@ -200,9 +200,9 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 });
 
 test("PWA service worker registration is limited to secure contexts", () => {
-  assert.match(html, /"serviceWorker"\\s+in navigator\\s+&&\\s+isSecureContext/);
-  assert.match(html, /navigator\\.serviceWorker\\.register\\("\.\\/sw\\.js"\\)\\.catch\\(\\(\\)=>\\{\\}\\)/);
-  assert.doesNotMatch(html, /location\\.protocol\\.startsWith\\("http"\\)/,
+  assert.ok(html.includes('"serviceWorker" in navigator && isSecureContext'));
+  assert.ok(html.includes('navigator.serviceWorker.register("./sw.js").catch(()=>{})'));
+  assert.ok(!html.includes('location.protocol.startsWith("http")'),
     "an HTTP URL alone must not be treated as a secure context");
 });
 
