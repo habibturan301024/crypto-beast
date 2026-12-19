@@ -183,6 +183,7 @@
  }
  function criticAgent(decision,history,kind,context){
   if(!decision||!decision.id)return {name:"Hata öğrenme ajanı",ok:false,reason:"Değerlendirilecek strateji yok"};
+  // Only closed paper outcomes may influence historical loss research.
   const all=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false&&Number.isFinite(t.net)&&Number.isFinite(t.returnPct)&&t.returnPct>-1);
   const outcomes=all.slice(0,30);
   const avg=outcomes.length?outcomes.reduce((sum,t)=>sum+t.returnPct,0)/outcomes.length:0;
