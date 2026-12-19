@@ -1976,7 +1976,7 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
     kind,positionId:kind+"-close-"+i,positionClosed:true,side:"LONG",
     entry:100,entryFill:101,exitReference:110,exit:109,qty:1,
-    gross:10,realizedGross:8,fees:0.1,executionCosts:0,fundingPaid:0,notional:10000,net:9.9,returnPct:0.00099,
+    gross:10,realizedGross:8,fees:0.1,executionCosts:0,fundingPaid:0,notional:100,net:9.9,returnPct:0.099,
     opened:new Date(start+i*86400000*0.9).toISOString(),
     closed:new Date(start+i*86400000*0.9+60000).toISOString()
   });
@@ -1984,6 +1984,13 @@ test("forward evidence reconciles close prices and timestamps for Spot and Futur
   assert.equal(clean.status,"passed");
   assert.equal(clean.markets.spot.invalidRecords,0);
   assert.equal(clean.markets.futures.invalidRecords,0);
+  const mismatchedNotional=trades.map(t=>t.kind==="futures"&&t.positionId==="futures-close-1"
+    ?{...t,notional:10000}:t);
+  const badSize=engine.evaluateForwardEvidence(mismatchedNotional,new Date(start).toISOString(),now);
+  assert.equal(badSize.markets.spot.invalidRecords,0);
+  assert.equal(badSize.markets.spot.trades,100);
+  assert.equal(badSize.markets.futures.invalidRecords,1);
+  assert.equal(badSize.markets.futures.trades,99);
   const corrupted=trades.map(t=>t.kind==="futures"&&t.positionId==="futures-close-0"
     ?{...t,exit:120}:t);
   const rejected=engine.evaluateForwardEvidence(corrupted,new Date(start).toISOString(),now);
