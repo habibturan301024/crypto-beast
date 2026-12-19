@@ -2344,3 +2344,37 @@ test("strategy learning applies a bounded penalty for a sustained recent loss st
     assert.equal(candidate.learningStreakPenalty, 3);
   }
 });
+
+
+test("strategy learning loss-streak penalty scales predictably, resets on a win, and stays capped", () => {
+  const closes = Array.from({length:1800}, (_,i) => 100 + Math.sin(i / 8) * 2 + i * 0.01);
+  const makeHistory = (streak, leadingWin = false) => engine.configs.flatMap(config => [
+    ...(leadingWin ? [{
+      kind:"futures", strategyId:config.id, returnPct:0.01,
+      closed:new Date(Date.UTC(2026,11,21)).toISOString()
+    }] : []),
+    ...Array.from({length:20 - streak - (leadingWin ? 1 : 0)}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:0.01,
+      closed:new Date(Date.UTC(2026,10,i+1)).toISOString()
+    })),
+    ...Array.from({length:streak}, (_,i) => ({
+      kind:"futures", strategyId:config.id, returnPct:-0.01,
+      closed:new Date(Date.UTC(2026,11,i+1)).toISOString()
+    }))
+  ]);
+  const expected = new Map([[0,0],[2,0],[3,0.5],[4,1],[8,3],[20,3]]);
+  for (const [streak, penalty] of expected) {
+    const result = engine.analyze(closes, "futures", makeHistory(streak));
+    assert.equal(result.ready, true);
+    for (const candidate of result.researchCandidates) {
+      assert.equal(candidate.recentLossStreak, streak);
+      assert.equal(candidate.learningStreakPenalty, penalty);
+    }
+  }
+  const reset = engine.analyze(closes, "futures", makeHistory(4, true));
+  assert.equal(reset.ready, true);
+  for (const candidate of reset.researchCandidates) {
+    assert.equal(candidate.recentLossStreak, 0);
+    assert.equal(candidate.learningStreakPenalty, 0);
+  }
+});
