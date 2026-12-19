@@ -182,6 +182,18 @@ test("background paper bot keeps write credentials only in the persistent state 
     "both background bot checkouts must pin the reviewed immutable actions/checkout v5 commit");
 });
 
+test("PWA manifest declares a stable application identity within its scope", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
+  assert.equal(manifest.id, "./");
+  const scope = new URL(manifest.scope, "https://crypto-beast.example/app/");
+  const identity = new URL(manifest.id, "https://crypto-beast.example/app/");
+  const start = new URL(manifest.start_url, "https://crypto-beast.example/app/");
+  assert.equal(identity.origin, scope.origin);
+  assert.ok(identity.pathname.startsWith(scope.pathname), "application identity must remain inside its declared scope");
+  assert.ok(start.pathname.startsWith(scope.pathname), "start URL must remain inside its declared scope");
+  assert.equal(manifest.display, "standalone");
+});
+
 test("service worker prefers fresh navigation responses and uses the app shell only offline", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
   const navigation = worker.match(/if\(e\.request\.mode==="navigate"\)\{([\s\S]*?)\n \}/);
