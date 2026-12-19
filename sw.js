@@ -1,4 +1,4 @@
-const CACHE="crypto-beast-v38";
+const CACHE="crypto-beast-v39";
 const FILES=["./","./index.html","./server-status.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("crypto-beast-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
@@ -36,7 +36,7 @@ self.addEventListener("notificationclick",event=>{
  try{const parsed=new URL(requested,self.location.origin);if(parsed.origin===self.location.origin)target=parsed.href;}catch(_){}
  event.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(windows=>{
   const existing=windows.find(client=>new URL(client.url).origin===self.location.origin);
-  if(existing)return existing.navigate(target).then(()=>existing.focus());
+  if(existing)return existing.navigate(target).then(()=>existing.focus()).catch(()=>clients.openWindow(target));
   return clients.openWindow(target);
  }));
 });
