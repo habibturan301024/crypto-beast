@@ -315,10 +315,25 @@
         if(seenRecords.has(identity))duplicates.add(trade);
         else seenRecords.add(identity);
       }
+      const costFields=["gross","fees","executionCosts","fundingPaid"];
+      const costLedgerValid=t=>{
+        const hasBreakdown=costFields.some(field=>Object.prototype.hasOwnProperty.call(t,field));
+        if(!hasBreakdown)return true; // Legacy records without a cost ledger remain readable.
+        if(!costFields.every(field=>isFiniteEvidenceNumber(t[field])))return false;
+        const gross=Number(t.gross),fees=Number(t.fees),executionCosts=Number(t.executionCosts);
+        const fundingPaid=Number(t.fundingPaid),net=Number(t.net),notional=Number(t.notional);
+        if(fees<0||executionCosts<0||!isFiniteEvidenceNumber(t.notional)||notional<=0)return false;
+        const ledgerNet=gross-fees-executionCosts-fundingPaid;
+        const tolerance=1e-8*Math.max(1,Math.abs(ledgerNet),Math.abs(net));
+        // Liquidation records may cap losses below the raw ledger result, but never exceed it.
+        return Number.isFinite(ledgerNet)&&net<=ledgerNet+tolerance&&
+          Math.abs(Number(t.returnPct)-net/notional)<=1e-8*Math.max(1,Math.abs(net/notional));
+      };
       const invalidRecords=candidates.filter(t=>duplicates.has(t)||!Number.isFinite(Date.parse(t.closed||""))||
-        !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
+        !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1||
+        !costLedgerValid(t)).length;
       const rows=candidates.filter(t=>!duplicates.has(t)&&Number.isFinite(Date.parse(t.closed||""))&&
-        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1)
+        isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1&&costLedgerValid(t))
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)||
           (a.positionId?String(a.positionId):JSON.stringify([a.kind,a.symbol,a.side,a.opened,a.closed,a.net,a.returnPct]))
             .localeCompare(b.positionId?String(b.positionId):JSON.stringify([b.kind,b.symbol,b.side,b.opened,b.closed,b.net,b.returnPct])));
