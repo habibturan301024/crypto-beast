@@ -673,6 +673,23 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("forward evidence sorts timestamps and rejects duplicate position records",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
+    net:1,returnPct:0.001,closed:new Date(start+(99-i)*86400000/2).toISOString()}));
+  const ordered=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(ordered.markets.spot.trades,100);
+  assert.equal(ordered.markets.spot.invalidRecords,0);
+  const duplicate={...trades[0],closed:trades[0].closed};
+  const withDuplicate=[...trades.slice(1),trades[0],duplicate];
+  const rejected=engine.evaluateForwardEvidence(withDuplicate,new Date(start).toISOString(),now);
+  assert.equal(rejected.markets.spot.candidateTrades,101);
+  assert.equal(rejected.markets.spot.trades,99);
+  assert.equal(rejected.markets.spot.invalidRecords,2);
+  assert.equal(rejected.markets.spot.sampleReady,false);
+  assert.equal(rejected.status,"insufficient_data");
+});
+
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
   const make=(closed)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(closed).toISOString()});
