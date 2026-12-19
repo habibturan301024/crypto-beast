@@ -182,6 +182,23 @@ test("background paper bot keeps write credentials only in the persistent state 
     "both background bot checkouts must pin the reviewed immutable actions/checkout v5 commit");
 });
 
+test("PWA manifest icon exists, is an SVG, and is included in the offline app shell", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, "manifest must declare an app icon");
+  for (const icon of manifest.icons) {
+    assert.equal(typeof icon.src, "string");
+    assert.equal(icon.type, "image/svg+xml");
+    const iconPath = path.resolve(root, icon.src);
+    assert.ok(iconPath.startsWith(root + path.sep), "icon path must remain inside the app root");
+    assert.ok(fs.existsSync(iconPath), "declared app icon must exist");
+    const svg = fs.readFileSync(iconPath, "utf8");
+    assert.match(svg, /^<svg\\s/);
+    assert.match(svg, /viewBox="0 0 512 512"/);
+    assert.ok(worker.includes(JSON.stringify(icon.src)), "offline precache must include the declared app icon");
+  }
+});
+
 test("PWA manifest declares a stable application identity within its scope", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
   assert.equal(manifest.id, "./");
