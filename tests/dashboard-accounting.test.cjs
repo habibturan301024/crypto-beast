@@ -181,3 +181,9 @@ test("background paper bot keeps write credentials only in the persistent state 
   assert.equal(workflow.split("actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09").length - 1, 2,
     "both background bot checkouts must pin the reviewed immutable actions/checkout v5 commit");
 });
+
+test("service worker serves the offline app shell only for navigation requests", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker, /catch\(\(\)=>e\.request\.mode==="navigate"\?caches\.match\("\.\/index\.html"\):Response\.error\(\)\)/);
+  assert.doesNotMatch(worker, /catch\(\(\)=>caches\.match\("\.\/index\.html"\)\)/);
+});
