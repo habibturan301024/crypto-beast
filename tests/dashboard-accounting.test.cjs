@@ -209,6 +209,17 @@ test("PWA service worker cache version advances when the app shell changes", () 
     "activation must remove older application cache versions");
 });
 
+test("PWA service worker bypasses HTTP range requests to protect cached full assets", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  const fetchHandler = worker.match(/self\.addEventListener\("fetch",e=>\{([\s\S]*?)\n\}\);/);
+  assert.ok(fetchHandler, "service worker fetch handler must exist");
+  const guard = fetchHandler[1].indexOf('e.request.headers.has("range")');
+  const responseHandling = fetchHandler[1].indexOf("e.respondWith(");
+  assert.ok(guard >= 0, "partial-content requests must be excluded from the cache strategy");
+  assert.ok(responseHandling > guard, "range requests must return before any cache or network response handling");
+  assert.match(fetchHandler[1], /e\.request\.method!=="GET"\|\|e\.request\.headers\.has\("range"\)/);
+});
+
 test("PWA service worker registration is limited to secure contexts", () => {
   assert.ok(html.includes('"serviceWorker" in navigator && isSecureContext'));
   assert.ok(html.includes('navigator.serviceWorker.register("./sw.js").catch(()=>{})'));
