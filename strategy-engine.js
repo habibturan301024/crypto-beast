@@ -745,7 +745,7 @@
     const validationStart = Math.max(0, split - warmup);
     const validationStartTime = sample[split].time;
     const validationEndTime = sample[sample.length-1].time + CANDLE_MS_FOR_TEST;
-    const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
+    const validationFundingEvents = (Array.isArray(fundingEvents)?fundingEvents:[]).filter(event=>event&&Number.isFinite(event.time)&&event.time>=validationStartTime&&event.time<validationEndTime);
     const validationStats = backtest(validation, cfg, kind, split - validationStart, validationFundingEvents, costOptions);
     const regimePerformance = summarizeRegimePerformance(validationStats.tradeDetails,5);
     const costStress = costStressTest(validation, cfg, kind, {
@@ -853,7 +853,7 @@
       const ranked = CONFIGS.map(cfg => {
         const trainStartTime=training.length?training[0].time:-Infinity;
         const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
-        const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
+        const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>event&&Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
         const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding,options.costOptions||{});
         return {cfg,stats};
       }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
@@ -868,7 +868,7 @@
       const warmup = best.cfg.slow+16;
       const validationInput = bars.slice(Math.max(0,testStart-warmup),testStart+testSize);
       const testStartTime=bars[testStart].time,testEndTime=bars[testStart+testSize-1].time+CANDLE_MS_FOR_TEST;
-      const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
+      const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>event&&Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
       const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding,options.costOptions||{});
       const passed = validation.trades>=5 && validation.netReturn>0 &&
         validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
