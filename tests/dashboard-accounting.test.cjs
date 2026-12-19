@@ -37,6 +37,8 @@ test("service worker displays push notifications and safely handles notification
 
 test("dashboard keeps compact, overflow-safe layout on narrow mobile screens", () => {
   assert.match(html, /name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/);
+  assert.match(html, /id="remoteBotStatus" role="status" aria-live="polite" aria-atomic="true"/,
+    "dynamic bot status must be announced politely to assistive technology");
   assert.match(html, /@media\(max-width:480px\)/);
   assert.match(html, /\.metric strong\{font-size:clamp\(17px,5vw,21px\);overflow-wrap:anywhere\}/);
   assert.match(html, /\.trade-head>b\{white-space:normal;text-align:right\}/);
@@ -234,7 +236,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v36";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v37";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
