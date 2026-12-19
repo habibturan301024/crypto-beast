@@ -1937,3 +1937,34 @@ test("forward evidence reconciles net return with commissions execution costs an
   assert.equal(rejected.markets.futures.invalidRecords,1);
   assert.equal(rejected.markets.futures.passed,false);
 });
+
+
+test("forward evidence rejects unrealized pnl inside explicitly closed Spot and Futures records",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
+    kind,positionId:kind+"-settled-"+i,positionClosed:true,
+    net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.9).toISOString()
+  });
+  const withOpenPnl=[...trades,{
+    kind:"futures",positionId:"futures-unsettled-1",positionClosed:true,
+    net:100,returnPct:0.1,unrealized:99,
+    closed:new Date(start+45*86400000).toISOString()
+  }];
+  const result=engine.evaluateForwardEvidence(withOpenPnl,new Date(start).toISOString(),now);
+  assert.equal(result.status,"failed");
+  assert.equal(result.markets.spot.trades,100);
+  assert.equal(result.markets.spot.invalidRecords,0);
+  assert.equal(result.markets.spot.passed,true);
+  assert.equal(result.markets.futures.trades,100);
+  assert.equal(result.markets.futures.candidateTrades,101);
+  assert.equal(result.markets.futures.invalidRecords,1);
+  assert.equal(result.markets.futures.passed,false);
+  const settled=engine.evaluateForwardEvidence([...trades,{
+    kind:"futures",positionId:"futures-settled-zero",positionClosed:true,
+    net:1,returnPct:0.001,unrealized:0,
+    closed:new Date(start+45*86400000).toISOString()
+  }],new Date(start).toISOString(),now);
+  assert.equal(settled.markets.futures.invalidRecords,0);
+  assert.equal(settled.markets.futures.trades,101);
+});
