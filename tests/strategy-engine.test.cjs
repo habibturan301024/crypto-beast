@@ -1862,6 +1862,18 @@ test("futures cost approval fails closed without sufficient historical funding o
  assert.equal(result.passed,false);
  assert.match(result.reason,/fonlama geçmişi yetersiz/);
 });
+test("cost stress counts only valid unique funding observations",()=>{
+ const bars=Array.from({length:320},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100}));
+ const result=engine.costStressTest(bars,engine.configs[0],"futures",{
+  requireFundingData:true,
+  fundingEvents:[null,{time:1000,rate:0.0001},{time:1000,rate:0.0001},{time:NaN,rate:0.0002},{time:2000,rate:Infinity}]
+ });
+ assert.equal(result.assumptions.fundingEventsProvided,1);
+ assert.equal(result.assumptions.fundingDataPass,false);
+ assert.equal(result.assumptions.fundingStressTested,true);
+ assert.equal(result.scenarios.some(s=>s.id==="funding_2x"),true);
+});
+
 test("futures cost stress adds a doubled-funding scenario when observations exist",()=>{
  const bars=Array.from({length:500},(_,i)=>{
   const close=100+i*0.025+Math.sin(i/4)*0.35;
