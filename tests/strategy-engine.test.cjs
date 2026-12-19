@@ -1456,6 +1456,8 @@ test("runner derives relative volume anomaly checks from OHLCV and correlates si
  assert.match(runner,/snapshotAgeMs > 90000/);
  assert.match(runner,/function correlation\(a,b\)/);
  assert.match(runner,/corr>=0\.85/);
+ assert.match(runner,/hasOwnProperty\.call\(p,"riskBudgetCash"\)/);
+ assert.match(runner,/return Number\.isFinite\(total\)\?total:Infinity/);
  assert.match(runner,/marketBars:workingBars/);
  assert.match(runner,/maxCorrelatedRiskPct:0\.006/);
 });
