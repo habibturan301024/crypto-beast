@@ -306,9 +306,18 @@
         const closedAt=Date.parse(t.closed||"");
         return !Number.isFinite(closedAt)||!validWindow||(closedAt>=start&&closedAt<=now);
       });
-      const invalidRecords=candidates.filter(t=>!Number.isFinite(Date.parse(t.closed||""))||
+      const seenRecords=new Set();
+      const duplicates=new Set();
+      for(const trade of candidates){
+        const identity=trade.positionId?String(trade.positionId):JSON.stringify([
+          trade.kind,trade.symbol,trade.side,trade.opened,trade.closed,trade.net,trade.returnPct
+        ]);
+        if(seenRecords.has(identity))duplicates.add(trade);
+        else seenRecords.add(identity);
+      }
+      const invalidRecords=candidates.filter(t=>duplicates.has(t)||!Number.isFinite(Date.parse(t.closed||""))||
         !isFiniteEvidenceNumber(t.net)||!isFiniteEvidenceNumber(t.returnPct)||Number(t.returnPct)<=-1).length;
-      const rows=candidates.filter(t=>Number.isFinite(Date.parse(t.closed||""))&&
+      const rows=candidates.filter(t=>!duplicates.has(t)&&Number.isFinite(Date.parse(t.closed||""))&&
         isFiniteEvidenceNumber(t.net)&&isFiniteEvidenceNumber(t.returnPct)&&Number(t.returnPct)>-1)
         .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed));
       let net=0,gains=0,losses=0,curve=1,peak=1,drawdown=0;
