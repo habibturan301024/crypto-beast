@@ -31,7 +31,7 @@ test("service worker normalizes non-object push payloads before reading notifica
 
 test("service worker cache write failures do not create unhandled rejections", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.equal((worker.match(/caches\\.open\\(CACHE\\)\\.then\\(c=>c\\.put\\(e\\.request,copy\\)\\)\\.catch\\(\\(\\)=>\\{\\}\\)/g)||[]).length,2,
+  assert.equal((worker.match(/caches\.open\(CACHE\)\.then\(c=>c\.put\(e\.request,copy\)\)\.catch\(\(\)=>\{\}\)/g)||[]).length,2,
     "navigation and asset cache writes must both absorb storage failures");
 });
 
