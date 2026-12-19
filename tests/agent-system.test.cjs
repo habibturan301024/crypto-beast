@@ -69,6 +69,18 @@ test("risk agent fails closed on invalid or missing configured open-risk metrics
  assert.equal(agents.riskAgent(profile,base).ok,true,"legacy callers without optional metrics retain behavior");
 });
 
+test("portfolio correlation gate rejects negative and coerced risk metrics",()=>{
+ for(const context of [
+  {correlatedOpenRiskPct:-0.001,maxCorrelatedRiskPct:0.006},
+  {correlatedOpenRiskPct:null,maxCorrelatedRiskPct:0.006},
+  {correlatedOpenRiskPct:"0.001",maxCorrelatedRiskPct:0.006},
+  {correlatedOpenRiskPct:0.001,maxCorrelatedRiskPct:"0.006"},
+  {correlatedOpenRiskPct:0.001,maxCorrelatedRiskPct:null}
+ ]) assert.equal(agents.portfolioRiskAgent(context).ok,false);
+ assert.equal(agents.portfolioRiskAgent({correlatedOpenRiskPct:0,maxCorrelatedRiskPct:0.006}).ok,true);
+ assert.equal(agents.portfolioRiskAgent({correlatedOpenRiskPct:0.001,maxCorrelatedRiskPct:0.006}).ok,true);
+});
+
 test("portfolio correlation gate blocks exposure at or above its cap", () => {
   const result = agents.portfolioRiskAgent({
     correlatedOpenRiskPct:0.006,
