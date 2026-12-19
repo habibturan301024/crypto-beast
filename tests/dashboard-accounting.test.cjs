@@ -35,6 +35,14 @@ test("service worker activation survives failures while deleting old caches", ()
     "an old-cache deletion failure must not prevent clients.claim during activation");
 });
 
+test("service worker cache read failures fall back safely", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker,/caches\.match\("\.\/index\.html"\)\.catch\(\(\)=>undefined\)\.then\(hit=>hit\|\|Response\.error\(\)\)/,
+    "offline navigation must return a safe error response if the cache read itself fails");
+  assert.match(worker,/caches\.match\(e\.request\)\.catch\(\(\)=>undefined\)\.then\(hit=>hit\|\|fetch\(e\.request\)/,
+    "static asset requests must fall back to network when cache storage cannot be read");
+});
+
 test("service worker cache write failures do not create unhandled rejections", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
   assert.equal((worker.match(/caches\.open\(CACHE\)\.then\(c=>c\.put\(e\.request,copy\)\)\.catch\(\(\)=>\{\}\)/g)||[]).length,2,
@@ -258,7 +266,7 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
 
 test("PWA service worker cache version advances when the app shell changes", () => {
   const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(worker, /^const CACHE="crypto-beast-v44";/);
+  assert.match(worker, /^const CACHE="crypto-beast-v45";/);
   for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
     assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
   }
