@@ -40,6 +40,9 @@ function loadState(filePath = STATE_PATH) {
   } catch (error) {
     throw new Error("Paper state JSON is invalid; refusing to reset persisted state: " + error.message);
   }
+  if (x && typeof x === "object" && !Array.isArray(x) && x.mode !== undefined && x.mode !== "paper-only") {
+    throw new Error("Paper state mode is invalid; refusing to load non-paper state");
+  }
   if (!x || typeof x !== "object" || Array.isArray(x) || x.schemaVersion !== 1 ||
       !Number.isFinite(x.spot) || !Number.isFinite(x.futures) ||
       ["positions","history","auditTrail","errors"].some(key => x[key] !== undefined && !Array.isArray(x[key])) ||
