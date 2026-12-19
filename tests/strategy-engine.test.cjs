@@ -1880,3 +1880,31 @@ test("forward evidence risk-adjusted ratios handle zero volatility and downside 
     assert.equal(market.invalidRecords,0);
   }
 });
+
+
+test("forward evidence keeps Spot and Futures samples isolated and rejects unsupported closed-market records",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const trades=[];
+  for(const kind of ["spot","futures"]){
+    for(let i=0;i<100;i++)trades.push({
+      kind,positionId:kind+"-isolated-"+i,positionClosed:true,
+      net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.9).toISOString()
+    });
+  }
+  const clean=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
+  assert.equal(clean.status,"passed");
+  assert.equal(clean.unsupportedMarketRecords,0);
+  assert.equal(clean.markets.spot.trades,100);
+  assert.equal(clean.markets.futures.trades,100);
+  const contaminated=engine.evaluateForwardEvidence([...trades,{
+    kind:"margin",positionId:"unsupported-market-1",positionClosed:true,
+    net:100000,returnPct:0.5,closed:new Date(start+45*86400000).toISOString()
+  }],new Date(start).toISOString(),now);
+  assert.equal(contaminated.status,"failed");
+  assert.equal(contaminated.passed,false);
+  assert.equal(contaminated.unsupportedMarketRecords,1);
+  assert.equal(contaminated.markets.spot.trades,100);
+  assert.equal(contaminated.markets.futures.trades,100);
+  assert.equal(contaminated.markets.spot.net,100);
+  assert.equal(contaminated.markets.futures.net,100);
+});
