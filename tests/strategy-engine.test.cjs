@@ -2537,3 +2537,17 @@ test("strategy learning deduplicates fallback outcomes across side casing", () =
   assert.equal(candidate.learningTrades, 5);
   assert.equal(candidate.learningAvgReturn, -0.01);
 });
+
+
+test("strategy outcome summary retains valid total-loss returns at minus 100 percent", () => {
+  const result = engine.summarizeStrategyOutcomes([{
+    strategyId:"total-loss", kind:"spot", net:-100, notional:100,
+    returnPct:-1, closed:"2026-11-01T00:00:00.000Z"
+  }]);
+  const summary = result.find(item => item.strategyId === "total-loss");
+  assert.ok(summary);
+  assert.equal(summary.trades, 1);
+  assert.equal(summary.averageReturn, -1);
+  assert.equal(summary.compoundedReturn, -1);
+  assert.equal(summary.maxDrawdown, 1);
+});
