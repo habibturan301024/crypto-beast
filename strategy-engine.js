@@ -64,7 +64,7 @@
   }
   function calculatePositionSize(options = {}) {
     const equity = options.equity, balance = options.balance, price = options.price;
-    const stopPct = options.stopPct, openRiskCash = options.openRiskCash ?? 0;
+    const stopPct = options.stopPct, openRiskCash = options.openRiskCash === undefined ? 0 : options.openRiskCash;
     const riskFraction = options.riskFraction ?? 0.0035;
     const maxOpenRiskFraction = options.maxOpenRiskFraction ?? 0.0105;
     const walletCapFraction = options.walletCapFraction ?? 1;
