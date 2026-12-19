@@ -1447,6 +1447,14 @@ test("portfolio auditor blocks correlated exposure at its configured limit",()=>
  assert.equal(Agents.portfolioRiskAgent({correlatedOpenRiskPct:0.006,maxCorrelatedRiskPct:0.006}).ok,false);
  assert.equal(Agents.portfolioRiskAgent({}).ok,false);
 });
+test("aggregate open portfolio risk rejects negative, invalid, and overflowing risk budgets", () => {
+ const fs = require("node:fs");
+ const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+ assert.match(runner,/function aggregateOpenRiskCash\(s\)/);
+ assert.match(runner,/if\(!Number\.isFinite\(risk\)\|\|risk<0\)return Infinity/);
+ assert.match(runner,/return Number\.isFinite\(total\)\?total:Infinity/);
+ assert.equal((runner.match(/aggregateOpenRiskCash\(s\)/g)||[]).length,3);
+});
 test("runner derives relative volume anomaly checks from OHLCV and correlates simultaneous positions",()=>{
  const fs=require("node:fs");
  const runner=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
