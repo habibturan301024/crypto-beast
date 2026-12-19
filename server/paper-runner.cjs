@@ -444,9 +444,13 @@ function tradeCount(s) {
   return Number.isSafeInteger(total) ? total : Infinity;
 }
 function lossStreak(s) {
+  if (!s || !Array.isArray(s.history)) return Infinity;
   let n = 0;
   for (const t of s.history) {
+    if (!t || typeof t !== "object" || typeof t.closed !== "string" ||
+        !Number.isFinite(Date.parse(t.closed))) return Infinity;
     if (dayKey(Date.parse(t.closed)) !== s.day) break;
+    if (!Number.isFinite(t.net)) return Infinity;
     if (t.net < 0) n++; else break;
   }
   return n;
