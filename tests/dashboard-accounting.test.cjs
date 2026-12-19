@@ -199,6 +199,16 @@ test("PWA manifest icon exists, is an SVG, and is included in the offline app sh
   }
 });
 
+test("PWA service worker cache version advances when the app shell changes", () => {
+  const worker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+  assert.match(worker, /^const CACHE="crypto-beast-v35";/);
+  for (const asset of ["./", "./index.html", "./server-status.js", "./manifest.webmanifest", "./icon.svg"]) {
+    assert.ok(worker.includes(JSON.stringify(asset)), "offline app shell must precache " + asset);
+  }
+  assert.match(worker, /keys\.filter\(k=>k\.startsWith\("crypto-beast-"\)&&k!==CACHE\)/,
+    "activation must remove older application cache versions");
+});
+
 test("PWA service worker registration is limited to secure contexts", () => {
   assert.ok(html.includes('"serviceWorker" in navigator && isSecureContext'));
   assert.ok(html.includes('navigator.serviceWorker.register("./sw.js").catch(()=>{})'));
