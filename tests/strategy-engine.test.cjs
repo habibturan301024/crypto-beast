@@ -1733,6 +1733,18 @@ test("backtest exposes explicit fee and slippage overrides while preserving defa
  assert.match(source,/costOptions\.slippageRate/);
  assert.match(source,/function backtest\(input, cfg, kind, tradeStartIndex = cfg\.slow \+ 16, fundingEvents = \[\], costOptions = \{\}\)/);
 });
+test("cost stress treats malformed options as safe defaults",()=>{
+ const bars=Array.from({length:500},(_,i)=>{
+  const close=100+i*0.025+Math.sin(i/4)*0.35;
+  return {time:i*300000,open:close,high:close+0.08,low:close-0.08,close};
+ });
+ const cfg=engine.configs[0];
+ const baseline=engine.costStressTest(bars,cfg,"spot");
+ for (const invalid of [null,[], "invalid", 42]) {
+  assert.deepEqual(engine.costStressTest(bars,cfg,"spot",invalid),baseline);
+ }
+});
+
 test("cost stress research reports base, moderate and severe execution-cost scenarios",()=>{
  const bars=Array.from({length:500},(_,i)=>{
   const close=100+i*0.025+Math.sin(i/4)*0.35;
