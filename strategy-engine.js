@@ -324,7 +324,8 @@
       const duplicates=new Set(candidates.filter(trade=>
         typeof trade.positionId==="string"&&crossMarketPositionIds.has(trade.positionId.trim())));
       for(const trade of candidates){
-        const identity=trade.positionId?String(trade.positionId):JSON.stringify([
+        const normalizedPositionId=typeof trade.positionId==="string"?trade.positionId.trim():"";
+        const identity=normalizedPositionId||JSON.stringify([
           trade.kind,trade.symbol,trade.side,trade.opened,trade.closed,trade.net,trade.returnPct
         ]);
         if(seenRecords.has(identity))duplicates.add(trade);
