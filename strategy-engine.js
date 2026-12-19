@@ -320,7 +320,7 @@
         if(value>0){wins++;gain+=value;}else if(value<0)loss+=Math.abs(value);
         const pct=Number.isFinite(Number(trade.returnPct))?Number(trade.returnPct):
           (Number(trade.notional)>0?value/Number(trade.notional):NaN);
-        if(Number.isFinite(pct)&&pct>-1){curve*=1+pct;peak=Math.max(peak,curve);maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-curve)/peak:0);returnSum+=pct;returnCount++;}
+        if(Number.isFinite(pct)&&pct>=-1){curve*=1+pct;peak=Math.max(peak,curve);maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-curve)/peak:0);returnSum+=pct;returnCount++;}
       }
       const notional=ordered.reduce((sum,t)=>sum+(Number(t.notional)>0?Number(t.notional):0),0);
       return {trades:ordered.length,net,gross,fees,executionCosts,funding,
