@@ -673,6 +673,23 @@ test("forward profitability evidence refuses to certify until both markets pass 
  assert.equal(engine.evaluateForwardEvidence(undated,new Date(start).toISOString(),now).markets.spot.invalidRecords,1);
 });
 
+test("Spot forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
+  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const spot=Array.from({length:100},(_,i)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,
+    closed:new Date(start+i*86400000*0.92).toISOString()}));
+  const complete=engine.evaluateForwardEvidence(spot,new Date(start).toISOString(),now);
+  assert.equal(complete.markets.spot.candidateTrades,100);
+  assert.equal(complete.markets.spot.trades,100);
+  assert.equal(complete.markets.spot.sampleReady,true);
+  assert.equal(complete.markets.spot.passed,true);
+  assert.equal(complete.markets.futures.candidateTrades,0);
+  assert.equal(complete.status,"insufficient_data");
+  const short=engine.evaluateForwardEvidence(spot.slice(0,99),new Date(start).toISOString(),now);
+  assert.equal(short.markets.spot.trades,99);
+  assert.equal(short.markets.spot.sampleReady,false);
+  assert.equal(short.markets.spot.passed,false);
+});
+
 test("Spot and Futures forward evidence samples remain isolated by market kind",()=>{
   const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
   const trades=[];
