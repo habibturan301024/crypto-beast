@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "mode": "paper-only",
   "status": "active",
-  "updatedAt": "2026-12-19T12:32:36.428Z",
-  "lastRunAt": "2026-12-19T12:32:36.428Z",
+  "updatedAt": "2026-12-19T12:33:39.533Z",
+  "lastRunAt": "2026-12-19T12:33:39.533Z",
   "spot": 50,
   "futures": 51.19365264173191,
   "initial": 100,
@@ -635712,7 +635712,7 @@
       ]
     }
   },
-  "historyBackfillCursor": 4,
+  "historyBackfillCursor": 8,
   "strategyLearning": {
     "futures:DOGEUSDT": {
       "at": "2026-12-19T12:31:28.677Z",
@@ -647451,7 +647451,7 @@
     "status": "insufficient_data",
     "passed": false,
     "ready": false,
-    "elapsedDays": 2.6749869791666665,
+    "elapsedDays": 2.675717349537037,
     "minimumDays": 90,
     "minimumTrades": 100,
     "minimumProfitFactor": 1.2,
@@ -647565,7 +647565,7 @@
     }
   },
   "entryGateDiagnostics": {
-    "updatedAt": "2026-12-19T12:32:36.429Z",
+    "updatedAt": "2026-12-19T12:33:39.534Z",
     "latestDecisionAt": "2026-12-19T12:32:35.577Z",
     "evaluatedMarkets": 30,
     "qualityPassedMarkets": 0,
