@@ -592,6 +592,15 @@ test("futures liquidation guards fail closed for invalid side and risk parameter
   assert.equal(engine.liquidationTriggered(position,50,-0.01,0.005),false);
   assert.equal(engine.liquidationTriggered(position,50,0.001,1),false);
 });
+test("paper app falls back from negative or invalid stored risk budgets", () => {
+  const fs = require("node:fs");
+  const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
+  assert.match(app, /function positionRiskCash\(p\)/);
+  assert.match(app, /p\.riskBudgetCash>=0\)return p\.riskBudgetCash/);
+  assert.match(app, /Number\.isFinite\(fallback\)&&fallback>=0\?fallback:Infinity/);
+  assert.equal((app.match(/positionRiskCash\(p\)/g)||[]).length, 3);
+});
+
 test("open-position equity does not double-charge entry fee", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
