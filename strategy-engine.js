@@ -287,7 +287,7 @@
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
   function normalizeBars(input) {
-    const byTime = new Map();
+    let orderedBars = [], byTime = null, previousTime = -Infinity;
     const rows = Array.isArray(input) ? input : [];
     for (let i = 0; i < rows.length; i++) {
       const x = rows[i];
@@ -307,10 +307,18 @@
             (Number.isFinite(x.volCcy)&&x.volCcy>=0?x.volCcy:undefined),
           bidAskSpreadRate:Number.isFinite(x.bidAskSpreadRate)&&x.bidAskSpreadRate>=0?x.bidAskSpreadRate:undefined };
       }
-      // Duplicate candle timestamps are replaced by the latest valid observation.
-      byTime.set(bar.time, bar);
+      // Keep the common sorted/unique input path allocation-light; fall back only when ordering breaks.
+      if (byTime) byTime.set(bar.time, bar);
+      else if (bar.time <= previousTime) {
+        byTime = new Map(orderedBars.map(existing => [existing.time, existing]));
+        byTime.set(bar.time, bar);
+        orderedBars = null;
+      } else {
+        orderedBars.push(bar);
+      }
+      previousTime = bar.time;
     }
-    return [...byTime.values()].sort((a,b) => a.time - b.time);
+    return byTime ? [...byTime.values()].sort((a,b) => a.time - b.time) : orderedBars;
   }
   function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8, referenceTime = null, maxReferenceLagMs = 60000) {
     const reject = reason => ({accepted:false,reason,requestedNotional,filledNotional:0,filledQty:0,fillRatio:0,cancelledNotional:requestedNotional});

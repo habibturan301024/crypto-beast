@@ -3420,3 +3420,27 @@ test("backtest caches each candle execution cost across entry, mark and exit cal
   assert.equal(result.trades, result.tradeDetails.length);
   assert.ok(Number.isFinite(result.netReturn));
 });
+
+
+test("bar normalization skips Map and sorting for already ordered unique candles", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function normalizeBars(");
+  const end = source.indexOf("\n  function ", start + 12);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let orderedBars = \[\], byTime = null, previousTime = -Infinity/);
+  assert.match(implementation, /else if \(bar\.time <= previousTime\)[\s\S]*byTime = new Map\(orderedBars\.map/);
+  assert.match(implementation, /return byTime \? \[\.\.\.byTime\.values\(\)\]\.sort/);
+  const sorted = engine.normalizeBars([
+    100,
+    {time:300000,open:101,high:102,low:100,close:101.5},
+    {time:600000,open:102,high:103,low:101,close:102.5}
+  ]);
+  assert.deepEqual(sorted.map(bar=>bar.time), [0,300000,600000]);
+  const outOfOrder = engine.normalizeBars([
+    {time:600000,open:102,high:103,low:101,close:102.5},
+    100,
+    {time:300000,open:101,high:102,low:100,close:101.5}
+  ]);
+  assert.deepEqual(outOfOrder.map(bar=>bar.time), [0,300000,600000]);
+});
