@@ -91,6 +91,9 @@ function assertPersistableState(accountingReconciliation, audit) {
   return true;
 }
 function saveState(state, filePath = STATE_PATH) {
+  if (!state || typeof state !== "object" || Array.isArray(state) || state.mode !== "paper-only") {
+    throw new Error("Paper state save blocked: mode must be paper-only");
+  }
   const target = path.resolve(filePath);
   const temporary = target + ".tmp";
   const snapshot = JSON.stringify(state, null, 2) + "\n";

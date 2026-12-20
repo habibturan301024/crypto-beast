@@ -1117,3 +1117,29 @@ test("paper correlation computes covariance online without return arrays", () =>
   assert.equal(correlation(a.slice(0,20),b.slice(0,20)),null);
   assert.equal(correlation(a.map(bar=>({...bar,time:bar.time+1})),b),null);
 });
+
+
+test("paper state saver refuses non-paper mode without replacing the persisted snapshot", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-save-paper-only-"));
+  const file = path.join(directory, "state.json");
+  const previous = JSON.stringify(Paper.fresh()) + "\n";
+  try {
+    fs.writeFileSync(file, previous);
+    for (const invalid of [
+      {...Paper.fresh(),mode:"live"},
+      {...Paper.fresh(),mode:""},
+      {...Paper.fresh(),mode:undefined},
+      null
+    ]) {
+      assert.throws(() => Paper.saveState(invalid, file), /mode must be paper-only/i);
+      assert.equal(fs.readFileSync(file, "utf8"), previous);
+    }
+    Paper.saveState(Paper.fresh(), file);
+    assert.equal(Paper.loadState(file).mode, "paper-only");
+  } finally {
+    fs.rmSync(directory, {recursive:true,force:true});
+  }
+});
