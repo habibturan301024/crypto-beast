@@ -3247,3 +3247,25 @@ test("regime risk summary accumulates average returns in its primary pass", () =
   assert.equal(bull.netReturn, (1.02 * 0.99) - 1);
   assert.equal(range.netReturn, (1.03 * 1.01) - 1);
 });
+
+
+test("liquidation side validation avoids allocating temporary arrays", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  for (const [name, nextName] of [
+    ["function estimatedLiquidationPrice(", "function fundingPayment("],
+    ["function liquidationTriggered(", "function ema("]
+  ]) {
+    const start = source.indexOf(name), end = source.indexOf(nextName, start);
+    assert.ok(start >= 0 && end > start);
+    const implementation = source.slice(start, end);
+    assert.match(implementation, /position\.side !== "LONG" && position\.side !== "SHORT"/);
+    assert.doesNotMatch(implementation, /\["LONG","SHORT"\]\.includes/);
+  }
+  const position = {kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:50};
+  assert.equal(engine.liquidationTriggered(position, 40), true);
+  assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 150), true);
+  for (const side of ["long", "SIDEWAYS", "", null]) {
+    assert.equal(engine.liquidationTriggered({...position,side}, 40), false);
+  }
+});
