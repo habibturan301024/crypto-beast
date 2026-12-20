@@ -18,6 +18,14 @@ test("research context rejects overflowed moving-average calculations",()=>{
  assert.equal(context.rsi,50);
 });
 
+test("research context rejects overflowed RSI gain and loss accumulation",()=>{
+ const closes=Array.from({length:60},(_,i)=>i%2?1:Number.MAX_VALUE/2);
+ const context=agents.captureContext(closes,"LONG",{volatility:0.001});
+ assert.equal(context.valid,false);
+ assert.equal(context.rsi,50);
+ assert.equal(context.rsiBucket,"mid");
+});
+
 test("research context marks malformed price samples invalid and excludes them from loss matching",()=>{
  const invalid=agents.captureContext([100,101,0,102],"LONG",{volatility:0.001});
  const valid=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
