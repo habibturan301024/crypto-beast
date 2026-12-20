@@ -819,3 +819,25 @@ test("historical critic retains a bounded outcome window without intermediate hi
  assert.equal(result.similarSamples,30);
  assert.ok(Math.abs(result.averageReturn-expectedAverage)<1e-12);
 });
+
+
+test("market analysis validates direction without allocating temporary side arrays",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ for(const fn of ["scanCandidate","captureContext"]){
+  const start=source.indexOf("function "+fn+"(");
+  const end=source.indexOf("\n function ",start+10);
+  const implementation=source.slice(start,end<0?undefined:end);
+  assert.ok(start>=0);
+  assert.ok(!implementation.includes('["LONG","SHORT"]'),fn+" should not allocate a direction array");
+  assert.ok(implementation.includes('side!=="LONG"&&side!=="SHORT"')||implementation.includes('(side==="LONG"||side==="SHORT")'));
+ }
+ const closes=Array.from({length:100},(_,i)=>100+i*0.1);
+ const marketQuality={eligible:true,turnover24h:3000000,spreadPct:0.001,snapshotAt:Date.now()};
+ const scan=agents.scanCandidate(closes,"LONG",marketQuality);
+ assert.equal(scan.ok,true);
+ assert.equal(agents.scanCandidate(closes,"SIDEWAYS",marketQuality).ok,false);
+ assert.equal(agents.captureContext(closes,"SIDEWAYS",{volatility:0.001}).valid,false);
+ assert.equal(agents.captureContext(closes,"LONG",{volatility:0.001}).valid,true);
+});
