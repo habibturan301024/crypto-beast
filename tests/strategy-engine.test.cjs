@@ -3114,3 +3114,15 @@ test("backtest advances sorted funding settlements with a monotonic cursor",()=>
  assert.match(implementation,/fundingCursor = 0;[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time/);
  assert.doesNotMatch(implementation,/for \(const event of orderedFundingEvents\)/);
 });
+
+
+test("cost stress reuses baseline funding events across unchanged-cost scenarios",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function costStressTest(");
+ const end=source.indexOf("const CANDLE_MS_FOR_TEST",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.match(implementation,/scenario\.fundingMultiplier === 1 \? fundingEvents :[\s\S]*fundingEvents\.map\(event => \(\{\.\.\.event,rate:event\.rate\*scenario\.fundingMultiplier\}\)\)/);
+ assert.equal((implementation.match(/fundingEvents\.map\(/g)||[]).length,1,
+  "only non-baseline funding scenarios should allocate adjusted event records");
+});
