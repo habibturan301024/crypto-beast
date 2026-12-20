@@ -453,6 +453,19 @@ test("trade outcome review ignores untrusted coercible reason and net fields",()
  assert.match(agents.reviewOutcome({reason:"",net:-1}),/Zarar/);
 });
 
+test("agent review fails closed when untrusted input getters throw",()=>{
+ const hostile=new Proxy({}, {get(_target,key){
+  if(key==="decision")throw new Error("blocked decision access");
+  return undefined;
+ }});
+ assert.doesNotThrow(()=>agents.review(hostile));
+ const result=agents.review(hostile);
+ assert.equal(result.allowed,false);
+ assert.equal(result.approved,0);
+ assert.equal(result.total,result.agents.length);
+ assert.match(result.reason,/güvenli erişim/);
+});
+
 test("trade outcome review fails closed when record getters throw",()=>{
  const hostileNet=new Proxy({}, {get(){throw new Error("blocked net access");}});
  const hostileReason={net:1,get reason(){throw new Error("blocked reason access");}};
