@@ -251,6 +251,17 @@
   }
   function normalizeFundingEvents(input) {
     if (!Array.isArray(input)) return [];
+    // Reuse canonical sorted funding arrays across repeated stress-test backtests.
+    let previousTime = -Infinity, alreadyNormalized = true;
+    for (const event of input) {
+      if (!event || !Number.isFinite(event.time) || !Number.isFinite(event.rate) ||
+          event.time <= previousTime) {
+        alreadyNormalized = false;
+        break;
+      }
+      previousTime = event.time;
+    }
+    if (alreadyNormalized) return input;
     const byTime = new Map();
     const conflicts = new Set();
     for (const event of input) {
