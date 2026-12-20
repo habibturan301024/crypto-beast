@@ -3161,7 +3161,7 @@ test("risk profile computes rolling return variance in one pass",()=>{
  const end=source.indexOf("\n  function calculatePositionSize",start);
  const implementation=source.slice(start,end);
  assert.ok(start>=0&&end>start);
- assert.match(implementation,/Welford's online variance/);
+ assert.match(implementation,/Welford variance in one bounded pass/);
  assert.match(implementation,/squaredDeviationSum \+= delta \* \(value - mean\)/);
  assert.equal((implementation.match(/Math\.log\(values\[i\] \/ values\[i - 1\]\)/g)||[]).length,1,
   "each logarithmic return should be calculated once");
