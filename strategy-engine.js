@@ -810,17 +810,59 @@
     return recent.map(outcome => outcome.trade);
   }
 
+
+  function indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol) {
+    const indexed = new Map();
+    if (!Array.isArray(tradeHistory)) return indexed;
+    const normalizedTarget = targetSymbol ? String(targetSymbol).trim().toUpperCase() : null;
+    for (const trade of tradeHistory) {
+      if (!trade || trade.kind !== kind || typeof trade.strategyId !== "string" ||
+          (normalizedTarget && (typeof trade.symbol !== "string" ||
+            trade.symbol.trim().toUpperCase() !== normalizedTarget)) ||
+          !Number.isFinite(trade.returnPct) || trade.returnPct < -1 ||
+          typeof trade.closed !== "string") continue;
+      const closedTime = Date.parse(trade.closed);
+      if (!Number.isFinite(closedTime)) continue;
+      const key = trade.id != null ? String(trade.id) : JSON.stringify([
+        typeof trade.symbol === "string" ? trade.symbol.trim().toUpperCase() : trade.symbol,
+        trade.kind, typeof trade.side === "string" ? trade.side.trim().toUpperCase() : trade.side,
+        trade.strategyId, trade.opened, trade.closed, trade.qty, trade.entryFill ?? trade.entry, trade.exit
+      ]);
+      let latestByKey = indexed.get(trade.strategyId);
+      if (!latestByKey) {
+        latestByKey = new Map();
+        indexed.set(trade.strategyId, latestByKey);
+      }
+      const previous = latestByKey.get(key);
+      if (!previous || closedTime > previous.closedTime) latestByKey.set(key, {trade,closedTime});
+    }
+    for (const [strategyId, latestByKey] of indexed) {
+      const recent = [];
+      for (const outcome of latestByKey.values()) {
+        let index = 0;
+        while (index < recent.length && recent[index].closedTime >= outcome.closedTime) index++;
+        if (index >= 20) continue;
+        recent.splice(index,0,outcome);
+        if (recent.length > 20) recent.pop();
+      }
+      indexed.set(strategyId,recent.map(outcome=>outcome.trade));
+    }
+    return indexed;
+  }
+
   function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}, targetSymbol = null) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
+    // Index historical outcomes once; avoid rescanning the full trade history for every config.
+    const learningOutcomesByStrategy = indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol);
     const ranked = CONFIGS.map(cfg => {
       const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
-      const outcomes = recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol);
+      const outcomes = learningOutcomesByStrategy.get(cfg.id) || [];
       const learningAvgReturn = robustMean(outcomes.map(t => t.returnPct));
       const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
