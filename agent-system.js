@@ -247,6 +247,8 @@
   const medianRange=ranges[Math.floor(ranges.length/2)];
   const rangePct=(last.high-last.low)/last.close;
   const rangeRatio=medianRange>0?rangePct/medianRange:0;
+  if(!Number.isFinite(volumeRatio)||!Number.isFinite(rangeRatio)||!Number.isFinite(rangePct))
+   return {name,ok:false,reason:"Anomali hacim veya mum aralığı oranı sayısal olarak hesaplanamadı; araştırma onayı reddedildi"};
   const blocked=volumeRatio>=8&&rangeRatio>=2.5;
   return {name,ok:!blocked,volumeRatio,rangeRatio,rangePct,
    reason:blocked?"Hacim ve mum aralığı birlikte olağandışı; olası haber/manipülasyon hareketi nedeniyle giriş veto edildi":"Hacim ve mum aralığında kritik eşzamanlı anomali yok"};
