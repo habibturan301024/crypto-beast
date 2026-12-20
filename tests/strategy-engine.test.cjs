@@ -3332,3 +3332,26 @@ test("bar normalization validates OHLC scalars without temporary arrays", () => 
   ];
   assert.deepEqual(engine.backtest([...bars,...malformed], engine.configs[0], "spot"), expected);
 });
+
+
+test("cost stress coverage counts quote volume and spread in one pass", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function costStressTest(");
+  const end = source.indexOf("\n  function ", start + 12);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let quoteVolumeCount=0,historicalSpreadCount=0/);
+  assert.match(implementation, /for\(const bar of bars\)/);
+  assert.doesNotMatch(implementation, /bars\.filter\(bar=>Number\.isFinite\(bar\.(quoteVolume|bidAskSpreadRate)/);
+  const bars = Array.from({length:300}, (_,i) => ({
+    time:i*300000,open:100,high:101,low:99,close:100,
+    ...(i<240?{quoteVolume:1000}:{}),
+    ...(i<150?{bidAskSpreadRate:0.0002}:{})
+  }));
+  const result = engine.costStressTest(bars, engine.configs[0], "spot", {
+    orderNotionalQuote:100,impactCoefficientBps:5,spreadRate:0.0002
+  });
+  assert.equal(result.assumptions.quoteVolumeCoverage,0.8);
+  assert.equal(result.assumptions.historicalSpreadCoverage,0.5);
+  assert.equal(result.assumptions.marketImpactTested,true);
+});

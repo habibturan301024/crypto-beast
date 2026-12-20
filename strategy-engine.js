@@ -752,8 +752,13 @@
     const fundingStress=results.find(result=>result.id==="funding_2x")||null;
     const fundingStressPass=kind!=="futures"||!options.requireFundingData||
       (!!fundingStress&&fundingStress.trades>=5&&fundingStress.netReturn>0&&fundingStress.profitFactor>=1.05&&fundingStress.maxDrawdown<=0.05);
-    const quoteVolumeCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0).length/bars.length:0;
-    const historicalSpreadCoverage=bars.length?bars.filter(bar=>Number.isFinite(bar.bidAskSpreadRate)).length/bars.length:0;
+    let quoteVolumeCount=0,historicalSpreadCount=0;
+    for(const bar of bars){
+      if(Number.isFinite(bar.quoteVolume)&&bar.quoteVolume>0)quoteVolumeCount++;
+      if(Number.isFinite(bar.bidAskSpreadRate))historicalSpreadCount++;
+    }
+    const quoteVolumeCoverage=bars.length?quoteVolumeCount/bars.length:0;
+    const historicalSpreadCoverage=bars.length?historicalSpreadCount/bars.length:0;
     const spreadDataProvided=historicalSpreadCoverage>0||(Number.isFinite(options.spreadRate)&&options.spreadRate>=0);
     const marketImpactTested=Number.isFinite(options.orderNotionalQuote)&&options.orderNotionalQuote>0&&Number.isFinite(options.impactCoefficientBps)&&quoteVolumeCoverage>=0.8;
     const spreadSource=historicalSpreadCoverage===1?"historical_candle_data":(historicalSpreadCoverage>0&&Number.isFinite(options.spreadRate)?"mixed_historical_and_snapshot_proxy":(historicalSpreadCoverage>0?"partial_historical_candle_data":((Number.isFinite(options.spreadRate)&&options.spreadRate>=0)?"current_snapshot_proxy":"not_provided")));
