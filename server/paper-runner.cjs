@@ -550,6 +550,11 @@ function auditTradeSignature(trade) {
   const {closed,...stable}=trade;
   return JSON.stringify(stable);
 }
+function isCanonicalAuditTimestamp(value) {
+  if (typeof value !== "string") return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
 function appendAuditRecord(s, trade) {
   s.auditTrail = Array.isArray(s.auditTrail) ? s.auditTrail : [];
   if (s.auditTrail.some(record => record && record.trade &&
@@ -597,8 +602,7 @@ function verifyAuditTrail(records) {
       (!trade.executionCostBreakdown||(typeof trade.executionCostBreakdown==="object"&&
         Object.values(trade.executionCostBreakdown).every(value=>Number.isFinite(value)&&value>=0)&&
         Math.abs(Object.values(trade.executionCostBreakdown).reduce((sum,value)=>sum+value,0)-trade.executionCosts)<=1e-8*Math.max(1,Math.abs(trade.executionCosts))))&&
-      typeof trade.opened==="string"&&Number.isFinite(Date.parse(trade.opened))&&
-      typeof trade.closed==="string"&&Number.isFinite(Date.parse(trade.closed));
+      isCanonicalAuditTimestamp(trade.opened)&&isCanonicalAuditTimestamp(trade.closed);
     if(!validTrade)return {valid:false,records:i,reason:"Audit trade schema validation failed"};
     if(typeof record.hash!=="string"||!/^[a-f0-9]{64}$/.test(record.hash))
       return {valid:false,records:i,reason:"Audit hash format is invalid"};
