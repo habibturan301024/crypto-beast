@@ -334,7 +334,11 @@
     for(const level of levels){
       if(remaining<=1e-9)break;
       const take=Math.min(remaining,level.quoteNotional);
-      filledNotional+=take; filledQty+=take/level.price; remaining-=take; levelsUsed++;
+      const nextFilledNotional=filledNotional+take;
+      const nextFilledQty=filledQty+take/level.price;
+      if(!Number.isFinite(nextFilledNotional)||!Number.isFinite(nextFilledQty))
+        return reject("Order book depth arithmetic overflow");
+      filledNotional=nextFilledNotional; filledQty=nextFilledQty; remaining-=take; levelsUsed++;
     }
     const fillRatio=filledNotional/requestedNotional;
     const averagePrice=filledQty>0?filledNotional/filledQty:null;

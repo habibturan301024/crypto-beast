@@ -3355,3 +3355,23 @@ test("cost stress coverage counts quote volume and spread in one pass", () => {
   assert.equal(result.assumptions.historicalSpreadCoverage,0.5);
   assert.equal(result.assumptions.marketImpactTested,true);
 });
+
+
+test("paper book fill rejects overflowing executable quantity totals", () => {
+  const book = {
+    timestamp:1000,
+    bids:[{price:0.9e-308,quoteNotional:1e308}],
+    asks:[{price:1.1e-308,quoteNotional:1e308}]
+  };
+  const result = engine.simulateBookFill(book, "LONG", 1e308, 1000);
+  assert.equal(result.accepted, false);
+  assert.match(result.reason, /arithmetic overflow/i);
+  assert.equal(result.filledNotional, 0);
+  assert.equal(result.filledQty, 0);
+  assert.equal(result.fillRatio, 0);
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function simulateBookFill(");
+  const end = source.indexOf("\n  function ", start + 12);
+  assert.ok(start >= 0 && end > start);
+  assert.match(source.slice(start, end), /Number\.isFinite\(nextFilledNotional\).*Number\.isFinite\(nextFilledQty\)/s);
+});
