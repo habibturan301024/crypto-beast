@@ -131,3 +131,10 @@ All limits are simulation safeguards, not a promise that losses cannot exceed th
 Run `node server/self-improve.cjs` from the repository root to generate a read-only research report from the server paper bot's local `server/bot-state.json`. An alternate paper-state file can be supplied as the first argument. The command verifies the hash-chained audit trail, groups closed trades by strategy/market/side, and reports sample count, win rate, net PnL, profit factor and cash drawdown. Groups need at least 30 verified closed trades to become research candidates; even then they are **never auto-activated** and must pass independent walk-forward and cost-stress validation. The command does not fetch data, mutate strategy settings, change bot state, use paid services, or place live orders.
 
 The 125-item source-evidence inventory is maintained at `docs/development-inventory-125.json`. Its `verified` status means source-level evidence was found, not that the feature is profitable or production-ready.
+
+
+## Zamanlanmış SELF-IMPROVE araştırması
+- `.github/workflows/self-improve-research.yml` her 6 saatte bir ve manuel tetiklemeyle `bot-state` dalındaki sanal işlem geçmişini salt okunur biçimde alır.
+- İşlem geçmişinin hash-zincirli denetim izi doğrulanmadan rapor oluşturulmaz. Sonuç GitHub Actions çalışma özeti olarak yayımlanır.
+- Bu iş akışının `contents: read` dışında yazma izni yoktur; `bot-state` dalını değiştirmez, stratejiyi etkinleştirmez, kod değiştirmez ve emir göndermez.
+- Zamanlanmış araştırma raporu yalnızca adayları ve örneklem durumunu gösterir. Bağımsız walk-forward ve maliyet-stres doğrulaması olmadan otomatik terfi yoktur. GitHub zamanlayıcısı gecikebilir veya ücretsiz kota sınırlarına takılabilir.

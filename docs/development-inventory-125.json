@@ -5,10 +5,10 @@
   "generatedAt": "2026-12-21",
   "totalItems": 125,
   "counts": {
-    "verified": 31,
-    "planned": 94
+    "verified": 32,
+    "planned": 93
   },
-  "verifiedPercent": 24.8,
+  "verifiedPercent": 25.6,
   "note": "Verified means source-level evidence was located in the cited repository file. It does not mean profitability, production readiness, or completion of the full phase. Planned means not yet evidenced or independently validated.",
   "items": [
     {
@@ -966,9 +966,9 @@
       "id": "CB-120",
       "phase": "Autonomous research and safe improvement",
       "title": "Autonomous loop can be scheduled within free CI quotas",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": ".github/workflows/self-improve-research.yml",
+      "notes": "Scheduled read-only research job checks out bot-state and runs SELF-IMPROVE; no write permission or strategy activation. Workflow/CI evidence only, not proof of profitability or continuous uptime."
     },
     {
       "id": "CB-121",
