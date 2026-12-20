@@ -71,8 +71,8 @@
         const delta = value - mean;
         mean += delta / returnCount;
         squaredDeviationSum += delta * (value - mean);
-        const absoluteMove = Math.abs(value);
-        if (absoluteMove > largestMove) largestMove = absoluteMove;
+        if (value > largestMove) largestMove = value;
+        else if (value < -largestMove) largestMove = -value;
       }
     }
     // An incomplete volatility sample cannot establish that conditions are safe.
