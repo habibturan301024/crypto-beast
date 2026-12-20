@@ -3269,3 +3269,22 @@ test("liquidation side validation avoids allocating temporary arrays", () => {
     assert.equal(engine.liquidationTriggered({...position,side}, 40), false);
   }
 });
+
+
+test("position sizing exits before notional calculations when aggregate risk is exhausted", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function calculatePositionSize(");
+  const end = source.indexOf("function estimatedLiquidationPrice(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  const exhaustedGuard = implementation.indexOf("if (!(remainingRisk > 0)) return null;");
+  const riskSizing = implementation.indexOf("const riskCash = Math.min(");
+  assert.ok(exhaustedGuard >= 0 && riskSizing > exhaustedGuard);
+  const base = {equity:1000,balance:1000,price:100,stopPct:0.01,maxOpenRiskFraction:0.01};
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:10}), null);
+  assert.equal(engine.calculatePositionSize({...base,openRiskCash:11}), null);
+  const available = engine.calculatePositionSize({...base,openRiskCash:9.99});
+  assert.ok(available);
+  assert.ok(available.remainingRisk > 0);
+});
