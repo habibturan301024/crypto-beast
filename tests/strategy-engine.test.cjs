@@ -1831,6 +1831,20 @@ test("snapshot spread is multiplied exactly once in execution-cost stress",()=>{
  assert.equal(result.scenarios[1].spreadRate,0.0015);
  assert.equal(result.scenarios[2].spreadRate,0.002);
 });
+test("funding normalization reuses already sorted unique settlement arrays",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function normalizeFundingEvents(");
+ const end=source.indexOf("\n  function normalizeBars(",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.match(implementation,/let previousTime = -Infinity, alreadyNormalized = true/);
+ assert.match(implementation,/event\.time <= previousTime/);
+ assert.match(implementation,/if \(alreadyNormalized\) return input;/);
+ assert.ok(implementation.indexOf("if (alreadyNormalized) return input;")<implementation.indexOf("const byTime = new Map();"));
+ const canonical=[{time:100,rate:0.001},{time:200,rate:-0.002}];
+ assert.equal(engine.backtest(Array.from({length:180},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100})),
+   engine.configs[0],"futures",engine.configs[0].slow+16,canonical).trades>=0,true);
+});
 test("funding normalization excludes conflicting rates at the same settlement timestamp",()=>{
  const bars=Array.from({length:500},(_,i)=>{
   const close=100+i*0.025+Math.sin(i/4)*0.35;
