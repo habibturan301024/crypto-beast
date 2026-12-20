@@ -1,0 +1,1014 @@
+{
+  "schemaVersion": 1,
+  "title": "Crypto Beast V2/V3 development inventory",
+  "generatedFromCommit": "e38aed1b5d4fd3a9c8b4c487c5ff8d26409fe805",
+  "generatedAt": "2026-12-21",
+  "totalItems": 125,
+  "counts": {
+    "verified": 31,
+    "planned": 94
+  },
+  "verifiedPercent": 24.8,
+  "note": "Verified means source-level evidence was located in the cited repository file. It does not mean profitability, production readiness, or completion of the full phase. Planned means not yet evidenced or independently validated.",
+  "items": [
+    {
+      "id": "CB-001",
+      "phase": "Security, risk and control",
+      "title": "Paper-only mode enforced in persisted state",
+      "status": "verified",
+      "evidence": "README.md",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-002",
+      "phase": "Security, risk and control",
+      "title": "No exchange order endpoints or credentials in server runner",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-003",
+      "phase": "Security, risk and control",
+      "title": "Paper state rejects non-paper mode",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-004",
+      "phase": "Security, risk and control",
+      "title": "Paper state refuses malformed JSON without resetting history",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-005",
+      "phase": "Security, risk and control",
+      "title": "Paper state refuses symbolic-link state files",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-006",
+      "phase": "Security, risk and control",
+      "title": "Paper state file size is bounded",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-007",
+      "phase": "Security, risk and control",
+      "title": "Accounting reconciliation gates persistence",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-008",
+      "phase": "Security, risk and control",
+      "title": "Hash-chained audit records are verified",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-009",
+      "phase": "Security, risk and control",
+      "title": "Duplicate closed-trade audit records are rejected",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-010",
+      "phase": "Security, risk and control",
+      "title": "Daily loss stop is enforced",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-011",
+      "phase": "Security, risk and control",
+      "title": "Consecutive-loss pause is enforced",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-012",
+      "phase": "Security, risk and control",
+      "title": "Daily entry cap is enforced",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-013",
+      "phase": "Security, risk and control",
+      "title": "Per-trade risk budget is bounded",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-014",
+      "phase": "Security, risk and control",
+      "title": "Combined open risk is capped",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-015",
+      "phase": "Security, risk and control",
+      "title": "Existing positions remain managed outside liquid shortlist",
+      "status": "verified",
+      "evidence": "server/paper-runner.cjs",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-016",
+      "phase": "Market data and asset universe",
+      "title": "Public Binance spot WebSocket feed is configured",
+      "status": "verified",
+      "evidence": "README.md",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-017",
+      "phase": "Market data and asset universe",
+      "title": "Public Binance USD-M futures WebSocket feed is configured",
+      "status": "verified",
+      "evidence": "README.md",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-018",
+      "phase": "Market data and asset universe",
+      "title": "Public OKX REST candles are used by server runner",
+      "status": "verified",
+      "evidence": "README.md",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-019",
+      "phase": "Market data and asset universe",
+      "title": "Public mark-price references are fetched",
+      "status": "verified",
+      "evidence": "README.md",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-020",
+      "phase": "Market data and asset universe",
+      "title": "Public funding-rate data is fetched",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-021",
+      "phase": "Market data and asset universe",
+      "title": "Thirty USDT symbols are configured server-side",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-022",
+      "phase": "Market data and asset universe",
+      "title": "Fifteen-symbol scan cap is enforced per market type",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-023",
+      "phase": "Market data and asset universe",
+      "title": "Minimum 24-hour turnover filter is configured",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-024",
+      "phase": "Market data and asset universe",
+      "title": "Maximum spread filter is configured",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-025",
+      "phase": "Market data and asset universe",
+      "title": "Order-book depth is checked",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-026",
+      "phase": "Market data and asset universe",
+      "title": "Stale market data is detected",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-027",
+      "phase": "Market data and asset universe",
+      "title": "Market concurrency is bounded",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-028",
+      "phase": "Market data and asset universe",
+      "title": "History backfill is rate-limited",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-029",
+      "phase": "Market data and asset universe",
+      "title": "Five-minute closed candles drive server decisions",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-030",
+      "phase": "Market data and asset universe",
+      "title": "One-minute app candles support device strategy research",
+      "status": "verified",
+      "evidence": "strategy-engine.js",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-031",
+      "phase": "Indicators and market regimes",
+      "title": "EMA indicators are implemented",
+      "status": "verified",
+      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+    },
+    {
+      "id": "CB-032",
+      "phase": "Indicators and market regimes",
+      "title": "RSI indicator is implemented",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-033",
+      "phase": "Indicators and market regimes",
+      "title": "Bollinger z-score mean-reversion indicator is implemented",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-034",
+      "phase": "Indicators and market regimes",
+      "title": "Volatility range breakout indicator is implemented",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-035",
+      "phase": "Indicators and market regimes",
+      "title": "ATR-like volatility proxy gates risky conditions",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-036",
+      "phase": "Indicators and market regimes",
+      "title": "Trend regime is classified",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-037",
+      "phase": "Indicators and market regimes",
+      "title": "Range regime is classified",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-038",
+      "phase": "Indicators and market regimes",
+      "title": "Volatility regime is classified",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-039",
+      "phase": "Indicators and market regimes",
+      "title": "Invalid price windows fail closed",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-040",
+      "phase": "Indicators and market regimes",
+      "title": "Incomplete volatility samples fail closed",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-041",
+      "phase": "Indicators and market regimes",
+      "title": "Extreme single-candle moves are checked",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-042",
+      "phase": "Indicators and market regimes",
+      "title": "Strategy signals use closed historical candles",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-043",
+      "phase": "Indicators and market regimes",
+      "title": "Future candle look-ahead is avoided",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-044",
+      "phase": "Indicators and market regimes",
+      "title": "Spot and futures research are separated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-045",
+      "phase": "Indicators and market regimes",
+      "title": "Long and short signal directions are represented",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-046",
+      "phase": "Strategy research and candidates",
+      "title": "Deterministic EMA/RSI parameter variants are evaluated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-047",
+      "phase": "Strategy research and candidates",
+      "title": "Fifteen strategy candidates are configured",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-048",
+      "phase": "Strategy research and candidates",
+      "title": "Mean-reversion candidates are configured",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-049",
+      "phase": "Strategy research and candidates",
+      "title": "Range-breakout candidates are configured",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-050",
+      "phase": "Strategy research and candidates",
+      "title": "Spot long backtests are supported",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-051",
+      "phase": "Strategy research and candidates",
+      "title": "Futures long backtests are supported",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-052",
+      "phase": "Strategy research and candidates",
+      "title": "Futures short backtests are supported",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-053",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy scoring includes net return",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-054",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy scoring includes trade sample count",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-055",
+      "phase": "Strategy research and candidates",
+      "title": "Low-sample strategies fall back to default",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-056",
+      "phase": "Strategy research and candidates",
+      "title": "Candidate selection is deterministic",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-057",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy identifiers are recorded in trades",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-058",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy parameter boundaries are validated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-059",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy research candle count is bounded",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-060",
+      "phase": "Strategy research and candidates",
+      "title": "Strategy selection has an independent validation window",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-061",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests include commission assumptions",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-062",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests include slippage assumptions",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-063",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests include spread assumptions",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-064",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests include estimated market impact",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-065",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests include funding where available",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-066",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests simulate stop-loss exits",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-067",
+      "phase": "Backtesting and independent validation",
+      "title": "Backtests simulate take-profit exits",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-068",
+      "phase": "Backtesting and independent validation",
+      "title": "Training and validation windows are separated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-069",
+      "phase": "Backtesting and independent validation",
+      "title": "Walk-forward folds are evaluated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-070",
+      "phase": "Backtesting and independent validation",
+      "title": "Training trade minimum is enforced",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-071",
+      "phase": "Backtesting and independent validation",
+      "title": "Validation trade minimum is enforced",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-072",
+      "phase": "Backtesting and independent validation",
+      "title": "Cost-stress validation is required for promotion",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-073",
+      "phase": "Backtesting and independent validation",
+      "title": "Multiple market regimes are required for promotion",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-074",
+      "phase": "Backtesting and independent validation",
+      "title": "Forward evidence is tracked over time",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-075",
+      "phase": "Backtesting and independent validation",
+      "title": "Forward evidence checks sample thresholds",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-076",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store net realized PnL",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-077",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store gross realized PnL",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-078",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store fees",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-079",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store funding paid",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-080",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store return percentage",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-081",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store strategy identifier",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-082",
+      "phase": "Learning from closed trades",
+      "title": "Closed trades store market regime",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-083",
+      "phase": "Learning from closed trades",
+      "title": "Agent system reviews trade outcomes",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-084",
+      "phase": "Learning from closed trades",
+      "title": "Historical critic validates market kind",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-085",
+      "phase": "Learning from closed trades",
+      "title": "Historical critic normalizes market kind whitespace",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-086",
+      "phase": "Learning from closed trades",
+      "title": "Historical critic uses robust online mean",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-087",
+      "phase": "Learning from closed trades",
+      "title": "Agent diagnostics summarize learning state",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-088",
+      "phase": "Learning from closed trades",
+      "title": "SELF-IMPROVE read-only research command",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-089",
+      "phase": "Learning from closed trades",
+      "title": "SELF-IMPROVE groups outcomes by strategy market and side",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-090",
+      "phase": "Learning from closed trades",
+      "title": "SELF-IMPROVE requires verified audit chain",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-091",
+      "phase": "Portfolio and risk optimization",
+      "title": "Position sizing uses equity risk fraction",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-092",
+      "phase": "Portfolio and risk optimization",
+      "title": "Position sizing is bounded by wallet balance",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-093",
+      "phase": "Portfolio and risk optimization",
+      "title": "Position sizing includes round-trip costs",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-094",
+      "phase": "Portfolio and risk optimization",
+      "title": "Stop distance adapts to volatility",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-095",
+      "phase": "Portfolio and risk optimization",
+      "title": "Take-profit distance is derived from stop distance",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-096",
+      "phase": "Portfolio and risk optimization",
+      "title": "Combined open risk is measured",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-097",
+      "phase": "Portfolio and risk optimization",
+      "title": "Correlated open-position risk is estimated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-098",
+      "phase": "Portfolio and risk optimization",
+      "title": "Spot and futures wallets are accounted separately",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-099",
+      "phase": "Portfolio and risk optimization",
+      "title": "Daily starting equity is tracked",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-100",
+      "phase": "Portfolio and risk optimization",
+      "title": "Open-position unrealized PnL is accounted",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-101",
+      "phase": "Realistic paper execution",
+      "title": "Paper entry fees are deducted",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-102",
+      "phase": "Realistic paper execution",
+      "title": "Paper exit fees are deducted",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-103",
+      "phase": "Realistic paper execution",
+      "title": "Spread and slippage affect fills",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-104",
+      "phase": "Realistic paper execution",
+      "title": "Order-book depth constrains execution",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-105",
+      "phase": "Realistic paper execution",
+      "title": "Partial exits are supported",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-106",
+      "phase": "Realistic paper execution",
+      "title": "Partial exit accounting is reconciled",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-107",
+      "phase": "Realistic paper execution",
+      "title": "Funding settlements are simulated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-108",
+      "phase": "Realistic paper execution",
+      "title": "Liquidation thresholds are simulated",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-109",
+      "phase": "Realistic paper execution",
+      "title": "Liquidation fees are bounded by remaining margin",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-110",
+      "phase": "Realistic paper execution",
+      "title": "Closed trades are written to audit before state commit",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-111",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Background paper runner is scheduled by GitHub Actions",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-112",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Background workflow runs on a five-minute schedule",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-113",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Paper state is persisted on a separate bot-state branch",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-114",
+      "phase": "Autonomous research and safe improvement",
+      "title": "SELF-IMPROVE has a single CLI command",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-115",
+      "phase": "Autonomous research and safe improvement",
+      "title": "SELF-IMPROVE never enables live orders",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-116",
+      "phase": "Autonomous research and safe improvement",
+      "title": "SELF-IMPROVE never changes production strategy settings",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-117",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Candidate promotion requires independent validation",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-118",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Automated code changes require review and CI",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-119",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Research reports can be generated without paid AI APIs",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-120",
+      "phase": "Autonomous research and safe improvement",
+      "title": "Autonomous loop can be scheduled within free CI quotas",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-121",
+      "phase": "Dashboard, reporting and governance",
+      "title": "Progressive web app manifest is present",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-122",
+      "phase": "Dashboard, reporting and governance",
+      "title": "Service worker is configured",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-123",
+      "phase": "Dashboard, reporting and governance",
+      "title": "Mobile-friendly dashboard is present",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-124",
+      "phase": "Dashboard, reporting and governance",
+      "title": "Server status dashboard reads bot-state branch",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    },
+    {
+      "id": "CB-125",
+      "phase": "Dashboard, reporting and governance",
+      "title": "Dashboard validates closed trade records",
+      "status": "planned",
+      "evidence": "Not yet evidenced or independently validated",
+      "notes": ""
+    }
+  ]
+}
