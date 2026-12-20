@@ -876,8 +876,12 @@
     const ranked = CONFIGS.map(cfg => {
       const trainingStats = backtest(trainingSample, cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, trainingSample, trainingPatternContext);
+      const blockedPatterns = [];
+      for (const pattern of historicalPatterns) {
+        if (pattern.blocked) blockedPatterns.push(pattern);
+      }
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
-        netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
+        netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns };
       const outcomes = learningOutcomesByStrategy.get(cfg.id) || [];
       const learningAvgReturn = robustMean(outcomes, "returnPct");
       const learningConfidence = Math.min(1, outcomes.length / 20);
