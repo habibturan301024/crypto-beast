@@ -97,11 +97,15 @@ function saveState(state, filePath = STATE_PATH) {
     throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
   }
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  let temporaryCreated = false;
   try {
     fs.writeFileSync(temporary, snapshot, { flag: "wx", mode: 0o600 });
+    temporaryCreated = true;
     fs.renameSync(temporary, target);
   } catch (error) {
-    try { fs.unlinkSync(temporary); } catch {}
+    if (temporaryCreated) {
+      try { fs.unlinkSync(temporary); } catch {}
+    }
     throw new Error("Paper state save failed; previous snapshot was preserved: " + error.message);
   }
 }
