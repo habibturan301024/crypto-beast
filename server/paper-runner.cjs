@@ -28,15 +28,21 @@ function fresh() {
 }
 function loadState(filePath = STATE_PATH) {
   let raw;
+  let stateFd;
   try {
-    const fileStat = fs.lstatSync(filePath);
-    if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
-      throw new Error("Paper state path must be a regular file, not a symbolic link or special file");
+    // Open without following symlinks, then validate the opened descriptor to avoid
+    // a path-swap race between checking the path and reading the persisted state.
+    stateFd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const fileStat = fs.fstatSync(stateFd);
+    if (!fileStat.isFile()) {
+      throw new Error("Paper state path must be a regular file, not a special file");
     }
-    raw = fs.readFileSync(filePath, "utf8");
+    raw = fs.readFileSync(stateFd, "utf8");
   } catch (error) {
     if (error && error.code === "ENOENT") return fresh();
     throw new Error("Paper state read failed; refusing to reset persisted state: " + error.message);
+  } finally {
+    if (stateFd !== undefined) fs.closeSync(stateFd);
   }
   let x;
   try {
