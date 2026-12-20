@@ -942,6 +942,11 @@ test("historical critic rejects missing current context when research history is
   entryContext:{side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
  });
  assert.equal(invalid.ok,false);
+ const malformed=agents.criticAgent({id:"missing-current-context"},history,"spot",{
+  entryContext:{valid:true,side:"SIDEWAYS",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ });
+ assert.equal(malformed.ok,false);
+ assert.equal(malformed.ready,false);
 });
 
 test("historical critic rejects accessor-backed current context fields without invoking getters",()=>{

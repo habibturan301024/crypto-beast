@@ -302,9 +302,7 @@
    const avg=outcomes.length?returnTotal/outcomes.length:0;
    if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
-   const currentContextValid=currentContext&&typeof currentContext==="object"&&
-    ownValue(currentContext,"valid")===true&&
-    ["side","trendBucket","volatilityBucket","rsiBucket"].every(key=>ownValue(currentContext,key)!==undefined&&ownValue(currentContext,key)!==invalid);
+   const currentContextValid=similarLoss(currentContext,currentContext);
    if(outcomes.length>=5&&!currentContextValid)return {name,ok:false,ready:false,
     samples:outcomes.length,similarSamples:0,
     reason:"Güncel öğrenme bağlamı eksik veya geçersiz; araştırma onayı reddedildi"};
