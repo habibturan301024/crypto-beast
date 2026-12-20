@@ -3,9 +3,15 @@
  "use strict";
  function average(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
  function regimeAgent(closes,side){
-  if(!Array.isArray(closes)||closes.length<55)return {name:"Piyasa rejimi",ok:false,reason:"Rejim için yeterli veri yok"};
+  if(!Array.isArray(closes)||closes.length<55||!["LONG","SHORT"].includes(side))
+   return {name:"Piyasa rejimi",ok:false,reason:"Rejim için yeterli fiyat verisi veya geçerli yön yok"};
+  if(!closes.every(price=>Number.isFinite(price)&&price>0))
+   return {name:"Piyasa rejimi",ok:false,reason:"Rejim fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
   const fast=average(closes.slice(-80),20),slow=average(closes.slice(-100),50);
+  if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
+   return {name:"Piyasa rejimi",ok:false,reason:"Rejim trend ortalamaları geçersiz"};
   const spread=(fast-slow)/slow;
+  if(!Number.isFinite(spread))return {name:"Piyasa rejimi",ok:false,reason:"Rejim trend farkı sayısal olarak hesaplanamadı"};
   if(Math.abs(spread)<0.00025)return {name:"Piyasa rejimi",ok:false,reason:"Piyasa yönsüz; trend net değil"};
   const aligned=side==="LONG"?spread>0:spread<0;
   return {name:"Piyasa rejimi",ok:aligned,reason:aligned?"Trend işlem yönüyle uyumlu":"Trend sinyalin ters yönünde"};
