@@ -111,7 +111,9 @@
     const stopLossCash = notional * stopPct;
     const estimatedCostsCash = notional * roundTripCostRate;
     const riskBudgetCash = stopLossCash + estimatedCostsCash;
-    if (![qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash,remainingRisk].every(Number.isFinite) ||
+    if (!Number.isFinite(qty) || !Number.isFinite(notional) || !Number.isFinite(riskCash) ||
+        !Number.isFinite(stopLossCash) || !Number.isFinite(estimatedCostsCash) ||
+        !Number.isFinite(riskBudgetCash) || !Number.isFinite(remainingRisk) ||
         qty <= 0 || stopLossCash < 0 || estimatedCostsCash < 0 || riskBudgetCash > riskCash + Number.EPSILON * Math.max(1,riskCash)) return null;
     return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash,remainingRisk,roundTripCostRate};
   }
