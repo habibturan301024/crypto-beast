@@ -22,6 +22,8 @@
   const a=Array.isArray(closes)?closes:[];
   if(a.length<60||!["LONG","SHORT"].includes(side))
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
+  if(!a.every(price=>Number.isFinite(price)&&price>0))
+   return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
   const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
   if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Trend verisi geçersiz"};
