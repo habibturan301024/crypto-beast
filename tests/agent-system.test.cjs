@@ -201,6 +201,10 @@ test("skeptical auditor rejects coerced numeric evidence",()=>{
  }
  assert.equal(agents.skepticAgent({...valid,maxDrawdown:false}).ok,false);
  assert.equal(agents.skepticAgent({...valid,profitFactor:new Number(1.3)}).ok,false);
+ for(const qualityPass of ["true",1,{},null]){
+  assert.equal(agents.skepticAgent({...valid,qualityPass}).ok,false,"quality approval must be explicit boolean true");
+ }
+ assert.equal(agents.skepticAgent({...valid,qualityPass:true}).ok,true);
 });
 
 test("historical critic vetoes repeated losses in the same market regime", () => {
