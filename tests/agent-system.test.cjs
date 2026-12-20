@@ -927,3 +927,19 @@ test("critic rejects accessor-backed current learning context even with positive
  assert.equal(result.ready,false);
  assert.match(result.reason,/güvenli erişim/);
 });
+
+test("historical critic rejects missing current context when research history is sufficient",()=>{
+ const history=Array.from({length:5},()=>({
+  kind:"spot",strategyId:"missing-current-context",net:1,returnPct:0.01,
+  entryContext:{valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ }));
+ const missing=agents.criticAgent({id:"missing-current-context"},history,"spot",{});
+ assert.equal(missing.ok,false);
+ assert.equal(missing.ready,false);
+ assert.equal(missing.samples,5);
+ assert.match(missing.reason,/Güncel öğrenme bağlamı eksik veya geçersiz/);
+ const invalid=agents.criticAgent({id:"missing-current-context"},history,"spot",{
+  entryContext:{side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ });
+ assert.equal(invalid.ok,false);
+});

@@ -302,6 +302,9 @@
    const avg=outcomes.length?returnTotal/outcomes.length:0;
    if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
+   if(outcomes.length>=5&&!similarLoss(currentContext,currentContext))return {name,ok:false,ready:false,
+    samples:outcomes.length,similarSamples:0,
+    reason:"Güncel öğrenme bağlamı eksik veya geçersiz; araştırma onayı reddedildi"};
    const lossRate=similarSamples?similarLosses/similarSamples:0;
    if(similarSamples>=4&&lossRate>=0.6){
     return {name,ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
