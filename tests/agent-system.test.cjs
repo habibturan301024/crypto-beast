@@ -234,7 +234,7 @@ test("skeptical auditor requires own data properties for every audit field",()=>
 });
 
 test("historical critic vetoes repeated losses in the same market regime", () => {
-  const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
+  const context = {valid:true,side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
   const history = Array.from({length:4}, () => ({
     kind:"spot", strategyId:"EMA test", returnPct:-0.01, net:-1,
     entryContext:{...context}
@@ -248,7 +248,7 @@ test("historical critic vetoes repeated losses in the same market regime", () =>
 });
 
 test("historical critic ignores incomplete or unknown research context categories",()=>{
- const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const context={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
  const malformed=[
   {side:"LONG",trendBucket:"weak",volatilityBucket:"normal"},
   {side:"LONG",trendBucket:"unknown",volatilityBucket:"normal",rsiBucket:"mid"},
@@ -262,7 +262,7 @@ test("historical critic ignores incomplete or unknown research context categorie
 });
 
 test("historical critic excludes malformed net and impossible return records",()=>{
- const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const context={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
  const invalid=[
   {returnPct:-0.02},
   {net:NaN,returnPct:-0.02},
@@ -289,7 +289,7 @@ test("historical critic rejects overflowed average return aggregation",()=>{
 });
 
 test("historical critic excludes explicitly open positions from research samples",()=>{
- const context={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const context={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
  const closed=Array.from({length:5},()=>({kind:"spot",strategyId:"EMA open-check",net:1,returnPct:0.01,entryContext:context}));
  const open=Array.from({length:8},()=>({kind:"spot",strategyId:"EMA open-check",positionClosed:false,net:-10,returnPct:-0.5,entryContext:context}));
  const result=agents.criticAgent({id:"EMA open-check"},[...open,...closed],"spot",{entryContext:context});
@@ -304,7 +304,7 @@ test("historical critic uses recent positive outcomes without false regime match
     kind:"spot", strategyId:"EMA test", returnPct:0.002, net:1,
     entryContext:{side:"SHORT", trendBucket:"strong", volatilityBucket:"high", rsiBucket:"high"}
   }));
-  const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
+  const context = {valid:true,side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
   const result = agents.criticAgent(
     {id:"EMA test"}, history, "spot", {entryContext:context}
   );
