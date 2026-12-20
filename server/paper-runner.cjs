@@ -62,6 +62,7 @@ function loadState(filePath = STATE_PATH) {
   }
   if (!x || typeof x !== "object" || Array.isArray(x) || x.schemaVersion !== 1 ||
       !Number.isFinite(x.spot) || !Number.isFinite(x.futures) || x.spot < 0 || x.futures < 0 ||
+      !Number.isFinite(x.initial) || x.initial <= 0 ||
       (x.paused !== undefined && typeof x.paused !== "boolean") ||
       ["positions","history","auditTrail","errors"].some(key => x[key] !== undefined && !Array.isArray(x[key])) ||
       ["candles","ohlc","lastProcessed","lastClosedCandle"].some(key =>
