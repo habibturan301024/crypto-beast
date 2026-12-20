@@ -3163,7 +3163,7 @@ test("risk profile computes rolling return variance in one pass",()=>{
  assert.ok(start>=0&&end>start);
  assert.match(implementation,/Welford variance in one bounded pass/);
  assert.match(implementation,/squaredDeviationSum \+= delta \* \(value - mean\)/);
- assert.equal((implementation.match(/Math\.log\(values\[i\] \/ values\[i - 1\]\)/g)||[]).length,1,
+ assert.equal((implementation.match(/Math\.log\(price \/ values\[i - 1\]\)/g)||[]).length,1,
   "each logarithmic return should be calculated once");
  const closes=Array.from({length:45},(_,i)=>100*Math.exp(Math.sin(i*0.37)*0.012+i*0.0002));
  for(const endIndex of [21,30,45]){
