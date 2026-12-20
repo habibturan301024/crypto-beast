@@ -965,3 +965,26 @@ test("state loader rejects oversized snapshots before reading their contents", (
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+
+test("state loader rejects negative persisted paper wallet balances", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-negative-balance-"));
+  const file = path.join(directory, "state.json");
+  try {
+    for (const key of ["spot", "futures"]) {
+      const malformed = {...Paper.fresh(), [key]: -0.01};
+      fs.writeFileSync(file, JSON.stringify(malformed));
+      assert.throws(() => Paper.loadState(file), /state structure is invalid/i);
+    }
+
+    const valid = {...Paper.fresh(), spot: 0, futures: 0};
+    fs.writeFileSync(file, JSON.stringify(valid));
+    assert.equal(Paper.loadState(file).spot, 0);
+    assert.equal(Paper.loadState(file).futures, 0);
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
