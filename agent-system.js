@@ -263,14 +263,16 @@
   return {name,ok,correlatedOpenRiskPct:exposure,maxCorrelatedRiskPct:limit,
    reason:ok?"Yüksek korelasyonlu aynı yönlü açık risk sınır içinde":"Yüksek korelasyonlu aynı yönlü pozisyon riski sınırı dolu"};
  }
+ function failedReview(reason){
+  const failed={name:"Girdi doğrulayıcı",ok:false,reason};
+  return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
+ }
  function review(input){
   let decision,closes,kind,history,profile,context={};
   try{
    ({decision,closes,kind,history,profile,context={}}=input||{});
   }catch(_){
-   const reason="Girdi doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
-   const failed={name:"Girdi doğrulayıcı",ok:false,reason};
-   return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
+   return failedReview("Girdi doğrulanamadı; alanlara güvenli erişim sağlanamadı.");
   }
   try{
    const agents=[
@@ -291,9 +293,7 @@
    return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
     reason:allowed?"Ajanlar uzlaştı; sanal girişe izin verildi":agents.filter(a=>!a.ok).map(a=>a.name+": "+a.reason).join(" · ")};
   }catch(_){
-   const reason="Denetim girdisi doğrulanamadı; güvenli erişim sağlanamadı.";
-   const failed={name:"Girdi doğrulayıcı",ok:false,reason};
-   return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
+   return failedReview("Denetim girdisi doğrulanamadı; güvenli erişim sağlanamadı.");
   }
  }
  function reviewOutcome(trade){
