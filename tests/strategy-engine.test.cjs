@@ -2841,3 +2841,16 @@ test("strategy learning selects the newest 20 unique outcomes without sorting fu
   assert.doesNotMatch(implementation, /\.sort\(/);
   assert.ok(source.includes("recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol)"));
 });
+
+test("signal indicators scan indexed ranges without allocating full prefix arrays", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function signalAt(");
+  const end = source.indexOf("function scoreSignalConfidence(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /emaRange\(a, end, cfg\.fast\)/);
+  assert.match(implementation, /emaRange\(a, i, cfg\.fast\)/);
+  assert.match(implementation, /rsiRange\(a, end\)/);
+  assert.doesNotMatch(implementation, /a\.slice\(0, i \+ 1\)/);
+  assert.doesNotMatch(implementation, /a\.slice\(0, i\)/);
+});
