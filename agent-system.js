@@ -234,13 +234,15 @@
  function criticAgent(decision,history,kind,context){
   const name="Hata öğrenme ajanı";
   try{
+   const invalid=Symbol("unsafe audit field");
    const ownValue=(object,key)=>{
     if(!object||typeof object!=="object")return undefined;
     const descriptor=Object.getOwnPropertyDescriptor(object,key);
-    return descriptor&&Object.prototype.hasOwnProperty.call(descriptor,"value")?descriptor.value:undefined;
+    if(!descriptor)return undefined;
+    return Object.prototype.hasOwnProperty.call(descriptor,"value")?descriptor.value:invalid;
    };
    const strategyId=ownValue(decision,"id");
-   if(!strategyId)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
+   if(!strategyId||strategyId===invalid)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
    const currentContext=ownValue(context,"entryContext");
    // Only closed paper outcomes with own data fields may influence historical research.
    const all=(Array.isArray(history)?history:[]).filter(trade=>{
@@ -248,6 +250,7 @@
     const row={};
     for(const key of ["kind","strategyId","positionClosed","net","returnPct","entryContext"]){
      const value=ownValue(trade,key);
+     if(value===invalid)return false;
      if(value!==undefined)row[key]=value;
     }
     return row.kind===kind&&row.strategyId===strategyId&&row.positionClosed!==false&&
