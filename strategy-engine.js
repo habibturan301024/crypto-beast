@@ -62,7 +62,8 @@
         return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
       }
       if (sampleLength >= 10 && i > start) {
-        const value = Math.log(price / values[i - 1]);
+        const previousPrice = values[i - 1];
+        const value = price === previousPrice ? 0 : Math.log(price / previousPrice);
         if (!Number.isFinite(value)) {
           return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
         }
