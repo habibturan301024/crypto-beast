@@ -427,3 +427,13 @@ test("OHLCV anomaly gate rejects candles whose close lies outside the range", ()
   assert.equal(result.ok, false);
   assert.match(result.reason, /geçersiz/);
 });
+
+test("anomaly agent rejects overflowed volume and range ratios",()=>{
+ const bars=Array.from({length:25},()=>({open:100,high:101,low:99,close:100,volume:Number.MIN_VALUE}));
+ bars[24]={open:100,high:101,low:99,close:100,volume:Number.MAX_VALUE};
+ const result=agents.anomalyAgent(bars);
+ assert.equal(result.ok,false);
+ assert.match(result.reason,/sayısal olarak hesaplanamadı/);
+ const ordinary=Array.from({length:25},()=>({open:100,high:101,low:99,close:100,volume:1000}));
+ assert.equal(agents.anomalyAgent(ordinary).ok,true);
+});
