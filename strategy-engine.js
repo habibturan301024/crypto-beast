@@ -77,7 +77,8 @@
     }
     // An incomplete volatility sample cannot establish that conditions are safe.
     if (sampleLength < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
-    const volatility = Math.sqrt(squaredDeviationSum / returnCount);
+    const inverseReturnCount = 1 / returnCount;
+    const volatility = Math.sqrt(squaredDeviationSum * inverseReturnCount);
     if (!Number.isFinite(volatility)) {
       return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     }
