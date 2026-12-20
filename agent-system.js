@@ -275,6 +275,8 @@
    };
    const strategyId=ownValue(decision,"id");
    if(!strategyId||strategyId===invalid)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
+   if(typeof kind!=="string"||kind.length===0)return {name,ok:false,ready:false,samples:0,
+    reason:"Öğrenme geçmişi için geçerli piyasa türü belirtilmedi; araştırma onayı reddedildi"};
    const currentContext=ownValue(context,"entryContext");
    if(currentContext===invalid)return {name,ok:false,ready:false,samples:0,
     reason:"Güncel öğrenme bağlamına güvenli erişim sağlanamadı; araştırma onayı reddedildi"};

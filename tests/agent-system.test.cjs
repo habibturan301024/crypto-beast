@@ -977,3 +977,19 @@ test("historical critic rejects accessor-backed current context fields without i
  assert.equal(result.ready,false);
  assert.equal(result.samples,5);
 });
+
+
+test("historical critic rejects missing or empty market kind instead of matching untyped history",()=>{
+ const decision={id:"missing-kind"};
+ const entryContext={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const history=Array.from({length:5},()=>({strategyId:decision.id,net:1,returnPct:0.01,entryContext}));
+ for(const kind of [undefined,""]){
+  const result=agents.criticAgent(decision,history,kind,{entryContext});
+  assert.equal(result.ok,false);
+  assert.equal(result.ready,false);
+  assert.equal(result.samples,0);
+  assert.match(result.reason,/geçerli piyasa türü/);
+ }
+ const valid=agents.criticAgent(decision,history.map(row=>({...row,kind:"spot"})),"spot",{entryContext});
+ assert.equal(valid.samples,5);
+});
