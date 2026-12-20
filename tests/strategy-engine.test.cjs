@@ -533,7 +533,7 @@ test("backtest sorts and validates funding events before settlement",()=>{
 
 test("backtest funding loop skips null event records",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
- assert.match(source,/if \(event && Number\.isFinite\(event\.time\) && Number\.isFinite\(event\.rate\) &&/);
+ assert.match(source,/const event = orderedFundingEvents\[fundingCursor\+\+\];[\s\S]*if \(event\.time > position\.lastFundingTime\)/);
 });
 
 test("backtest trade regime labels are derived from candles before entry", () => {
