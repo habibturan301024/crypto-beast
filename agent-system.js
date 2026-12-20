@@ -279,7 +279,7 @@
    if(currentContext===invalid)return {name,ok:false,ready:false,samples:0,
     reason:"Güncel öğrenme bağlamına güvenli erişim sağlanamadı; araştırma onayı reddedildi"};
    // Scan all rows for safe own-data validation, retaining only the first 30 valid matches.
-   const outcomes=[],source=Array.isArray(history)?history:[];let returnTotal=0,similarSamples=0,similarLosses=0;
+   const outcomes=[],source=Array.isArray(history)?history:[];let averageReturn=0,similarSamples=0,similarLosses=0;
    for(const trade of source){
     if(!trade||typeof trade!=="object")continue;
     const row={};
@@ -293,13 +293,14 @@
     if(outcomes.length>=30)continue;
     const outcome={net:row.net,returnPct:row.returnPct,entryContext:row.entryContext};
     outcomes.push(outcome);
-    returnTotal+=outcome.returnPct;
+    // Online mean avoids overflowing a finite sum of individually valid returns.
+    averageReturn+=(outcome.returnPct-averageReturn)/outcomes.length;
     if(similarLoss(outcome.entryContext,currentContext)){
      similarSamples++;
      if(outcome.net<0||outcome.returnPct<0)similarLosses++;
     }
    }
-   const avg=outcomes.length?returnTotal/outcomes.length:0;
+   const avg=outcomes.length?averageReturn:0;
    if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
    const currentContextValid=similarLoss(currentContext,currentContext);

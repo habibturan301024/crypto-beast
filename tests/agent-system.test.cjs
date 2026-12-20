@@ -949,6 +949,19 @@ test("historical critic rejects missing current context when research history is
  assert.equal(malformed.ready,false);
 });
 
+test("historical critic computes finite online mean without overflowing large valid returns",()=>{
+ const history=Array.from({length:5},()=>({
+  kind:"spot",strategyId:"large-finite-returns",net:1,returnPct:1e308,
+  entryContext:{valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ }));
+ const result=agents.criticAgent({id:"large-finite-returns"},history,"spot",{
+  entryContext:{valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ });
+ assert.equal(result.ok,true);
+ assert.equal(result.samples,5);
+ assert.equal(result.averageReturn,1e308);
+});
+
 test("historical critic rejects accessor-backed current context fields without invoking getters",()=>{
  let getterCalls=0;
  const entryContext={valid:true,trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
