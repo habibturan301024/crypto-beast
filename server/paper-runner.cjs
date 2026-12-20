@@ -45,6 +45,7 @@ function loadState(filePath = STATE_PATH) {
   }
   if (!x || typeof x !== "object" || Array.isArray(x) || x.schemaVersion !== 1 ||
       !Number.isFinite(x.spot) || !Number.isFinite(x.futures) ||
+      (x.paused !== undefined && typeof x.paused !== "boolean") ||
       ["positions","history","auditTrail","errors"].some(key => x[key] !== undefined && !Array.isArray(x[key])) ||
       ["candles","ohlc","lastProcessed","lastClosedCandle"].some(key =>
         x[key] !== undefined && (!x[key] || typeof x[key] !== "object" || Array.isArray(x[key])))) {
