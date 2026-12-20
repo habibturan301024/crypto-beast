@@ -646,7 +646,7 @@ test("coin scanner computes momentum and volatility with allocation-free rolling
  const path=require("node:path");
  const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
  const start=source.indexOf("function scanCandidate(");
- const end=source.indexOf("\\n function counterThesisAgent(",start);
+ const end=source.indexOf("function counterThesisAgent(",start);
  const implementation=source.slice(start,end);
  assert.ok(start>=0&&end>start);
  assert.ok(!implementation.includes(".slice("));
