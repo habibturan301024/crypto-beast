@@ -832,10 +832,11 @@ test("state loader rejects symbolic-link state paths without reading their targe
   const file = path.join(directory, "state.json");
   const target = path.join(directory, "external.json");
   try {
-    fs.writeFileSync(target, JSON.stringify(Paper.fresh()));
+    const targetContents = JSON.stringify(Paper.fresh());
+    fs.writeFileSync(target, targetContents);
     fs.symlinkSync(target, file);
     assert.throws(() => Paper.loadState(file), /regular file.*symbolic link/i);
-    assert.equal(fs.readFileSync(target, "utf8"), JSON.stringify(Paper.fresh()));
+    assert.equal(fs.readFileSync(target, "utf8"), targetContents);
   } finally {
     fs.rmSync(directory, {recursive:true, force:true});
   }
