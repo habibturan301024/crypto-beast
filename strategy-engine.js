@@ -23,18 +23,29 @@
   const FEE = 0.001, SLIP = 0.0003;
   const MAX_RESEARCH_CANDLES = 1800, MIN_RESEARCH_CANDLES = 1200;
   const MIN_TRAINING_TRADES = 15, MIN_VALIDATION_TRADES = 15;
-  function robustMean(values) {
+  function robustMean(values, property = null) {
     if (!values.length) return 0;
-    const sorted = values.slice().sort((a, b) => a - b);
+    const sorted = new Array(values.length);
+    for (let i = 0; i < values.length; i++) {
+      sorted[i] = property ? values[i][property] : values[i];
+    }
+    sorted.sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
     const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-    const deviations = sorted.map(value => Math.abs(value - median)).sort((a, b) => a - b);
+    const deviations = new Array(sorted.length);
+    for (let i = 0; i < sorted.length; i++) deviations[i] = Math.abs(sorted[i] - median);
+    deviations.sort((a, b) => a - b);
     const madMiddle = Math.floor(deviations.length / 2);
     const mad = deviations.length % 2 ? deviations[madMiddle] :
       (deviations[madMiddle - 1] + deviations[madMiddle]) / 2;
     const radius = Math.max(0.03, 3 * 1.4826 * mad);
     const lower = median - radius, upper = median + radius;
-    return values.reduce((sum, value) => sum + Math.max(lower, Math.min(upper, value)), 0) / values.length;
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+      const value = property ? values[i][property] : values[i];
+      sum += Math.max(lower, Math.min(upper, value));
+    }
+    return sum / values.length;
   }
   function riskProfile(closes, end = Array.isArray(closes) ? closes.length : 0) {
     const values = Array.isArray(closes) ? closes : [];
@@ -863,7 +874,7 @@
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = learningOutcomesByStrategy.get(cfg.id) || [];
-      const learningAvgReturn = robustMean(outcomes.map(t => t.returnPct));
+      const learningAvgReturn = robustMean(outcomes, "returnPct");
       const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
         ? Math.max(-5, Math.min(5, learningAvgReturn * 100 * learningConfidence)) : 0;
