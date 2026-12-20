@@ -3222,7 +3222,7 @@ test("risk profile tracks the largest return without Math.max in its hot loop",(
  const end=source.indexOf("\n  function calculatePositionSize",start);
  const implementation=source.slice(start,end);
  assert.ok(start>=0&&end>start);
- assert.match(implementation,/const absoluteMove = Math\.abs\(value\);\s*if \(absoluteMove > largestMove\) largestMove = absoluteMove;/);
+ assert.match(implementation,/if \(value > largestMove\) largestMove = value;\s*else if \(value < -largestMove\) largestMove = -value;/);
  assert.doesNotMatch(implementation,/largestMove = Math\.max\(/);
  const closes=Array.from({length:21},(_,i)=>i===10?103:100);
  const profile=engine.riskProfile(closes);
