@@ -205,6 +205,10 @@ test("skeptical auditor rejects coerced numeric evidence",()=>{
   assert.equal(agents.skepticAgent({...valid,qualityPass}).ok,false,"quality approval must be explicit boolean true");
  }
  assert.equal(agents.skepticAgent({...valid,qualityPass:true}).ok,true);
+ for(const trades of [15.5,Number.MAX_SAFE_INTEGER+1]) assert.equal(agents.skepticAgent({...valid,trades}).ok,false);
+ for(const maxDrawdown of [-0.001,0.036]) assert.equal(agents.skepticAgent({...valid,maxDrawdown}).ok,false);
+ for(const sampleSize of [1200.5,Number.MAX_SAFE_INTEGER+1]) assert.equal(agents.skepticAgent({...valid,sampleSize}).ok,false);
+ assert.equal(agents.skepticAgent({...valid,validationSize:100.5}).ok,false);
 });
 
 test("skeptical auditor fails closed on hostile and revoked audit inputs",()=>{
