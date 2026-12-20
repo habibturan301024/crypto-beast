@@ -80,11 +80,14 @@
     const walletCapFraction = options.walletCapFraction === undefined ? 1 : options.walletCapFraction;
     const roundTripCostRate = options.roundTripCostRate === undefined ? 0 : options.roundTripCostRate;
     const minNotional = options.minNotional === undefined ? 5 : options.minNotional;
-    const values = [equity,balance,price,stopPct,openRiskCash,riskFraction,maxOpenRiskFraction,walletCapFraction,roundTripCostRate,minNotional];
-    if (values.some(value => !Number.isFinite(value)) || equity <= 0 || balance < 0 || price <= 0 ||
-        stopPct <= 0 || stopPct >= 1 || openRiskCash < 0 || riskFraction <= 0 || riskFraction > 1 ||
-        maxOpenRiskFraction <= 0 || maxOpenRiskFraction > 1 || walletCapFraction <= 0 || walletCapFraction > 1 ||
-        roundTripCostRate < 0 || minNotional < 0) return null;
+    if (!Number.isFinite(equity) || !Number.isFinite(balance) || !Number.isFinite(price) ||
+        !Number.isFinite(stopPct) || !Number.isFinite(openRiskCash) || !Number.isFinite(riskFraction) ||
+        !Number.isFinite(maxOpenRiskFraction) || !Number.isFinite(walletCapFraction) ||
+        !Number.isFinite(roundTripCostRate) || !Number.isFinite(minNotional) ||
+        equity <= 0 || balance < 0 || price <= 0 || stopPct <= 0 || stopPct >= 1 ||
+        openRiskCash < 0 || riskFraction <= 0 || riskFraction > 1 ||
+        maxOpenRiskFraction <= 0 || maxOpenRiskFraction > 1 ||
+        walletCapFraction <= 0 || walletCapFraction > 1 || roundTripCostRate < 0 || minNotional < 0) return null;
     const remainingRisk = Math.max(0, equity * maxOpenRiskFraction - openRiskCash);
     const riskCash = Math.min(equity * riskFraction, remainingRisk);
     const perUnitRiskRate = stopPct + roundTripCostRate;
