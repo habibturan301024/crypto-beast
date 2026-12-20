@@ -40,6 +40,9 @@ function loadState(filePath = STATE_PATH) {
     raw = fs.readFileSync(stateFd, "utf8");
   } catch (error) {
     if (error && error.code === "ENOENT") return fresh();
+    if (error && error.code === "ELOOP") {
+      throw new Error("Paper state path must be a regular file, not a symbolic link or special file");
+    }
     throw new Error("Paper state read failed; refusing to reset persisted state: " + error.message);
   } finally {
     if (stateFd !== undefined) fs.closeSync(stateFd);
