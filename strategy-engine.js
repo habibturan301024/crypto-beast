@@ -149,10 +149,11 @@
         position.qty <= 0 || position.entry <= 0 || position.notional <= 0 || position.margin < 0 ||
         markPrice <= 0 || feeRate < 0 || feeRate >= 1 || maintenanceRate < 0 || maintenanceRate >= 1) return false;
     const direction = position.side === "LONG" ? 1 : -1;
+    const markNotional = position.qty * markPrice;
     const gross = (markPrice - position.entry) * position.qty * direction;
-    const estimatedExitFee = position.qty * markPrice * feeRate;
+    const estimatedExitFee = markNotional * feeRate;
     const isolatedEquity = position.margin + gross - estimatedExitFee;
-    const maintenanceMargin = position.qty * markPrice * maintenanceRate;
+    const maintenanceMargin = markNotional * maintenanceRate;
     return isolatedEquity <= maintenanceMargin + 1e-9;
   }
   function ema(a, n) {
