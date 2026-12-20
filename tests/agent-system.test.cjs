@@ -639,3 +639,34 @@ test("market analysis moving averages scan trailing windows without slice alloca
  const candidate=agents.scanCandidate(closes,"LONG",quality);
  assert.ok(Math.abs(candidate.trendStrength-(expectedFast-expectedSlow)/expectedSlow)<1e-12);
 });
+
+
+test("coin scanner computes momentum and volatility with allocation-free rolling statistics",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function scanCandidate(");
+ const end=source.indexOf("\\n function counterThesisAgent(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!implementation.includes(".slice("));
+ assert.ok(!implementation.includes("const returns=[]"));
+ assert.ok(!implementation.includes(".reduce("));
+ const closes=Array.from({length:140},(_,i)=>100+Math.sin(i/5)*2+i*0.08);
+ const quality={eligible:true,snapshotAt:Date.now(),turnover24h:6000000,spreadPct:0.001};
+ const result=agents.scanCandidate(closes,"LONG",quality);
+ const moves=closes.slice(-13);
+ let aligned=0,total=0;
+ for(let i=1;i<moves.length;i++){
+  const move=moves[i]-moves[i-1];
+  if(move!==0){total++;if(move>0)aligned++;}
+ }
+ const returns=[];
+ for(let i=closes.length-20;i<closes.length;i++)returns.push(Math.log(closes[i]/closes[i-1]));
+ const mean=returns.reduce((sum,value)=>sum+value,0)/returns.length;
+ const legacyVolatility=Math.sqrt(returns.reduce((sum,value)=>sum+(value-mean)**2,0)/returns.length);
+ assert.ok(Math.abs(result.momentumConsistency-(aligned/total))<1e-12);
+ assert.ok(Math.abs(result.volatility-legacyVolatility)<1e-12);
+ const malformed=closes.slice();malformed[malformed.length-1]=Infinity;
+ assert.equal(agents.scanCandidate(malformed,"LONG",quality).ok,false);
+});
