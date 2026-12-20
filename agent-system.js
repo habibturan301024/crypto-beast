@@ -283,14 +283,22 @@
  function anomalyAgent(bars){
   const name="Anomali ve manipülasyon denetçisi";
   if(!Array.isArray(bars)||bars.length<25)return {name,ok:false,reason:"Hacim anomalisi için en az 25 mum gerekli"};
-  const sample=bars.slice(-25);
-  if(sample.some(b=>!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0||b.high<b.low||b.open<b.low||b.open>b.high||b.close<b.low||b.close>b.high))
-   return {name,ok:false,reason:"Mum/hacim verisi eksik veya geçersiz; yeni giriş reddedildi"};
-  const baseline=sample.slice(0,24).map(b=>b.volume).sort((x,y)=>x-y);
-  const median=baseline[Math.floor(baseline.length/2)];
-  const last=sample[24], volumeRatio=last.volume/median;
-  const ranges=sample.slice(0,24).map(b=>(b.high-b.low)/b.close).sort((x,y)=>x-y);
-  const medianRange=ranges[Math.floor(ranges.length/2)];
+  const start=bars.length-25,last=bars[bars.length-1];
+  for(let i=start;i<bars.length;i++){
+   const b=bars[i];
+   if(!b||![b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||b.volume<=0||b.low<=0||b.high<b.low||b.open<b.low||b.open>b.high||b.close<b.low||b.close>b.high)
+    return {name,ok:false,reason:"Mum/hacim verisi eksik veya geçersiz; yeni giriş reddedildi"};
+  }
+  const scratch=new Array(24);
+  for(let i=0;i<24;i++)scratch[i]=bars[start+i].volume;
+  scratch.sort((x,y)=>x-y);
+  const median=scratch[12],volumeRatio=last.volume/median;
+  for(let i=0;i<24;i++){
+   const b=bars[start+i];
+   scratch[i]=(b.high-b.low)/b.close;
+  }
+  scratch.sort((x,y)=>x-y);
+  const medianRange=scratch[12];
   const rangePct=(last.high-last.low)/last.close;
   const rangeRatio=medianRange>0?rangePct/medianRange:0;
   if(!Number.isFinite(volumeRatio)||!Number.isFinite(rangeRatio)||!Number.isFinite(rangePct))
