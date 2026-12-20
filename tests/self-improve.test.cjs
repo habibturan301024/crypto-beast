@@ -24,3 +24,22 @@ test("SELF-IMPROVE rejects non-paper state and invalid audit chain",()=>{
  assert.throws(()=>SelfImprove.buildReport({mode:"live",auditTrail:[]}),/paper-only/);
  assert.throws(()=>SelfImprove.buildReport({mode:"paper-only",auditTrail:[{}]}),/Audit trail verification failed/);
 });
+
+test("SELF-IMPROVE builds a safe empty report from an intact paper audit",()=>{
+ const report=SelfImprove.buildReport({mode:"paper-only",auditTrail:[]});
+ assert.equal(report.mode,"paper-only");
+ assert.equal(report.audit.valid,true);
+ assert.deepEqual(report.groups,[]);
+ assert.equal(report.safety.liveOrdersEnabled,false);
+ assert.equal(report.safety.strategyAutoActivation,false);
+ assert.equal(report.safety.codeMutationEnabled,false);
+});
+test("125-item inventory totals and progress counters are internally consistent",()=>{
+ const inventory=require("../docs/development-inventory-125.json");
+ assert.equal(inventory.totalItems,125);
+ assert.equal(inventory.items.length,125);
+ assert.equal(inventory.counts.verified,31);
+ assert.equal(inventory.counts.planned,94);
+ assert.equal(inventory.verifiedPercent,24.8);
+ assert.equal(new Set(inventory.items.map(item=>item.id)).size,125);
+});
