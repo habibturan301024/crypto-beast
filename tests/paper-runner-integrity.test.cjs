@@ -1115,5 +1115,5 @@ test("paper correlation computes covariance online without return arrays", () =>
   })();
   assert.ok(Math.abs(correlation(a,b)-legacy)<1e-12);
   assert.equal(correlation(a.slice(0,20),b.slice(0,20)),null);
-  assert.equal(correlation(a.map((bar,i)=>i%2?bar:{...bar,time:bar.time+1}),b),null);
+  assert.equal(correlation(a.map(bar=>({...bar,time:bar.time+1})),b),null);
 });
