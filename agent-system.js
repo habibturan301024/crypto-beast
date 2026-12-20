@@ -278,14 +278,14 @@
    if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
    const lossRate=similarSamples?similarLosses/similarSamples:0;
-   if(comparable.length>=4&&lossRate>=0.6){
+   if(similarSamples>=4&&lossRate>=0.6){
     return {name,ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
-     samples:outcomes.length,similarSamples:comparable.length,similarLosses:losses.length,similarLossRate:lossRate,averageReturn:avg};
+     samples:outcomes.length,similarSamples:similarSamples,similarLosses:similarLosses,similarLossRate:lossRate,averageReturn:avg};
    }
-   if(outcomes.length<5)return {name,ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length,similarSamples:comparable.length};
+   if(outcomes.length<5)return {name,ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length,similarSamples:similarSamples};
    const ok=avg>0.0005;
    return {name,ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
-    samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
+    samples:outcomes.length,similarSamples:similarSamples,averageReturn:avg};
   }catch(_){
    return {name,ok:false,ready:false,samples:0,reason:"Öğrenme geçmişine güvenli erişim sağlanamadı; araştırma onayı reddedildi"};
   }
