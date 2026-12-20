@@ -388,15 +388,16 @@
       groups.get(regime).push(trade);
     }
     const regimes = [...groups.entries()].map(([regime,items]) => {
-      let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0;
+      let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0,returnSum=0;
       for (const trade of items) {
         equity *= 1+trade.netReturn;
         peak=Math.max(peak,equity);
         maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
+        returnSum+=trade.netReturn;
         if(trade.netReturn>0){wins++;grossWin+=trade.netReturn;}else grossLoss+=Math.abs(trade.netReturn);
       }
       return {regime,trades:items.length,wins,winRate:items.length?wins/items.length:0,
-        netReturn:equity-1,averageReturn:items.length?items.reduce((sum,t)=>sum+t.netReturn,0)/items.length:0,
+        netReturn:equity-1,averageReturn:items.length?returnSum/items.length:0,
         profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown};
     }).sort((a,b)=>a.regime.localeCompare(b.regime));
     const qualified=regimes.filter(item=>item.trades>=minimumTrades);
