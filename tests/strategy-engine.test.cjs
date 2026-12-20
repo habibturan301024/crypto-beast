@@ -2832,11 +2832,11 @@ test("strategy learning selects the newest 20 unique outcomes without sorting fu
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const start = source.indexOf("function recentUniqueOutcomes(");
-  const end = source.indexOf("\\n  function analyze(", start);
+  const end = source.indexOf("function analyze(", start);
   assert.ok(start >= 0 && end > start);
   const implementation = source.slice(start, end);
-  assert.match(implementation, /latestByKey = new Map\\(\\)/);
-  assert.match(implementation, /recent\\.length > 20/);
-  assert.doesNotMatch(implementation, /\\.sort\\(/);
-  assert.match(source, /recentUniqueOutcomes\\(tradeHistory, kind, cfg\\.id, targetSymbol\\)/);
+  assert.ok(implementation.includes("const latestByKey = new Map();"));
+  assert.ok(implementation.includes("if (recent.length > 20) recent.pop();"));
+  assert.doesNotMatch(implementation, /\.sort\(/);
+  assert.ok(source.includes("recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol)"));
 });
