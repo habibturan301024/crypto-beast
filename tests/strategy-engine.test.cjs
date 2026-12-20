@@ -404,6 +404,21 @@ test("risk profile widens stops with volatility and blocks extreme moves", () =>
   assert.ok(volatileRisk.stopPct >= calmRisk.stopPct);
   assert.equal(calmRisk.takePct, calmRisk.stopPct * 1.8);
 });
+test("risk profile scans its bounded trailing window without temporary arrays", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function riskProfile(");
+  const end = source.indexOf("\n  function calculatePositionSize", start);
+  const implementation = source.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /const start = Math\.max\(0, values\.length - 21\)/);
+  assert.doesNotMatch(implementation, /values\.slice\(-21\)|const returns = \[\]|returns\.map\(/);
+  const closes = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
+  const profile = engine.riskProfile(closes);
+  assert.equal(profile.ready, true);
+  assert.equal(profile.tooVolatile, false);
+  assert.equal(profile.takePct, profile.stopPct * 1.8);
+});
+
 test("risk profile blocks an isolated price shock diluted by the rolling window", () => {
   const closes = Array.from({length: 21}, (_, i) => i >= 10 ? 103 : 100);
   const profile = engine.riskProfile(closes);
