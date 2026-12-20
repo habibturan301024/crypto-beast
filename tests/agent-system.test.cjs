@@ -562,7 +562,7 @@ test("agent review fails closed for revoked top-level and nested proxies",()=>{
 
 test("historical critic ignores accessor and inherited evidence without invoking getters",()=>{
  const decision={id:"safe-history"};
- const context={entryContext:{side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}};
+ const context={entryContext:{valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}};
  const valid=Array.from({length:5},()=>({kind:"spot",strategyId:decision.id,net:1,returnPct:0.01}));
  let getterCalls=0;
  const accessor={kind:"spot",strategyId:decision.id,net:1,returnPct:0.01};
