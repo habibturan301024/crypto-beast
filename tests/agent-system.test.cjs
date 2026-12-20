@@ -135,6 +135,9 @@ test("risk agent fails closed on missing or hostile direct context",()=>{
  const hostile=new Proxy({}, {get(){throw new Error("blocked context access");}});
  assert.doesNotThrow(()=>agents.riskAgent(profile,hostile));
  assert.equal(agents.riskAgent(profile,hostile).ok,false);
+ const revoked=Proxy.revocable({},{});revoked.revoke();
+ assert.doesNotThrow(()=>agents.riskAgent(profile,revoked.proxy));
+ assert.equal(agents.riskAgent(profile,revoked.proxy).ok,false);
 });
 
 test("risk agent fails closed on invalid or missing configured open-risk metrics",()=>{
