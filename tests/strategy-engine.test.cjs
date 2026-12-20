@@ -2958,3 +2958,22 @@ test("signal readiness guard checks indicator values without allocating an array
   assert.ok(implementation.includes("if (fast === null || slow === null || pf === null || ps === null || rv === null) return null;"));
   assert.ok(!implementation.includes("[fast, slow, pf, ps, rv].some("));
 });
+
+
+test("strategy research indexes historical outcomes once before ranking configurations",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function indexRecentUniqueOutcomes(");
+ const end=source.indexOf("function analyze(",start);
+ assert.ok(start>=0&&end>start);
+ const indexer=source.slice(start,end);
+ assert.equal((indexer.match(/for\s*\(const trade of tradeHistory\)/g)||[]).length,1);
+ assert.ok(indexer.includes("indexed.get(trade.strategyId)"));
+ assert.ok(indexer.includes("if (recent.length > 20) recent.pop();"));
+ const analyzeStart=source.indexOf("function analyze(");
+ const analyzeEnd=source.indexOf("function aggregateWalkForwardMetrics(",analyzeStart);
+ const implementation=source.slice(analyzeStart,analyzeEnd);
+ assert.ok(implementation.indexOf("indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol)")<
+   implementation.indexOf("const ranked = CONFIGS.map"));
+ assert.ok(implementation.includes("learningOutcomesByStrategy.get(cfg.id) || []"));
+ assert.ok(!implementation.includes("recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol)"));
+});
