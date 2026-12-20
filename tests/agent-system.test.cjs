@@ -383,6 +383,21 @@ test("performance analyst accepts mature positive paper outcomes within risk lim
  assert.ok(result.maxDrawdown<=0.05);
 });
 
+test("regime research rejects malformed prices and unknown trade directions",()=>{
+ const closes=Array.from({length:100},(_,i)=>100+i);
+ const findRegime=(prices,side)=>agents.review({decision:{id:"regime-check",side},closes:prices,
+  kind:"spot",history:[],profile:{volatility:0.001,tooVolatile:false},context:{}}).agents.find(agent=>agent.name==="Piyasa rejimi");
+ const valid=findRegime(closes,"LONG");
+ assert.equal(valid.ok,true);
+ const malformed=closes.slice();malformed[90]="190";
+ const invalidPrices=findRegime(malformed,"LONG");
+ assert.equal(invalidPrices.ok,false);
+ assert.match(invalidPrices.reason,/geçersiz/);
+ const invalidSide=findRegime(closes,"BUY");
+ assert.equal(invalidSide.ok,false);
+ assert.match(invalidSide.reason,/geçerli yön/);
+});
+
 test("agent review exposes a complete and internally consistent decision count", () => {
   const result = agents.review({
     decision:null, closes:[], kind:"spot", history:[], profile:null, context:{}
