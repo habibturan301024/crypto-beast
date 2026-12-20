@@ -1011,3 +1011,29 @@ test("state loader rejects missing, non-finite, and non-positive initial paper c
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+
+test("audit verification rejects rehashed non-canonical timestamps", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "canonical timestamp fixture");
+
+  for (const [field, value] of [
+    ["opened", "2026-12-17T00:00:00+00:00"],
+    ["closed", "2026-12-18"]
+  ]) {
+    const tampered = structuredClone(state.auditTrail);
+    tampered[0].trade[field] = value;
+    const payload = {
+      sequence: tampered[0].sequence,
+      previousHash: tampered[0].previousHash,
+      trade: tampered[0].trade
+    };
+    tampered[0].hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const result = Paper.verifyAuditTrail(tampered);
+    assert.equal(result.valid, false, field + " must use canonical UTC ISO timestamps");
+    assert.match(result.reason, /schema/i);
+  }
+});
