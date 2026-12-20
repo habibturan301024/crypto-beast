@@ -217,9 +217,8 @@
   if(!Number.isFinite(trendStrength))
    return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
     volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
-  const recent=a.slice(-15);
   let gains=0,losses=0;
-  for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses-=d;}
+  for(let i=Math.max(1,a.length-14);i<a.length;i++){const d=a[i]-a[i-1];if(d>0)gains+=d;else losses-=d;}
   if(!Number.isFinite(gains)||!Number.isFinite(losses))
    return {side,trendStrength,volatilityPct,rsi:50,trendBucket:"flat",
     volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
