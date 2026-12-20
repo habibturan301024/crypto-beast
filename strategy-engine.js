@@ -62,20 +62,18 @@
     }
     // An incomplete volatility sample cannot establish that conditions are safe.
     if (sampleLength < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
-    let returnCount = sampleLength - 1, returnSum = 0, largestMove = 0;
+    let returnCount = 0, mean = 0, squaredDeviationSum = 0, largestMove = 0;
+    // Welford's online variance computes mean and dispersion in one pass.
     for (let i = start + 1; i < end; i++) {
       const value = Math.log(values[i] / values[i - 1]);
       if (!Number.isFinite(value)) {
         return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
       }
-      returnSum += value;
+      returnCount++;
+      const delta = value - mean;
+      mean += delta / returnCount;
+      squaredDeviationSum += delta * (value - mean);
       largestMove = Math.max(largestMove, Math.abs(value));
-    }
-    const mean = returnSum / returnCount;
-    let squaredDeviationSum = 0;
-    for (let i = start + 1; i < end; i++) {
-      const value = Math.log(values[i] / values[i - 1]);
-      squaredDeviationSum += (value - mean) ** 2;
     }
     const volatility = Math.sqrt(squaredDeviationSum / returnCount);
     if (!Number.isFinite(volatility)) {
