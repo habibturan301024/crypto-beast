@@ -210,6 +210,8 @@
   const all=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false&&Number.isFinite(t.net)&&Number.isFinite(t.returnPct)&&t.returnPct>-1);
   const outcomes=all.slice(0,30);
   const avg=outcomes.length?outcomes.reduce((sum,t)=>sum+t.returnPct,0)/outcomes.length:0;
+  if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
+    reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
   const comparable=outcomes.filter(t=>similarLoss(t.entryContext,context.entryContext));
   const losses=comparable.filter(t=>t.net<0 || t.returnPct<0);
   const lossRate=comparable.length?losses.length/comparable.length:0;
