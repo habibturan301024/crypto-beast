@@ -3068,7 +3068,7 @@ test("strategy ranking collects blocked loss patterns without per-candidate filt
 
 
 test("walk-forward fold reuses one funding-event filter across strategy candidates",()=>{
- const source=require("node:fs").readFileSync(require("node:path).join(__dirname,"../strategy-engine.js"),"utf8");
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  const start=source.indexOf("function walkForwardResearch(");
  const end=source.indexOf("root.CryptoBeastStrategy",start);
  assert.ok(start>=0&&end>start);
