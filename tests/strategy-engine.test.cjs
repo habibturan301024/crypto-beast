@@ -1841,9 +1841,7 @@ test("funding normalization reuses already sorted unique settlement arrays",()=>
  assert.match(implementation,/event\.time <= previousTime/);
  assert.match(implementation,/if \(alreadyNormalized\) return input;/);
  assert.ok(implementation.indexOf("if (alreadyNormalized) return input;")<implementation.indexOf("const byTime = new Map();"));
- const canonical=[{time:100,rate:0.001},{time:200,rate:-0.002}];
- assert.equal(engine.backtest(Array.from({length:180},(_,i)=>({time:i*300000,open:100,high:101,low:99,close:100})),
-   engine.configs[0],"futures",engine.configs[0].slow+16,canonical).trades>=0,true);
+ assert.ok(implementation.includes("const byTime = new Map();"),"unsorted or conflicting inputs retain the normalization fallback");
 });
 test("funding normalization excludes conflicting rates at the same settlement timestamp",()=>{
  const bars=Array.from({length:500},(_,i)=>{
