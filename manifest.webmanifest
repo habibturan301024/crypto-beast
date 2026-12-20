@@ -1,0 +1,20 @@
+{
+  "name": "Crypto Beast Paper Trading",
+  "short_name": "Crypto Beast",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1118",
+  "theme_color": "#101820",
+  "description": "Ücretsiz kripto paper trading simülatörü",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./"
+}

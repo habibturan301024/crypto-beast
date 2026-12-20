@@ -1,0 +1,56 @@
+name: Crypto Beast background paper bot
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/background-paper-bot.yml"
+      - "server/paper-runner.cjs"
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: crypto-beast-background-paper
+  cancel-in-progress: false
+jobs:
+  paper-bot:
+    if: github.repository == 'habibturan301024/crypto-beast' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Checkout application
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          path: app
+          persist-credentials: false
+      - name: Checkout persistent paper state
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: bot-state
+          path: state
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 20
+      - name: Run paper trading cycle
+        run: node app/server/paper-runner.cjs state/bot-state.json
+      - name: Save paper state
+        working-directory: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bot-state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update background paper trading state"
+            AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c http.extraheader="$AUTH_HEADER" push origin HEAD:refs/heads/bot-state
+          else
+            echo "No state changes to save."
+          fi

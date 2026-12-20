@@ -1,0 +1,41 @@
+name: Strategy engine tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "strategy-engine.js"
+      - "app.js"
+      - "index.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "tests/**"
+      - "server/**"
+      - "server-status.js"
+      - ".github/workflows/background-paper-bot.yml"
+      - ".github/workflows/strategy-engine.yml"
+  pull_request:
+    paths:
+      - "strategy-engine.js"
+      - "app.js"
+      - "index.html"
+      - "tests/**"
+      - "server/**"
+      - "server-status.js"
+      - ".github/workflows/background-paper-bot.yml"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/strategy-engine.yml"
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 20
+      - run: node --check app.js && node --check strategy-engine.js && node --check server/paper-runner.cjs && node --check server-status.js
+      - run: node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest', 'utf8'))"
+      - run: node --test tests/*.test.cjs
