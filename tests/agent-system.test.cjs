@@ -602,3 +602,40 @@ test("historical critic rejects accessor-backed strategy and context metadata",(
  assert.equal(result.ok,false);
  assert.match(result.reason,/strateji/);
 });
+
+
+test("market analysis moving averages scan trailing windows without slice allocations", () => {
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const averageStart=source.indexOf("function average(");
+ const averageEnd=source.indexOf("function regimeAgent(",averageStart);
+ assert.ok(averageStart>=0&&averageEnd>averageStart);
+ const averageImplementation=source.slice(averageStart,averageEnd);
+ assert.ok(averageImplementation.includes("for(let i=start;i<start+n;i++)"));
+ assert.ok(averageImplementation.includes("for(let i=start+n;i<end;i++)"));
+ assert.ok(!averageImplementation.includes(".slice("));
+ assert.ok(!averageImplementation.includes(".reduce("));
+ for(const name of ["regimeAgent","signalAgent","scanCandidate","captureContext"]){
+  const start=source.indexOf("function "+name+"(");
+  const next=source.indexOf("\\n function ",start+10);
+  const implementation=source.slice(start,next<0?source.length:next);
+  assert.ok(!implementation.includes(".slice(-80)"),name+" should not copy the 80-sample trend window");
+  assert.ok(!implementation.includes(".slice(-100)"),name+" should not copy the 100-sample trend window");
+ }
+ const closes=Array.from({length:160},(_,i)=>100+Math.sin(i/7)*1.5+i*0.04);
+ const legacyEma=(values,period)=>{
+  const k=2/(period+1);
+  let value=values.slice(0,period).reduce((sum,item)=>sum+item,0)/period;
+  for(let i=period;i<values.length;i++)value=values[i]*k+value*(1-k);
+  return value;
+ };
+ const expectedFast=legacyEma(closes.slice(-80),20);
+ const expectedSlow=legacyEma(closes.slice(-100),50);
+ const context=agents.captureContext(closes,"LONG",{volatility:0.001});
+ assert.equal(context.valid,true);
+ assert.ok(Math.abs(context.trendStrength-(expectedFast-expectedSlow)/expectedSlow)<1e-12);
+ const quality={eligible:true,snapshotAt:Date.now(),turnover24h:5000000,spreadPct:0.001};
+ const candidate=agents.scanCandidate(closes,"LONG",quality);
+ assert.ok(Math.abs(candidate.trendStrength-(expectedFast-expectedSlow)/expectedSlow)<1e-12);
+});
