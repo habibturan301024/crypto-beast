@@ -2979,3 +2979,21 @@ test("strategy research indexes historical outcomes once before ranking configur
  assert.ok(implementation.includes("learningOutcomesByStrategy.get(cfg.id) || []"));
  assert.ok(!implementation.includes("recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol)"));
 });
+
+
+test("strategy learning robust mean reads trade returns directly without mapped arrays",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function robustMean(");
+ const end=source.indexOf("function riskProfile(",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.ok(implementation.includes("function robustMean(values, property = null)"));
+ assert.ok(implementation.includes("const sorted = new Array(values.length)"));
+ assert.ok(implementation.includes("const deviations = new Array(sorted.length)"));
+ assert.ok(implementation.includes("values[i][property]"));
+ const analyzeStart=source.indexOf("function analyze(");
+ const analyzeEnd=source.indexOf("function aggregateWalkForwardMetrics(",analyzeStart);
+ const analyze=source.slice(analyzeStart,analyzeEnd);
+ assert.ok(analyze.includes('robustMean(outcomes, "returnPct")'));
+ assert.ok(!analyze.includes("robustMean(outcomes.map("));
+});
