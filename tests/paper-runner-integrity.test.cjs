@@ -866,3 +866,23 @@ test("state loader opens persisted snapshots with no-follow descriptor semantics
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+
+test("state loader rejects oversized snapshots before reading their contents", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-size-"));
+  const file = path.join(directory, "oversized.json");
+  let fd;
+  try {
+    fd = fs.openSync(file, "w");
+    fs.ftruncateSync(fd, 32 * 1024 * 1024 + 1);
+    fs.closeSync(fd);
+    fd = undefined;
+    assert.throws(() => Paper.loadState(file), /exceeds the 32 MiB safety limit/i);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
