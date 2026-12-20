@@ -634,6 +634,14 @@
       return Math.max(0, spread / 2 + impact);
     };
     const bars = normalizeBars(input), closes = bars.map(x => x.close);
+    let cachedExecutionCostBar = null, cachedExecutionCostRate = 0;
+    function barExecutionCost(bar) {
+      if (cachedExecutionCostBar !== bar) {
+        cachedExecutionCostBar = bar;
+        cachedExecutionCostRate = executionCostRate(bar);
+      }
+      return cachedExecutionCostRate;
+    }
     // Resolve duplicate funding timestamps deterministically, matching costStressTest.
     const orderedFundingEvents = normalizeFundingEvents(fundingEvents);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
@@ -641,7 +649,7 @@
     function finish(exitRaw, reason, exitBar) {
       const exitTime = exitBar.time;
       const direction = position.side === "LONG" ? 1 : -1;
-      const exitCost = slippageRate + executionCostRate(exitBar);
+      const exitCost = slippageRate + barExecutionCost(exitBar);
       const exit = exitRaw * (position.side === "LONG" ? 1 - exitCost : 1 + exitCost);
       const netReturn = (exit - position.entry) / position.entry * direction -
         feeRate - (exit / position.entry) * feeRate - position.fundingCostPct;
@@ -677,7 +685,7 @@
           finish(position.take, "take", bar);
           closedThisBar = true;
         } else if (i - position.openIndex >= 12) {
-          const estimate = (bar.close * (long ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) /
+          const estimate = (bar.close * (long ? 1 - slippageRate - barExecutionCost(bar) : 1 + slippageRate + barExecutionCost(bar)) - position.entry) /
             position.entry * (long ? 1 : -1) - feeRate - feeRate * bar.close / position.entry -
             position.fundingCostPct;
           if (estimate >= 0) {
@@ -694,7 +702,7 @@
         const side = profile.tooVolatile || !regimeStable ? null : signalAt(closes, i - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
-          const entryCost = slippageRate + executionCostRate(bar);
+          const entryCost = slippageRate + barExecutionCost(bar);
           const entry = rawEntry * (side === "LONG" ? 1 + entryCost : 1 - entryCost);
           const stopPct = profile.stopPct, takePct = profile.takePct;
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
@@ -712,7 +720,7 @@
         }
       }
       const marked = position
-        ? cash * (1 + (bar.close * (position.side === "LONG" ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) / position.entry *
+        ? cash * (1 + (bar.close * (position.side === "LONG" ? 1 - slippageRate - barExecutionCost(bar) : 1 + slippageRate + barExecutionCost(bar)) - position.entry) / position.entry *
             (position.side === "LONG" ? 1 : -1) - feeRate - (bar.close / position.entry) * feeRate -
             position.fundingCostPct)
         : cash;

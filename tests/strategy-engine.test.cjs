@@ -3397,3 +3397,26 @@ test("bar normalization uses an indexed loop and preserves latest valid duplicat
     {time:300000,open:102,high:103,low:101,close:102.5,volume:undefined,quoteVolume:undefined,bidAskSpreadRate:undefined}
   ]);
 });
+
+
+test("backtest caches each candle execution cost across entry, mark and exit calculations", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function backtest(");
+  const end = source.indexOf("function costStressTest(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let cachedExecutionCostBar = null, cachedExecutionCostRate = 0/);
+  assert.match(implementation, /if \(cachedExecutionCostBar !== bar\)[\s\S]*cachedExecutionCostRate = executionCostRate\(bar\)/);
+  assert.match(implementation, /const exitCost = slippageRate \+ barExecutionCost\(exitBar\)/);
+  assert.doesNotMatch(implementation, /executionCostRate\(bar\)/g, "only the cache helper should calculate a candle cost");
+  const bars = Array.from({length:320}, (_,i) => {
+    const close = 100 + i * 0.03 + Math.sin(i / 5) * 0.4;
+    return {time:i*300000,open:close,high:close+0.12,low:close-0.12,close,
+      quoteVolume:100000,bidAskSpreadRate:0.0002};
+  });
+  const result = engine.backtest(bars, engine.configs[0], "spot", engine.configs[0].slow+16, [], {
+    spreadRate:0.0002,impactCoefficientBps:5,orderNotionalQuote:100
+  });
+  assert.equal(result.trades, result.tradeDetails.length);
+  assert.ok(Number.isFinite(result.netReturn));
+});
