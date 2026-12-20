@@ -3192,3 +3192,24 @@ test("risk profile computes rolling return variance in one pass",()=>{
    `rolling volatility differs at end index ${endIndex}`);
  }
 });
+
+test("risk profile skips logarithm work for unchanged prices without changing volatility", () => {
+  const flat = Array.from({length: 21}, () => 100);
+  const flatRisk = engine.riskProfile(flat);
+  assert.equal(flatRisk.ready, true);
+  assert.equal(flatRisk.volatility, 0);
+  assert.equal(flatRisk.stopPct, 0.008);
+  assert.equal(flatRisk.tooVolatile, false);
+
+  const changing = Array.from({length: 21}, (_, i) => 100 * Math.pow(1.001, i));
+  const risk = engine.riskProfile(changing);
+  const expected = Math.sqrt(changing.slice(1).reduce((sum, price, i) => {
+    const value = Math.log(price / changing[i]);
+    return sum + (value - Math.log(1.001)) ** 2;
+  }, 0) / 20);
+  assert.ok(Math.abs(risk.volatility - expected) < 1e-12);
+
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /const previousPrice = values\[i - 1\];\s*const value = price === previousPrice \? 0 : Math\.log\(price \/ previousPrice\);/);
+});
