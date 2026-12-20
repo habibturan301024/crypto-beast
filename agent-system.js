@@ -241,13 +241,27 @@
    rsiBucket:rsi<40?"low":rsi>60?"high":"mid",valid:true};
  }
  function similarLoss(a,b){
-  const validContext=x=>x&&x.valid!==false&&["LONG","SHORT"].includes(x.side)&&
-   ["flat","weak","strong"].includes(x.trendBucket)&&
-   ["low","normal","high"].includes(x.volatilityBucket)&&
-   ["low","mid","high"].includes(x.rsiBucket);
-  if(!validContext(a)||!validContext(b))return false;
-  return a.side===b.side && a.trendBucket===b.trendBucket &&
-   a.volatilityBucket===b.volatilityBucket && a.rsiBucket===b.rsiBucket;
+  const readContext=x=>{
+   if(!x||typeof x!=="object")return null;
+   const values={};
+   for(const key of ["valid","side","trendBucket","volatilityBucket","rsiBucket"]){
+    const descriptor=Object.getOwnPropertyDescriptor(x,key);
+    if(!descriptor||!Object.prototype.hasOwnProperty.call(descriptor,"value"))return null;
+    values[key]=descriptor.value;
+   }
+   if(values.valid!==true||
+      (values.side!=="LONG"&&values.side!=="SHORT")||
+      (values.trendBucket!=="flat"&&values.trendBucket!=="weak"&&values.trendBucket!=="strong")||
+      (values.volatilityBucket!=="low"&&values.volatilityBucket!=="normal"&&values.volatilityBucket!=="high")||
+      (values.rsiBucket!=="low"&&values.rsiBucket!=="mid"&&values.rsiBucket!=="high"))return null;
+   return values;
+  };
+  try{
+   const left=readContext(a),right=readContext(b);
+   if(!left||!right)return false;
+   return left.side===right.side&&left.trendBucket===right.trendBucket&&
+    left.volatilityBucket===right.volatilityBucket&&left.rsiBucket===right.rsiBucket;
+  }catch(_){return false;}
  }
  function criticAgent(decision,history,kind,context){
   const name="Hata öğrenme ajanı";

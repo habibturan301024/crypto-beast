@@ -902,3 +902,17 @@ test("research context rejects missing, malformed, and accessor-backed volatilit
  assert.equal(agents.captureContext(closes,"LONG",revoked.proxy).valid,false);
 });
 
+
+test("critic ignores unvalidated or accessor-backed historical market contexts",()=>{
+ const decision={id:"strict-context"};
+ const valid={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const invalid={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const accessor={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal"};
+ Object.defineProperty(accessor,"rsiBucket",{get(){throw new Error("unsafe context");}});
+ const rows=[invalid,accessor,{...valid,valid:false}].map(entryContext=>({
+  kind:"spot",strategyId:decision.id,net:-1,returnPct:-0.01,entryContext
+ }));
+ const result=agents.criticAgent(decision,rows,"spot",{entryContext:valid});
+ assert.equal(result.ok,true);
+ assert.equal(result.similarSamples,0);
+});
