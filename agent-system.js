@@ -284,11 +284,12 @@
    reason:allowed?"Ajanlar uzlaştı; sanal girişe izin verildi":agents.filter(a=>!a.ok).map(a=>a.name+": "+a.reason).join(" · ")};
  }
  function reviewOutcome(trade){
-  if(!trade)return "İşlem kaydı eksik; neden analizi yapılamadı.";
-  if(/LIQUIDATION|likidasyon/i.test(trade.reason||""))return "Likidasyon: pozisyon büyüklüğü ve kaldıraç fiyat hareketine göre fazla riskliydi.";
-  if(/STOP/i.test(trade.reason||""))return "Stop-loss: giriş sinyalinden sonra fiyat ters yönde ilerledi; rejim ve sinyal gücü tekrar incelenecek.";
-  if(/TAKE|take-profit/i.test(trade.reason||""))return "Take-profit: hedefe ulaşıldı; başarılı örnek olarak strateji geçmişine eklendi.";
-  if(Number(trade.net)<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
+  if(!trade||typeof trade!=="object")return "İşlem kaydı eksik; neden analizi yapılamadı.";
+  const reason=typeof trade.reason==="string"?trade.reason:"";
+  if(/LIQUIDATION|likidasyon/i.test(reason))return "Likidasyon: pozisyon büyüklüğü ve kaldıraç fiyat hareketine göre fazla riskliydi.";
+  if(/STOP/i.test(reason))return "Stop-loss: giriş sinyalinden sonra fiyat ters yönde ilerledi; rejim ve sinyal gücü tekrar incelenecek.";
+  if(/TAKE|take-profit/i.test(reason))return "Take-profit: hedefe ulaşıldı; başarılı örnek olarak strateji geçmişine eklendi.";
+  if(Number.isFinite(trade.net)&&trade.net<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
  root.CryptoBeastAgents={review,reviewOutcome,captureContext,riskAgent,criticAgent,scanCandidate,counterThesisAgent,skepticAgent,anomalyAgent,portfolioRiskAgent,crossExchangeAgent,executionAgent,performanceAnalyst};
