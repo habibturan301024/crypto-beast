@@ -483,3 +483,19 @@ test("trade outcome review fails closed when record getters throw",()=>{
  assert.equal(agents.reviewOutcome(hostileNet),expected);
  assert.equal(agents.reviewOutcome(hostileReason),expected);
 });
+ 
+test("agent review fails closed for revoked top-level and nested proxies",()=>{
+ const top=Proxy.revocable({},{});top.revoke();
+ assert.doesNotThrow(()=>agents.review(top.proxy));
+ const topResult=agents.review(top.proxy);
+ assert.equal(topResult.allowed,false);
+ assert.equal(topResult.approved,0);
+ assert.equal(topResult.total,1);
+ assert.equal(topResult.agents[0].name,"Girdi doğrulayıcı");
+ const nested=Proxy.revocable({},{});nested.revoke();
+ const nestedResult=agents.review({decision:nested.proxy,context:{}});
+ assert.equal(nestedResult.allowed,false);
+ assert.equal(nestedResult.approved,0);
+ assert.equal(nestedResult.total,1);
+ assert.equal(nestedResult.agents[0].name,"Girdi doğrulayıcı");
+});
