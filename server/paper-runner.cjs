@@ -92,9 +92,13 @@ function assertPersistableState(accountingReconciliation, audit) {
 function saveState(state, filePath = STATE_PATH) {
   const target = path.resolve(filePath);
   const temporary = target + ".tmp";
+  const snapshot = JSON.stringify(state, null, 2) + "\n";
+  if (Buffer.byteLength(snapshot, "utf8") > MAX_STATE_FILE_BYTES) {
+    throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
+  }
   fs.mkdirSync(path.dirname(target), { recursive: true });
   try {
-    fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+    fs.writeFileSync(temporary, snapshot, { flag: "wx", mode: 0o600 });
     fs.renameSync(temporary, target);
   } catch (error) {
     try { fs.unlinkSync(temporary); } catch {}
