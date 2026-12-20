@@ -214,6 +214,18 @@ test("analysis waits for sufficient history", () => {
   assert.equal(result.side, null);
 });
 
+
+test("EMA seed computes its initial mean without allocating a sliced array", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function ema(a, n)");
+  const end = source.indexOf("\n  function rsi(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let seedSum = 0;\s*for \(let i = 0; i < n; i\+\+\) seedSum \+= a\[i\];\s*let v = seedSum \/ n;/);
+  assert.doesNotMatch(implementation, /a\.slice\(0,\s*n\)/);
+});
+
 test("flat market produces finite, non-trading backtest metrics", () => {
   const closes = Array.from({length: 180}, () => 100);
   const stats = engine.backtest(closes, engine.configs[1], "futures");
