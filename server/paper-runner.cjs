@@ -299,7 +299,7 @@ function correlation(a,b){
   let count=0,meanX=0,meanY=0,cov=0,vx=0,vy=0;
   for(let i=1;i<common.length;i++){
     const p0=common[i-1],p1=common[i],q0=bm.get(p0.time),q1=bm.get(p1.time);
-    const r1=Math.log(p1.close/p0.close),r2=Math.log(q1/q0);
+    const r1=Math.log(p1.close/p0.close),r2=Math.log(q1.close/q0.close);
     if(!Number.isFinite(r1)||!Number.isFinite(r2))continue;
     count++;
     const dx=r1-meanX,dy=r2-meanY;
