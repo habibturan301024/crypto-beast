@@ -2867,7 +2867,8 @@ test("market regime classification scans indexed windows without slice allocatio
   assert.ok(implementation.includes("for (let i = validationStart; i < end; i++)"));
   assert.ok(implementation.includes("emaWindow(closes, Math.max(0, end - 80), end, 20)"));
   assert.ok(implementation.includes("emaWindow(closes, validationStart, end, 50)"));
-  assert.doesNotMatch(implementation, /\\.slice\\(|\\.some\\(/);
+  assert.ok(!implementation.includes(".slice("));
+  assert.ok(!implementation.includes(".some("));
   const signalStart = source.indexOf("function signalAt(");
   const signalEnd = source.indexOf("function scoreSignalConfidence(", signalStart);
   const signal = source.slice(signalStart, signalEnd);
