@@ -126,6 +126,17 @@ test("portfolio correlation gate fails closed when risk inputs are absent", () =
   assert.match(result.reason, /hesaplanamadı/);
 });
 
+test("risk agent fails closed on missing or hostile direct context",()=>{
+ const profile={tooVolatile:false};
+ for(const context of [null,undefined,0,"invalid"])
+  assert.doesNotThrow(()=>agents.riskAgent(profile,context));
+ for(const context of [null,undefined,0,"invalid"])
+  assert.equal(agents.riskAgent(profile,context).ok,false);
+ const hostile=new Proxy({}, {get(){throw new Error("blocked context access");}});
+ assert.doesNotThrow(()=>agents.riskAgent(profile,hostile));
+ assert.equal(agents.riskAgent(profile,hostile).ok,false);
+});
+
 test("risk agent fails closed on invalid or missing configured open-risk metrics",()=>{
  const profile={tooVolatile:false};
  const base={feedFresh:true,dailyStopped:false,sameMarketPosition:false};
