@@ -988,3 +988,26 @@ test("state loader rejects negative persisted paper wallet balances", () => {
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+
+test("state loader rejects missing, non-finite, and non-positive initial paper capital", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-initial-capital-"));
+  const file = path.join(directory, "state.json");
+  try {
+    for (const initial of [undefined, null, 0, -1]) {
+      const malformed = {...Paper.fresh()};
+      if (initial === undefined) delete malformed.initial;
+      else malformed.initial = initial;
+      fs.writeFileSync(file, JSON.stringify(malformed));
+      assert.throws(() => Paper.loadState(file), /state structure is invalid/i);
+    }
+    const valid = {...Paper.fresh(), initial: 100};
+    fs.writeFileSync(file, JSON.stringify(valid));
+    assert.equal(Paper.loadState(file).initial, 100);
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
