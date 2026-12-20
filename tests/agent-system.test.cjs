@@ -757,3 +757,30 @@ test("performance analyst retains only the latest 30 strategy outcomes during on
  assert.equal(rejected.ok,false);
  assert.equal(rejected.invalidRecords,1);
 });
+
+
+test("market context RSI scans the trailing fifteen closes without allocating a slice",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function captureContext(");
+ const end=source.indexOf("function similarLoss(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!implementation.includes(".slice("));
+ assert.ok(implementation.includes("for(let i=Math.max(1,a.length-14);i<a.length;i++)"));
+ const closes=Array.from({length:180},(_,i)=>100+Math.sin(i/4)*2+i*0.025);
+ for(const prices of [closes,closes.slice(0,8)]){
+  const recent=prices.slice(-15);
+  let gains=0,losses=0;
+  for(let i=1;i<recent.length;i++){
+   const delta=recent[i]-recent[i-1];
+   if(delta>0)gains+=delta;else losses-=delta;
+  }
+  const expected=gains===0&&losses===0?50:losses===0?100:100-100/(1+gains/losses);
+  const actual=agents.captureContext(prices,"LONG",{volatility:0.001});
+  assert.ok(Math.abs(actual.rsi-expected)<1e-12);
+ }
+ const flat=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
+ assert.equal(flat.rsi,50);
+});
