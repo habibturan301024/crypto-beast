@@ -3214,3 +3214,19 @@ test("risk profile skips logarithm work for unchanged prices without changing vo
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   assert.match(source, /const previousPrice = values\[i - 1\];\s*const value = price === previousPrice \? 0 : Math\.log\(price \/ previousPrice\);/);
 });
+
+test("risk profile tracks the largest return without Math.max in its hot loop",()=>{
+ const fs=require("node:fs");
+ const source=fs.readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function riskProfile(");
+ const end=source.indexOf("\n  function calculatePositionSize",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(implementation,/const absoluteMove = Math\.abs\(value\);\s*if \(absoluteMove > largestMove\) largestMove = absoluteMove;/);
+ assert.doesNotMatch(implementation,/largestMove = Math\.max\(/);
+ const closes=Array.from({length:21},(_,i)=>i===10?103:100);
+ const profile=engine.riskProfile(closes);
+ assert.equal(profile.ready,true);
+ assert.equal(profile.tooVolatile,true);
+ assert.ok(Math.abs(profile.volatility-Math.sqrt((Math.log(1.03)**2*10/20)))<1e-12);
+});
