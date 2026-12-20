@@ -58,6 +58,13 @@ test("counter-thesis vetoes a long entry after persistent adverse movement", () 
   assert.match(result.reason, /veto edildi/);
 });
 
+test("counter-thesis fails closed when finite prices produce an overflowed ratio",()=>{
+ const closes=Array.from({length:20},(_,i)=>i%2?Number.MAX_VALUE:Number.MIN_VALUE);
+ const result=agents.counterThesisAgent(closes,"LONG");
+ assert.equal(result.ok,false);
+ assert.match(result.reason,/sayısal olarak hesaplanamadı/);
+});
+
 test("counter-thesis fails closed when the price sample is too short", () => {
   const result = agents.counterThesisAgent([100, 101, 99], "LONG");
   assert.equal(result.ok, false);
