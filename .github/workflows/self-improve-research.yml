@@ -40,7 +40,9 @@ jobs:
           console.log("");
           console.log("- Mode: **" + report.mode + "**");
           console.log("- Audit valid: **" + report.audit.valid + "** (" + report.audit.records + " records)");
-          console.log("- Closed trades analyzed: **" + report.closedTradesAnalyzed + "**");
+          console.log("- Audit-backed closed trades analyzed: **" + report.evidence.verifiedClosedTrades + "**");
+          console.log("- Legacy history records excluded from evidence: **" + report.evidence.unverifiedLegacyHistoryRecords + "**");
+          console.log("- Evidence status: **" + report.evidence.status + "**");
           console.log("- Strategy/market/side groups: **" + report.groups.length + "**");
           console.log("- Live orders: **disabled**");
           console.log("- Auto-activation and code mutation: **disabled**");
