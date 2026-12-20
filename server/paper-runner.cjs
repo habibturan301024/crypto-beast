@@ -569,6 +569,7 @@ function appendAuditRecord(s, trade) {
   return true;
 }
 function verifyAuditTrail(records) {
+  if (!Array.isArray(records)) return {valid:false,records:0,reason:"Audit trail must be an array"};
   let previousHash="GENESIS";
   const positions=new Map(), closedPositions=new Set(), tradeSignatures=new Set();
   for(let i=0;i<records.length;i++){
