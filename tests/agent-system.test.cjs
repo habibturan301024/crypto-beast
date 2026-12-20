@@ -215,6 +215,19 @@ test("skeptical auditor fails closed on hostile and revoked audit inputs",()=>{
  assert.doesNotThrow(()=>agents.skepticAgent(revoked.proxy));
  assert.equal(agents.skepticAgent(revoked.proxy).ok,false);
 });
+ 
+test("skeptical auditor requires own data properties for every audit field",()=>{
+ const valid={ready:true,fallback:false,qualityPass:true,trades:16,
+  profitFactor:1.3,maxDrawdown:0.02,netReturn:0.01,sampleSize:1200,validationSize:100};
+ let getterCalls=0;
+ const accessor={...valid};
+ Object.defineProperty(accessor,"profitFactor",{get(){getterCalls++;return 1.3;}});
+ assert.equal(agents.skepticAgent(accessor).ok,false);
+ assert.equal(getterCalls,0);
+ const inherited=Object.create(valid);
+ assert.equal(agents.skepticAgent(inherited).ok,false);
+ assert.equal(agents.skepticAgent(valid).ok,true);
+});
 
 test("historical critic vetoes repeated losses in the same market regime", () => {
   const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
