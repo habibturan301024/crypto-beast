@@ -106,10 +106,11 @@ test("paper runner uses timestamped order book depth and cancels unfilled entry 
  const source=fs.readFileSync(require("node:path").join(__dirname,"../server/paper-runner.cjs"),"utf8");
  assert.match(source,/\/api\/v5\/market\/books\?instId=/);
  assert.match(source,/\/api\/v5\/public\/instruments\?instType=SWAP/);
- assert.match(source,/api\.binance\.com\/api\/v3\/aggTrades/);
- assert.match(source,/fapi\.binance\.com\/fapi\/v1\/aggTrades/);
- assert.match(source,/Number\(trade\.T\)/);
- assert.match(source,/Number\(trade\.p\)/);
+ assert.match(source,/api\.binance\.com\/api\/v3\/ticker\/bookTicker/);
+ assert.match(source,/fapi\.binance\.com\/fapi\/v1\/ticker\/bookTicker/);
+ assert.match(source,/Number\(row\.bidPrice\)/);
+ assert.match(source,/Number\(row\.askPrice\)/);
+ assert.match(source,/Binance best bid\/ask midpoint/);
  assert.match(source,/crossExchangeDivergencePct<=0\.005/);
  assert.match(source,/marketQuality\.crossExchangeValid===true/);
  assert.match(source,/Strategy\.simulateBookFill\(orderBook,decision\.side,estimatedOrderNotional,Date\.now\(\),0\.8,candle\.time\+CANDLE_MS,60000\)/);
@@ -872,8 +873,9 @@ test("background paper runner uses public OKX candles and funding data", () => {
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/mark-price/);
   assert.match(runner, /www\.okx\.com\/api\/v5\/public\/funding-rate-history/);
   assert.match(runner, /row\[8\] !== "1"/);
-  assert.match(runner, /api\.binance\.com\/api\/v3\/aggTrades/);
-  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/aggTrades/);
+  assert.match(runner, /api\.binance\.com\/api\/v3\/ticker\/bookTicker/);
+  assert.match(runner, /fapi\.binance\.com\/fapi\/v1\/ticker\/bookTicker/);
+  assert.match(runner, /Binance best bid\/ask midpoint/);
 });
 
 test("background runner stores compact close-only candle history and migrates older state", () => {
