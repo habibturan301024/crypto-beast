@@ -889,6 +889,21 @@ test("state saver preserves a pre-existing temporary file owned by another write
   }
 });
 
+test("state saver publishes snapshots with owner-only file permissions", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-private-mode-"));
+  const file = path.join(directory, "state.json");
+  try {
+    Paper.saveState(Paper.fresh(), file);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.equal(fs.existsSync(file + ".tmp"), false);
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
+
 test("state saver rejects oversized snapshots without replacing the previous file", () => {
   const fs = require("node:fs");
   const os = require("node:os");
