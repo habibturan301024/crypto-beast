@@ -272,23 +272,29 @@
    const failed={name:"Girdi doğrulayıcı",ok:false,reason};
    return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
   }
-  const agents=[
-   scanCandidate(closes,decision&&decision.side,context.marketQuality),
-   crossExchangeAgent(context.marketQuality),
-   executionAgent(context.marketQuality,context.executionFill),
-   regimeAgent(closes,decision&&decision.side),
-   signalAgent(decision,closes),
-   riskAgent(profile,context),
-   criticAgent(decision,history,kind,context),
-   performanceAnalyst(decision,history,kind),
-   counterThesisAgent(closes,decision&&decision.side),
-   portfolioRiskAgent(context),
-   anomalyAgent(context.marketBars),
-   skepticAgent(decision)
-  ];
-  const allowed=agents.every(a=>a.ok);
-  return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
-   reason:allowed?"Ajanlar uzlaştı; sanal girişe izin verildi":agents.filter(a=>!a.ok).map(a=>a.name+": "+a.reason).join(" · ")};
+  try{
+   const agents=[
+    scanCandidate(closes,decision&&decision.side,context.marketQuality),
+    crossExchangeAgent(context.marketQuality),
+    executionAgent(context.marketQuality,context.executionFill),
+    regimeAgent(closes,decision&&decision.side),
+    signalAgent(decision,closes),
+    riskAgent(profile,context),
+    criticAgent(decision,history,kind,context),
+    performanceAnalyst(decision,history,kind),
+    counterThesisAgent(closes,decision&&decision.side),
+    portfolioRiskAgent(context),
+    anomalyAgent(context.marketBars),
+    skepticAgent(decision)
+   ];
+   const allowed=agents.every(a=>a.ok);
+   return {allowed,agents,approved:agents.filter(a=>a.ok).length,total:agents.length,
+    reason:allowed?"Ajanlar uzlaştı; sanal girişe izin verildi":agents.filter(a=>!a.ok).map(a=>a.name+": "+a.reason).join(" · ")};
+  }catch(_){
+   const reason="Denetim girdisi doğrulanamadı; güvenli erişim sağlanamadı.";
+   const failed={name:"Girdi doğrulayıcı",ok:false,reason};
+   return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
+  }
  }
  function reviewOutcome(trade){
   if(!trade||typeof trade!=="object")return "İşlem kaydı eksik; neden analizi yapılamadı.";
