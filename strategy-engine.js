@@ -630,7 +630,7 @@
     // Resolve duplicate funding timestamps deterministically, matching costStressTest.
     const orderedFundingEvents = normalizeFundingEvents(fundingEvents);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
-    let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0;
+    let grossWin = 0, grossLoss = 0, wins = 0, lastClosedAt = -Infinity, fundingCursor = 0;
     function finish(exitRaw, reason, exitBar) {
       const exitTime = exitBar.time;
       const direction = position.side === "LONG" ? 1 : -1;
@@ -641,7 +641,7 @@
       cash *= 1 + netReturn;
       trades.push({ side:position.side, entry:position.entry, exit, netReturn, reason,
         openedAt:position.openedAt, closedAt:exitTime, fundingCostPct:position.fundingCostPct, regime:position.regime });
-      if (netReturn > 0) grossWin += netReturn; else grossLoss += Math.abs(netReturn);
+      if (netReturn > 0) { wins++; grossWin += netReturn; } else grossLoss += Math.abs(netReturn);
       position = null;
       lastClosedAt = exitTime;
     }
@@ -715,7 +715,7 @@
     if (position && bars.length) finish(bars[bars.length - 1].close, "data_end", bars[bars.length - 1]);
     peak = Math.max(peak, cash);
     maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
-    const wins = trades.filter(x => x.netReturn > 0).length;
+    
     const netReturn = cash - 1;
     const profitFactor = grossLoss ? grossWin / grossLoss : (grossWin ? 3 : 0);
     const score = trades.length < 3 ? -Infinity : netReturn * 100 + Math.min(profitFactor, 3) * 1.5 - maxDD * 80;

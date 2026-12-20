@@ -3288,3 +3288,24 @@ test("position sizing exits before notional calculations when aggregate risk is 
   assert.ok(available);
   assert.ok(available.remainingRisk > 0);
 });
+
+
+test("backtest accumulates win counts during trade settlement without a result filter", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function backtest(");
+  const end = source.indexOf("function costStressTest(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let grossWin = 0, grossLoss = 0, wins = 0/);
+  assert.match(implementation, /if \(netReturn > 0\) \{ wins\+\+; grossWin \+= netReturn; \}/);
+  assert.doesNotMatch(implementation, /trades\.filter\(x => x\.netReturn > 0\)/);
+  const bars = Array.from({length:320}, (_,i) => {
+    const close = 100 + i * 0.03 + Math.sin(i / 5) * 0.4;
+    return {time:i*300000,open:close,high:close+0.12,low:close-0.12,close};
+  });
+  const result = engine.backtest(bars, engine.configs[0], "spot");
+  assert.equal(Number.isInteger(result.wins), true);
+  assert.ok(result.wins >= 0 && result.wins <= result.trades);
+  assert.equal(result.winRate, result.trades ? result.wins / result.trades : 0);
+  assert.equal(result.trades, result.tradeDetails.length);
+});
