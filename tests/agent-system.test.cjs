@@ -943,3 +943,18 @@ test("historical critic rejects missing current context when research history is
  });
  assert.equal(invalid.ok,false);
 });
+
+test("historical critic rejects accessor-backed current context fields without invoking getters",()=>{
+ let getterCalls=0;
+ const entryContext={valid:true,trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ Object.defineProperty(entryContext,"side",{get(){getterCalls++;return "LONG";}});
+ const history=Array.from({length:5},()=>({
+  kind:"spot",strategyId:"accessor-current-context",net:1,returnPct:0.01,
+  entryContext:{valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}
+ }));
+ const result=agents.criticAgent({id:"accessor-current-context"},history,"spot",{entryContext});
+ assert.equal(getterCalls,0);
+ assert.equal(result.ok,false);
+ assert.equal(result.ready,false);
+ assert.equal(result.samples,5);
+});
