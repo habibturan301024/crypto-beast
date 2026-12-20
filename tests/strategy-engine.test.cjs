@@ -2839,7 +2839,8 @@ test("strategy learning selects the newest 20 unique outcomes without sorting fu
   assert.ok(implementation.includes("const latestByKey = new Map();"));
   assert.ok(implementation.includes("if (recent.length > 20) recent.pop();"));
   assert.doesNotMatch(implementation, /\.sort\(/);
-  assert.ok(source.includes("function indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol)"));\n  assert.ok(source.includes("learningOutcomesByStrategy.get(cfg.id) || []"));
+  assert.ok(source.includes("function indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol)"));
+  assert.ok(source.includes("learningOutcomesByStrategy.get(cfg.id) || []"));
 });
 
 // Trend-mode indicator checks use bounded indexes; range modes retain their explicit regime windows.
