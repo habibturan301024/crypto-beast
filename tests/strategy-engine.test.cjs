@@ -525,7 +525,10 @@ test("backtest sorts and validates funding events before settlement",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/const orderedFundingEvents = normalizeFundingEvents\(fundingEvents\)/);
  assert.match(source,/function normalizeFundingEvents\(input\)[\s\S]*conflicts\.add\(event\.time\)[\s\S]*byTime\.delete\(time\)/);
- assert.match(source,/for \(const event of orderedFundingEvents\)/);
+ assert.match(source,/let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
+ assert.match(source,/while \(fundingCursor < orderedFundingEvents\.length &&[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time \+ CANDLE_MS_FOR_TEST\)/);
+ assert.match(source,/fundingCursor = 0;[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time/);
+ assert.doesNotMatch(source,/for \(const event of orderedFundingEvents\)/);
 });
 
 test("backtest funding loop skips null event records",()=>{
@@ -3085,4 +3088,17 @@ test("walk-forward fold reuses one funding-event filter across strategy candidat
  assert.ok(candidateLoop.includes("backtest(training,cfg,kind,cfg.slow+16,trainFunding,trainingCostOptions)"));
  assert.ok(!candidateLoop.includes("fundingEvents).filter("));
  assert.ok(!candidateLoop.includes("availableFunding.filter("));
+});
+
+
+test("backtest advances sorted funding settlements with a monotonic cursor",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function backtest(");
+ const end=source.indexOf("function costStressTest(",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.match(implementation,/let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
+ assert.match(implementation,/while \(fundingCursor < orderedFundingEvents\.length &&[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time \+ CANDLE_MS_FOR_TEST\)/);
+ assert.match(implementation,/fundingCursor = 0;[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time/);
+ assert.doesNotMatch(implementation,/for \(const event of orderedFundingEvents\)/);
 });
