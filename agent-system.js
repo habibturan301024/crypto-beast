@@ -276,6 +276,8 @@
    const strategyId=ownValue(decision,"id");
    if(!strategyId||strategyId===invalid)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
    const currentContext=ownValue(context,"entryContext");
+   if(currentContext===invalid)return {name,ok:false,ready:false,samples:0,
+    reason:"Güncel öğrenme bağlamına güvenli erişim sağlanamadı; araştırma onayı reddedildi"};
    // Scan all rows for safe own-data validation, retaining only the first 30 valid matches.
    const outcomes=[],source=Array.isArray(history)?history:[];let returnTotal=0,similarSamples=0,similarLosses=0;
    for(const trade of source){

@@ -915,4 +915,4 @@ test("critic ignores unvalidated or accessor-backed historical market contexts",
  const result=agents.criticAgent(decision,rows,"spot",{entryContext:valid});
  assert.equal(result.ok,true);
  assert.equal(result.similarSamples,0);
-});
+});\ntest("critic rejects accessor-backed current learning context even with positive history",()=>{\n let getterCalls=0;\n const context={};\n Object.defineProperty(context,"entryContext",{get(){getterCalls++;return {valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};}});\n const history=Array.from({length:5},()=>({kind:"spot",strategyId:"strict-current-context",net:1,returnPct:0.01}));\n const result=agents.criticAgent({id:"strict-current-context"},history,"spot",context);\n assert.equal(getterCalls,0);\n assert.equal(result.ok,false);\n assert.equal(result.ready,false);\n assert.match(result.reason,/güvenli erişim/);\n});\n
