@@ -726,3 +726,34 @@ test("OHLCV anomaly analysis reuses one indexed scratch buffer for rolling media
  const invalid=bars.slice();invalid[invalid.length-1].close=0;
  assert.equal(agents.anomalyAgent(invalid).ok,false);
 });
+
+
+test("performance analyst retains only the latest 30 strategy outcomes during one history scan",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function performanceAnalyst(");
+ const end=source.indexOf("function skepticAgent(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!implementation.includes(".filter("));
+ assert.ok(!implementation.includes(".sort("));
+ assert.ok(!implementation.includes(".slice("));
+ assert.ok(implementation.includes("if(rows.length>30)rows.shift()"));
+ const decision={id:"bounded-history"};
+ const history=Array.from({length:1250},(_,i)=>({
+  kind:i%4===0?"futures":"spot",strategyId:i%7===0?"other":decision.id,
+  net:i%5===0?-0.1:1,returnPct:i%5===0?-0.001:0.001,
+  closed:new Date((i*37)%1250*1000).toISOString()
+ }));
+ const expected=history.filter(t=>t&&t.kind==="spot"&&t.strategyId===decision.id&&t.positionClosed!==false)
+  .sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)).slice(-30);
+ const expectedNet=expected.reduce((sum,t)=>sum+t.net,0);
+ const result=agents.performanceAnalyst(decision,history,"spot");
+ assert.equal(result.samples,30);
+ assert.ok(Math.abs(result.net-expectedNet)<1e-12);
+ const invalid=[...history,{kind:"spot",strategyId:decision.id,net:1,returnPct:0.01,closed:"invalid-date"}];
+ const rejected=agents.performanceAnalyst(decision,invalid,"spot");
+ assert.equal(rejected.ok,false);
+ assert.equal(rejected.invalidRecords,1);
+});
