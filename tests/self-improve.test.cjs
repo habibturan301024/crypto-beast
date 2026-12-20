@@ -43,3 +43,19 @@ test("125-item inventory totals and progress counters are internally consistent"
  assert.equal(inventory.verifiedPercent,25.6);
  assert.equal(new Set(inventory.items.map(item=>item.id)).size,125);
 });
+
+test("SELF-IMPROVE exposes legacy history but never treats it as verified evidence",()=>{
+ const legacy=trade({positionClosed:undefined});
+ const report=SelfImprove.buildReport({mode:"paper-only",auditTrail:[],history:[legacy]});
+ assert.equal(report.closedTradesAnalyzed,0);
+ assert.equal(report.evidence.status,"legacy-history-unverified");
+ assert.equal(report.evidence.verifiedClosedTrades,0);
+ assert.equal(report.evidence.unverifiedLegacyHistoryRecords,1);
+ assert.equal(report.evidence.legacyHistoryIncluded,false);
+ assert.deepEqual(report.groups,[]);
+});
+test("SELF-IMPROVE distinguishes an empty state from unverified legacy history",()=>{
+ const report=SelfImprove.buildReport({mode:"paper-only",auditTrail:[],history:[]});
+ assert.equal(report.evidence.status,"no-closed-trade-evidence");
+ assert.equal(report.evidence.unverifiedLegacyHistoryRecords,0);
+});

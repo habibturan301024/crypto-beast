@@ -45,8 +45,13 @@ function buildReport(state,minimumTrades=MIN_RESEARCH_TRADES) {
   const audit=Paper.verifyAuditTrail(state.auditTrail);
   if(!audit.valid)throw new Error("Audit trail verification failed: "+audit.reason);
   const trades=state.auditTrail.map(record=>record&&record.trade).filter(isClosedTrade);
+  const legacyHistoryRecords=Array.isArray(state.history)?state.history.length:0;
+  const evidenceStatus=trades.length>0?"audit-backed-samples-available":
+    legacyHistoryRecords>0?"legacy-history-unverified":"no-closed-trade-evidence";
   return {command:"SELF-IMPROVE",mode:"paper-only",generatedAt:new Date().toISOString(),
     audit:{valid:true,records:audit.records,head:audit.head||null},closedTradesAnalyzed:trades.length,
+    evidence:{status:evidenceStatus,verifiedClosedTrades:trades.length,
+      unverifiedLegacyHistoryRecords:legacyHistoryRecords,legacyHistoryIncluded:false},
     minimumResearchTrades:minimumTrades,groups:analyzeClosedTrades(trades,minimumTrades),
     safety:{readOnly:true,liveOrdersEnabled:false,strategyAutoActivation:false,codeMutationEnabled:false,paidServicesRequired:false}};
 }
