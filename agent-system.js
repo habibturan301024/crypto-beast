@@ -253,29 +253,31 @@
    const strategyId=ownValue(decision,"id");
    if(!strategyId||strategyId===invalid)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
    const currentContext=ownValue(context,"entryContext");
-   // Only closed paper outcomes with own data fields may influence historical research.
-   const all=(Array.isArray(history)?history:[]).filter(trade=>{
-    if(!trade||typeof trade!=="object")return false;
+   // Scan all rows for safe own-data validation, retaining only the first 30 valid matches.
+   const outcomes=[],source=Array.isArray(history)?history:[];let returnTotal=0,similarSamples=0,similarLosses=0;
+   for(const trade of source){
+    if(!trade||typeof trade!=="object")continue;
     const row={};
     for(const key of ["kind","strategyId","positionClosed","net","returnPct","entryContext"]){
      const value=ownValue(trade,key);
-     if(value===invalid)return false;
+     if(value===invalid){row.invalid=true;break;}
      if(value!==undefined)row[key]=value;
     }
-    return row.kind===kind&&row.strategyId===strategyId&&row.positionClosed!==false&&
-     Number.isFinite(row.net)&&Number.isFinite(row.returnPct)&&row.returnPct>-1;
-   }).map(trade=>{
-    const row={};
-    for(const key of ["net","returnPct","entryContext"])row[key]=ownValue(trade,key);
-    return row;
-   });
-   const outcomes=all.slice(0,30);
-   const avg=outcomes.length?outcomes.reduce((sum,trade)=>sum+trade.returnPct,0)/outcomes.length:0;
+    if(row.invalid||row.kind!==kind||row.strategyId!==strategyId||row.positionClosed===false||
+       !Number.isFinite(row.net)||!Number.isFinite(row.returnPct)||row.returnPct<=-1)continue;
+    if(outcomes.length>=30)continue;
+    const outcome={net:row.net,returnPct:row.returnPct,entryContext:row.entryContext};
+    outcomes.push(outcome);
+    returnTotal+=outcome.returnPct;
+    if(similarLoss(outcome.entryContext,currentContext)){
+     similarSamples++;
+     if(outcome.net<0||outcome.returnPct<0)similarLosses++;
+    }
+   }
+   const avg=outcomes.length?returnTotal/outcomes.length:0;
    if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
-   const comparable=outcomes.filter(trade=>similarLoss(trade.entryContext,currentContext));
-   const losses=comparable.filter(trade=>trade.net<0||trade.returnPct<0);
-   const lossRate=comparable.length?losses.length/comparable.length:0;
+   const lossRate=similarSamples?similarLosses/similarSamples:0;
    if(comparable.length>=4&&lossRate>=0.6){
     return {name,ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
      samples:outcomes.length,similarSamples:comparable.length,similarLosses:losses.length,similarLossRate:lossRate,averageReturn:avg};
