@@ -608,7 +608,7 @@
     // Resolve duplicate funding timestamps deterministically, matching costStressTest.
     const orderedFundingEvents = normalizeFundingEvents(fundingEvents);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
-    let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
+    let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0;
     function finish(exitRaw, reason, exitBar) {
       const exitTime = exitBar.time;
       const direction = position.side === "LONG" ? 1 : -1;
@@ -629,9 +629,10 @@
       let closedThisBar = false;
       if (position) {
         if (kind === "futures" && Array.isArray(fundingEvents)) {
-          for (const event of orderedFundingEvents) {
-            if (event && Number.isFinite(event.time) && Number.isFinite(event.rate) &&
-                event.time > position.lastFundingTime && event.time <= bar.time + CANDLE_MS_FOR_TEST) {
+          while (fundingCursor < orderedFundingEvents.length &&
+              orderedFundingEvents[fundingCursor].time <= bar.time + CANDLE_MS_FOR_TEST) {
+            const event = orderedFundingEvents[fundingCursor++];
+            if (event.time > position.lastFundingTime) {
               position.fundingCostPct += event.rate * (position.side === "LONG" ? 1 : -1);
               position.lastFundingTime = event.time;
             }
@@ -670,6 +671,10 @@
           position = { side, entry, stop:entry * (side === "LONG" ? 1 - stopPct : 1 + stopPct),
             take:entry * (side === "LONG" ? 1 + takePct : 1 - takePct),
             openIndex:i, openedAt:bar.time, lastFundingTime:bar.time, fundingCostPct:0, regime };
+          // Funding events are sorted; seek once at entry, then advance monotonically per bar.
+          fundingCursor = 0;
+          while (fundingCursor < orderedFundingEvents.length &&
+              orderedFundingEvents[fundingCursor].time <= bar.time) fundingCursor++;
           const long = side === "LONG";
           const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
           const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
