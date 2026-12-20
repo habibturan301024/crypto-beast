@@ -69,10 +69,9 @@
   const name="Karşı-tez araştırmacısı";
   if(!Array.isArray(closes)||closes.length<20||!["LONG","SHORT"].includes(side))
    return {name,ok:false,reason:"Karşı-tez için yeterli ve geçerli fiyat verisi yok"};
-  const recent=closes.slice(-13);
   let adverse=0,observed=0,adverseMagnitude=0,totalMagnitude=0;
-  for(let i=1;i<recent.length;i++){
-   const before=recent[i-1],after=recent[i];
+  for(let i=Math.max(1,closes.length-12);i<closes.length;i++){
+   const before=closes[i-1],after=closes[i];
    if(!Number.isFinite(before)||!Number.isFinite(after)||before<=0||after<=0)
     return {name,ok:false,reason:"Karşı-tez verisinde geçersiz fiyat bulundu"};
    const move=Math.log(after/before);
