@@ -1037,3 +1037,26 @@ test("audit verification rejects rehashed non-canonical timestamps", () => {
     assert.match(result.reason, /schema/i);
   }
 });
+
+
+test("audit verification rejects rehashed records without a non-empty reason", () => {
+  const crypto = require("node:crypto");
+  const state = Paper.fresh();
+  const position = samplePosition();
+  state.positions.push(position);
+  Paper.recordClose(state, position, 102, "reason validation fixture");
+
+  for (const reason of ["", "   ", null]) {
+    const tampered = structuredClone(state.auditTrail);
+    tampered[0].trade.reason = reason;
+    const payload = {
+      sequence: tampered[0].sequence,
+      previousHash: tampered[0].previousHash,
+      trade: tampered[0].trade
+    };
+    tampered[0].hash = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const result = Paper.verifyAuditTrail(tampered);
+    assert.equal(result.valid, false);
+    assert.match(result.reason, /schema/i);
+  }
+});
