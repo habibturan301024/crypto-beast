@@ -3008,7 +3008,7 @@ test("strategy research reuses one training-window array across candidate evalua
  const implementation=source.slice(start,end);
  assert.ok(implementation.includes("const trainingSample = sample.slice(0, split);"));
  assert.ok(implementation.includes("backtest(trainingSample, cfg"));
- assert.ok(implementation.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample)"));
+ assert.ok(implementation.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample, trainingPatternContext)"));
  assert.equal((implementation.match(/sample\.slice\(0, split\)/g)||[]).length,1,
   "the training window should be sliced once, outside the candidate loop");
  assert.ok(!implementation.includes("backtest(sample.slice(0, split)"));
