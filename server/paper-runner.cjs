@@ -296,17 +296,20 @@ function correlation(a,b){
   const am=valid(a),bm=valid(b);
   const common=[...am.values()].filter(x=>bm.has(x.time)).sort((x,y)=>x.time-y.time);
   if(common.length<32)return null;
-  const x=[],y=[];
+  let count=0,meanX=0,meanY=0,cov=0,vx=0,vy=0;
   for(let i=1;i<common.length;i++){
     const p0=common[i-1],p1=common[i],q0=bm.get(p0.time),q1=bm.get(p1.time);
     const r1=Math.log(p1.close/p0.close),r2=Math.log(q1/q0);
-    if(Number.isFinite(r1)&&Number.isFinite(r2)){x.push(r1);y.push(r2);}
+    if(!Number.isFinite(r1)||!Number.isFinite(r2))continue;
+    count++;
+    const dx=r1-meanX,dy=r2-meanY;
+    meanX+=dx/count;
+    meanY+=dy/count;
+    cov+=dx*(r2-meanY);
+    vx+=dx*(r1-meanX);
+    vy+=dy*(r2-meanY);
   }
-  if(x.length<30)return null;
-  const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
-  let cov=0,vx=0,vy=0;
-  for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
-  return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
+  return count>=30&&vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
 }
 function legacyPositionRiskCash(p){
   if(!p||!Number.isFinite(p.qty)||p.qty<=0||!Number.isFinite(p.entry)||p.entry<=0||

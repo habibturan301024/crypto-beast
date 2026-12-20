@@ -1082,3 +1082,38 @@ test("paper evidence summary counts closed trades and wins in one pass", () => {
   assert.deepEqual(Paper.summarizeClosedHistory([]), {closedTrades:0,winRate:0});
   assert.deepEqual(Paper.summarizeClosedHistory(null), {closedTrades:0,winRate:0});
 });
+
+
+test("paper correlation computes covariance online without return arrays", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = source.indexOf("function correlation(");
+  const end = source.indexOf("\nfunction legacyPositionRiskCash(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /let count=0,meanX=0,meanY=0,cov=0,vx=0,vy=0/);
+  assert.doesNotMatch(implementation, /const x=\[\],y=\[\]/);
+  const correlation = vm.runInNewContext(implementation + "; correlation", {});
+  const a = [], b = [];
+  for (let i = 0; i < 80; i++) {
+    const time = i * 300000;
+    const closeA = 100 * Math.exp(Math.sin(i * 0.31) * 0.01 + i * 0.0002);
+    const closeB = 70 * Math.exp(Math.sin(i * 0.31 + 0.08) * 0.012 - i * 0.0001);
+    a.push({time,close:closeA});
+    b.push({time,close:closeB});
+  }
+  const legacy = (() => {
+    const bm = new Map(b.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x]));
+    const common = [...new Map(a.filter(x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.close)&&x.close>0).map(x=>[x.time,x])).values()].filter(x=>bm.has(x.time)).sort((x,y)=>x.time-y.time);
+    const x=[],y=[];
+    for(let i=1;i<common.length;i++){const p0=common[i-1],p1=common[i],q0=bm.get(p0.time).close,q1=bm.get(p1.time).close;x.push(Math.log(p1.close/p0.close));y.push(Math.log(q1/q0));}
+    const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
+    let cov=0,vx=0,vy=0;
+    for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;cov+=dx*dy;vx+=dx*dx;vy+=dy*dy;}
+    return vx>0&&vy>0?cov/Math.sqrt(vx*vy):null;
+  })();
+  assert.ok(Math.abs(correlation(a,b)-legacy)<1e-12);
+  assert.equal(correlation(a.slice(0,20),b.slice(0,20)),null);
+  assert.equal(correlation(a.map((bar,i)=>i%2?bar:{...bar,time:bar.time+1}),b),null);
+});
