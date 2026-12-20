@@ -54,27 +54,27 @@
     }
     const start = Math.max(0, end - 21);
     const sampleLength = end - start;
-    // Validate the bounded trailing window without allocating a sliced copy.
+    let returnCount = 0, mean = 0, squaredDeviationSum = 0, largestMove = 0;
+    // Validate prices and accumulate Welford variance in one bounded pass.
     for (let i = start; i < end; i++) {
-      if (!Number.isFinite(values[i]) || values[i] <= 0) {
+      const price = values[i];
+      if (!Number.isFinite(price) || price <= 0) {
         return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+      }
+      if (sampleLength >= 10 && i > start) {
+        const value = Math.log(price / values[i - 1]);
+        if (!Number.isFinite(value)) {
+          return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+        }
+        returnCount++;
+        const delta = value - mean;
+        mean += delta / returnCount;
+        squaredDeviationSum += delta * (value - mean);
+        largestMove = Math.max(largestMove, Math.abs(value));
       }
     }
     // An incomplete volatility sample cannot establish that conditions are safe.
     if (sampleLength < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
-    let returnCount = 0, mean = 0, squaredDeviationSum = 0, largestMove = 0;
-    // Welford's online variance computes mean and dispersion in one pass.
-    for (let i = start + 1; i < end; i++) {
-      const value = Math.log(values[i] / values[i - 1]);
-      if (!Number.isFinite(value)) {
-        return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
-      }
-      returnCount++;
-      const delta = value - mean;
-      mean += delta / returnCount;
-      squaredDeviationSum += delta * (value - mean);
-      largestMove = Math.max(largestMove, Math.abs(value));
-    }
     const volatility = Math.sqrt(squaredDeviationSum / returnCount);
     if (!Number.isFinite(volatility)) {
       return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
