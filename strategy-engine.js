@@ -104,6 +104,8 @@
         maxOpenRiskFraction <= 0 || maxOpenRiskFraction > 1 ||
         walletCapFraction <= 0 || walletCapFraction > 1 || roundTripCostRate < 0 || minNotional < 0) return null;
     const remainingRisk = Math.max(0, equity * maxOpenRiskFraction - openRiskCash);
+    // Fail before sizing arithmetic when the aggregate open-risk budget is exhausted.
+    if (!(remainingRisk > 0)) return null;
     const riskCash = Math.min(equity * riskFraction, remainingRisk);
     const perUnitRiskRate = stopPct + roundTripCostRate;
     if (!(riskCash > 0) || !(perUnitRiskRate > 0)) return null;
