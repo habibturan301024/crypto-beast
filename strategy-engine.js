@@ -38,27 +38,37 @@
   }
   function riskProfile(closes) {
     const values = Array.isArray(closes) ? closes : [];
-    const sample = values.slice(-21);
-    // Invalid prices must fail closed: NaN volatility would otherwise bypass the volatility guard.
-    if (sample.some(value => !Number.isFinite(value) || value <= 0)) {
-      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    const start = Math.max(0, values.length - 21);
+    const sampleLength = values.length - start;
+    // Validate the bounded trailing window without allocating a sliced copy.
+    for (let i = start; i < values.length; i++) {
+      if (!Number.isFinite(values[i]) || values[i] <= 0) {
+        return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+      }
     }
     // An incomplete volatility sample cannot establish that conditions are safe.
-    if (sample.length < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
-    const returns = [];
-    for (let i = 1; i < sample.length; i++) returns.push(Math.log(sample[i] / sample[i - 1]));
-    if (returns.some(value => !Number.isFinite(value))) {
-      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    if (sampleLength < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    let returnCount = sampleLength - 1, returnSum = 0, largestMove = 0;
+    for (let i = start + 1; i < values.length; i++) {
+      const value = Math.log(values[i] / values[i - 1]);
+      if (!Number.isFinite(value)) {
+        return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+      }
+      returnSum += value;
+      largestMove = Math.max(largestMove, Math.abs(value));
     }
-    const mean = returns.reduce((s, x) => s + x, 0) / returns.length;
-    const variance = returns.reduce((s, x) => s + (x - mean) ** 2, 0) / returns.length;
-    const volatility = Math.sqrt(variance);
+    const mean = returnSum / returnCount;
+    let squaredDeviationSum = 0;
+    for (let i = start + 1; i < values.length; i++) {
+      const value = Math.log(values[i] / values[i - 1]);
+      squaredDeviationSum += (value - mean) ** 2;
+    }
+    const volatility = Math.sqrt(squaredDeviationSum / returnCount);
     if (!Number.isFinite(volatility)) {
       return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     }
     const stopPct = Math.max(0.008, Math.min(0.02, volatility * 2.5));
     // A single sharp candle must not be diluted by the rolling-window average.
-    const largestMove = Math.max(...returns.map(value => Math.abs(value)));
     return { ready: true, volatility, stopPct, takePct: stopPct * 1.8,
       tooVolatile: volatility > 0.008 || largestMove > 0.02 };
   }
