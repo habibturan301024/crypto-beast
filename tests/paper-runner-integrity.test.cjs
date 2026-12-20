@@ -868,6 +868,26 @@ test("state loader opens persisted snapshots with no-follow descriptor semantics
 });
 
 
+test("state saver preserves a pre-existing temporary file owned by another writer", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-temp-collision-"));
+  const file = path.join(directory, "state.json");
+  const temporary = file + ".tmp";
+  const previous = "{\"preserved\":true}\n";
+  const competingWriter = "{\"owner\":\"other-writer\"}\n";
+  try {
+    fs.writeFileSync(file, previous);
+    fs.writeFileSync(temporary, competingWriter);
+    assert.throws(() => Paper.saveState(Paper.fresh(), file), /Paper state save failed/i);
+    assert.equal(fs.readFileSync(file, "utf8"), previous);
+    assert.equal(fs.readFileSync(temporary, "utf8"), competingWriter);
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
+
 test("state saver rejects oversized snapshots without replacing the previous file", () => {
   const fs = require("node:fs");
   const os = require("node:os");
