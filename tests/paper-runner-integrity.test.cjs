@@ -803,3 +803,23 @@ test("funding settlement validates prior balance and commits balance with cursor
  assert.equal(invalid.fundingPaid,null);
  assert.equal(invalid.lastFundingTime,3000);
 });
+
+
+test("state loader rejects malformed persisted pause flags instead of treating them as unpaused", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-pause-"));
+  const file = path.join(directory, "state.json");
+  try {
+    const malformed = {...Paper.fresh(), paused: ""};
+    fs.writeFileSync(file, JSON.stringify(malformed));
+    assert.throws(() => Paper.loadState(file), /state structure is invalid/i);
+
+    const validPaused = {...Paper.fresh(), paused: true};
+    fs.writeFileSync(file, JSON.stringify(validPaused));
+    assert.equal(Paper.loadState(file).paused, true);
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
