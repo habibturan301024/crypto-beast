@@ -534,9 +534,9 @@
     const orderedFundingEvents = normalizeFundingEvents(fundingEvents);
     let cash = 1, peak = 1, maxDD = 0, position = null, trades = [];
     let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity;
-    function finish(exitRaw, reason, exitTime) {
+    function finish(exitRaw, reason, exitBar) {
+      const exitTime = exitBar.time;
       const direction = position.side === "LONG" ? 1 : -1;
-      const exitBar = bars.find(bar=>bar.time===exitTime) || {bidAskSpreadRate:undefined,quoteVolume:undefined};
       const exitCost = slippageRate + executionCostRate(exitBar);
       const exit = exitRaw * (position.side === "LONG" ? 1 - exitCost : 1 + exitCost);
       const netReturn = (exit - position.entry) / position.entry * direction -
@@ -566,17 +566,17 @@
         const stopHit = long ? bar.low <= position.stop : bar.high >= position.stop;
         const takeHit = long ? bar.high >= position.take : bar.low <= position.take;
         if (stopHit) {
-          finish(position.stop, "stop", bar.time);
+          finish(position.stop, "stop", bar);
           closedThisBar = true;
         } else if (takeHit) {
-          finish(position.take, "take", bar.time);
+          finish(position.take, "take", bar);
           closedThisBar = true;
         } else if (i - position.openIndex >= 12) {
           const estimate = (bar.close * (long ? 1 - slippageRate - executionCostRate(bar) : 1 + slippageRate + executionCostRate(bar)) - position.entry) /
             position.entry * (long ? 1 : -1) - feeRate - feeRate * bar.close / position.entry -
             position.fundingCostPct;
           if (estimate >= 0) {
-            finish(bar.close, "time", bar.time);
+            finish(bar.close, "time", bar);
             closedThisBar = true;
           }
         }
@@ -611,7 +611,7 @@
       peak = Math.max(peak, marked);
       maxDD = Math.max(maxDD, peak > 0 ? (peak - marked) / peak : 0);
     }
-    if (position && bars.length) finish(bars[bars.length - 1].close, "data_end", bars[bars.length - 1].time);
+    if (position && bars.length) finish(bars[bars.length - 1].close, "data_end", bars[bars.length - 1]);
     peak = Math.max(peak, cash);
     maxDD = Math.max(maxDD, peak > 0 ? (peak - cash) / peak : 0);
     const wins = trades.filter(x => x.netReturn > 0).length;
