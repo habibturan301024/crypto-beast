@@ -842,3 +842,27 @@ test("state loader rejects symbolic-link state paths without reading their targe
   }
 });
 
+
+
+test("state loader opens persisted snapshots with no-follow descriptor semantics", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-nofollow-"));
+  const file = path.join(directory, "state.json");
+  const originalOpenSync = fs.openSync;
+  let observedNoFollow = false;
+  try {
+    fs.writeFileSync(file, JSON.stringify({...Paper.fresh(), paused:true}));
+    fs.openSync = function(filePath, flags, ...args) {
+      observedNoFollow = (flags & fs.constants.O_NOFOLLOW) === fs.constants.O_NOFOLLOW;
+      return originalOpenSync.call(this, filePath, flags, ...args);
+    };
+    const loaded = Paper.loadState(file);
+    assert.equal(loaded.paused, true);
+    assert.equal(observedNoFollow, true, "state file must be opened without following symbolic links");
+  } finally {
+    fs.openSync = originalOpenSync;
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
