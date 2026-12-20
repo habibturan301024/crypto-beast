@@ -208,28 +208,34 @@ async function fetchLiquidMarkets(kind) {
   }
   return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
-async function fetchReferencePrices(kind, symbols = SYMBOLS) {
-  const baseUrl=kind==="spot"?"https://api.binance.com/api/v3/aggTrades":"https://fapi.binance.com/fapi/v1/aggTrades";
+async function fetchReferencePrices(kind, symbols = SYMBOLS, fetchImpl = fetch) {
+  if (kind !== "spot" && kind !== "futures") throw new TypeError("Reference market kind must be spot or futures");
   const targets=[...new Set(Array.isArray(symbols)?symbols:[])].filter(symbol=>SYMBOLS.includes(symbol));
   const prices=new Map();
-  let cursor=0;
-  const workerCount=kind==="futures"?2:4;
-  const workers=Array.from({length:Math.min(workerCount,targets.length)},async()=>{
-    while(cursor<targets.length){
-      const symbol=targets[cursor++];
-      try{
-        const payload=await getJson(baseUrl+"?symbol="+encodeURIComponent(symbol)+"&limit=1");
-        const trade=Array.isArray(payload)?payload[0]:null;
-        if(!trade)continue;
-        const price=Number(trade.p),timestamp=Number(trade.T),ageMs=Date.now()-timestamp;
-        if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp)||ageMs<0||ageMs>90000)continue;
-        prices.set(symbol,{price,timestamp,ageMs,source:"Binance last aggregate trade"});
-      }catch(error){
-        // A missing reference for one symbol is isolated; the per-market gate will fail closed.
-      }
-    }
-  });
-  await Promise.all(workers);
+  if (!targets.length) return prices;
+  // One public book-ticker request replaces up to 15 per-symbol aggregate-trade requests.
+  // Midpoint-to-midpoint comparison is more consistent than comparing two different trade prints.
+  const baseUrl=kind==="spot"?"https://api.binance.com/api/v3/ticker/bookTicker":"https://fapi.binance.com/fapi/v1/ticker/bookTicker";
+  const url=kind==="spot"?baseUrl+"?symbols="+encodeURIComponent(JSON.stringify(targets)):baseUrl;
+  const requestedAt=Date.now();
+  const payload=await getJson(url,{fetchImpl});
+  const receivedAt=Date.now();
+  if(!Array.isArray(payload)) throw new Error("Binance book ticker payload must be an array");
+  const allowed=new Set(targets);
+  for(const row of payload){
+    if(!row||!allowed.has(row.symbol))continue;
+    const bid=Number(row.bidPrice),ask=Number(row.askPrice);
+    const price=(bid+ask)/2;
+    // USD-M bookTicker supplies exchange time; Spot's all-symbol response does not.
+    // For Spot, record the bounded request observation time instead of inventing an exchange timestamp.
+    const exchangeTime=Number(row.time);
+    const timestamp=Number.isFinite(exchangeTime)&&exchangeTime>0?exchangeTime:receivedAt;
+    const ageMs=receivedAt-timestamp;
+    if(!Number.isFinite(bid)||bid<=0||!Number.isFinite(ask)||ask<bid||
+       !Number.isFinite(price)||price<=0||!Number.isFinite(ageMs)||ageMs<0||ageMs>90000)continue;
+    prices.set(row.symbol,{price,bid,ask,timestamp,ageMs,
+      source:"Binance best bid/ask midpoint",observedAt:receivedAt,requestLatencyMs:receivedAt-requestedAt});
+  }
   return prices;
 }
 async function fetchCandles(kind, symbol) {
@@ -1183,4 +1189,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices};
