@@ -300,7 +300,7 @@
             !Number.isFinite(x.low) || !Number.isFinite(x.close)) continue;
         const { open, high, low, close } = x;
         if (open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
-            high < Math.max(open, close) || low > Math.min(open, close) || high < low) return;
+            high < Math.max(open, close) || low > Math.min(open, close) || high < low) continue;
         bar = { time:Number.isFinite(x.time) ? x.time : i, open, high, low, close,
           volume:Number.isFinite(x.volume)&&x.volume>=0?x.volume:undefined,
           quoteVolume:Number.isFinite(x.quoteVolume)&&x.quoteVolume>=0?x.quoteVolume:
