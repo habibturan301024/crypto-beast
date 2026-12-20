@@ -94,3 +94,46 @@ test("market request slot handoff never allows more than six active requests", a
   assert.equal(eighthAcquired, true);
   for (let i = 0; i < 6; i++) Paper.releaseMarketSlot();
 });
+
+test("reference prices use one bulk Binance Spot book-ticker request for requested symbols", async () => {
+  let calls = 0, requestedUrl = "";
+  const prices = await Paper.fetchReferencePrices("spot", ["BTCUSDT", "ETHUSDT", "BTCUSDT"], async url => {
+    calls++; requestedUrl = url;
+    return response(200, [
+      { symbol:"BTCUSDT", bidPrice:"99", askPrice:"101" },
+      { symbol:"ETHUSDT", bidPrice:"199", askPrice:"201" },
+      { symbol:"XRPUSDT", bidPrice:"1", askPrice:"1.01" },
+      { symbol:"DOGEUSDT", bidPrice:"0", askPrice:"0.1" }
+    ]);
+  });
+  assert.equal(calls, 1);
+  assert.match(requestedUrl, /ticker\/bookTicker\?symbols=/);
+  assert.equal(prices.size, 2);
+  assert.equal(prices.get("BTCUSDT").price, 100);
+  assert.equal(prices.get("ETHUSDT").price, 200);
+  assert.equal(prices.get("BTCUSDT").source, "Binance best bid/ask midpoint");
+  assert.ok(Number.isFinite(prices.get("BTCUSDT").timestamp));
+});
+
+test("reference prices use exchange timestamps and reject stale or invalid Futures quotes", async () => {
+  const now = Date.now();
+  const prices = await Paper.fetchReferencePrices("futures", ["BTCUSDT", "ETHUSDT", "SOLUSDT"], async url => {
+    assert.equal(url, "https://fapi.binance.com/fapi/v1/ticker/bookTicker");
+    return response(200, [
+      { symbol:"BTCUSDT", bidPrice:"99", askPrice:"101", time:now },
+      { symbol:"ETHUSDT", bidPrice:"99", askPrice:"101", time:now-120000 },
+      { symbol:"SOLUSDT", bidPrice:"0", askPrice:"101", time:now }
+    ]);
+  });
+  assert.equal(prices.size, 1);
+  assert.equal(prices.get("BTCUSDT").price, 100);
+  assert.ok(prices.get("BTCUSDT").ageMs >= 0);
+});
+
+test("reference price fetch skips empty targets and rejects unknown market kinds", async () => {
+  let calls = 0;
+  const empty = await Paper.fetchReferencePrices("spot", [], async () => { calls++; throw new Error("must not fetch"); });
+  assert.equal(empty.size, 0);
+  assert.equal(calls, 0);
+  await assert.rejects(Paper.fetchReferencePrices("margin", ["BTCUSDT"], async () => response(200, [])), /market kind/i);
+});
