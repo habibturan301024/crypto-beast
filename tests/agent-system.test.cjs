@@ -452,3 +452,12 @@ test("trade outcome review ignores untrusted coercible reason and net fields",()
   "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
  assert.match(agents.reviewOutcome({reason:"",net:-1}),/Zarar/);
 });
+
+test("trade outcome review fails closed when record getters throw",()=>{
+ const hostileNet=new Proxy({}, {get(){throw new Error("blocked net access");}});
+ const hostileReason={net:1,get reason(){throw new Error("blocked reason access");}};
+ const expected="İşlem kaydı doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
+ assert.doesNotThrow(()=>agents.reviewOutcome(hostileNet));
+ assert.equal(agents.reviewOutcome(hostileNet),expected);
+ assert.equal(agents.reviewOutcome(hostileReason),expected);
+});
