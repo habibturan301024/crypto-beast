@@ -3129,7 +3129,7 @@ test("cost stress reuses baseline funding events across unchanged-cost scenarios
 
 
 test("risk profile computes rolling return variance in one pass",()=>{
- const source=require("node:fs").readFileSync(require("node:path).join(__dirname,"../strategy-engine.js"),"utf8");
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  const start=source.indexOf("function riskProfile(");
  const end=source.indexOf("\n  function calculatePositionSize",start);
  const implementation=source.slice(start,end);
