@@ -193,6 +193,15 @@ test("skeptical auditor accepts only a sufficiently evidenced validation sample"
   assert.equal(result.ok, true);
 });
 
+test("skeptical auditor rejects coerced numeric evidence",()=>{
+ const valid={ready:true,fallback:false,qualityPass:true,trades:16,
+  profitFactor:1.3,maxDrawdown:0.02,netReturn:0.01,sampleSize:1200,validationSize:100};
+ for(const field of ["trades","profitFactor","maxDrawdown","netReturn","sampleSize","validationSize"]){
+  assert.equal(agents.skepticAgent({...valid,[field]:String(valid[field])}).ok,false,field+" must be a number");
+ }
+ assert.equal(agents.skepticAgent({...valid,maxDrawdown:false}).ok,false);
+});
+
 test("historical critic vetoes repeated losses in the same market regime", () => {
   const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
   const history = Array.from({length:4}, () => ({
