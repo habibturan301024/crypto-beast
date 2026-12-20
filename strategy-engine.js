@@ -183,8 +183,8 @@
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
     if (cfg.mode === "range") {
       // Mean-reversion candidates are eligible only in a range regime known at this candle.
-      if (classifyMarketRegime(now) !== "range") return null;
-      const window = now.slice(-cfg.rangeWindow);
+      if (classifyMarketRegime(a.slice(0, end)) !== "range") return null;
+      const window = a.slice(Math.max(0, end - cfg.rangeWindow), end);
       if (window.length < cfg.rangeWindow) return null;
       const mean = window.reduce((sum,value)=>sum+value,0)/window.length;
       const variance = window.reduce((sum,value)=>sum+(value-mean)**2,0)/window.length;
@@ -197,8 +197,8 @@
     }
     if (cfg.mode === "breakout") {
       // A volatility expansion may break out of a prior range; the breakout candle is excluded from regime/window estimates.
-      if (classifyMarketRegime(prev) !== "range") return null;
-      const window=prev.slice(-cfg.rangeWindow);
+      if (classifyMarketRegime(a.slice(0, i)) !== "range") return null;
+      const window=a.slice(Math.max(0, i - cfg.rangeWindow), i);
       if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
       const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=a[i];
       if(current>priorHigh*(1+cfg.breakoutPct)&&rv>=cfg.longRsiMin&&rv<=cfg.longRsiMax)return "LONG";
