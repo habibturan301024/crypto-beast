@@ -2997,3 +2997,19 @@ test("strategy learning robust mean reads trade returns directly without mapped 
  assert.ok(analyze.includes('robustMean(outcomes, "returnPct")'));
  assert.ok(!analyze.includes("robustMean(outcomes.map("));
 });
+
+
+test("strategy research reuses one training-window array across candidate evaluation",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function analyze(");
+ const end=source.indexOf("function aggregateWalkForwardMetrics(",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.ok(implementation.includes("const trainingSample = sample.slice(0, split);"));
+ assert.ok(implementation.includes("backtest(trainingSample, cfg"));
+ assert.ok(implementation.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample)"));
+ assert.equal((implementation.match(/sample\.slice\(0, split\)/g)||[]).length,1,
+  "the training window should be sliced once, outside the candidate loop");
+ assert.ok(!implementation.includes("backtest(sample.slice(0, split)"));
+ assert.ok(!implementation.includes("buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split)"));
+});
