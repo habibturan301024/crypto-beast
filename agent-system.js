@@ -35,21 +35,22 @@
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Trend verisi geçersiz"};
   const spread=(fast-slow)/slow;
   const aligned=side==="LONG"?spread>0.00025:spread< -0.00025;
-  const recent=a.slice(-13);
   let alignedMoves=0,totalMoves=0;
-  for(let i=1;i<recent.length;i++){
-   const move=recent[i]-recent[i-1];
+  for(let i=Math.max(1,a.length-12);i<a.length;i++){
+   const move=a[i]-a[i-1];
    if(move!==0){totalMoves++;if((side==="LONG"&&move>0)||(side==="SHORT"&&move<0))alignedMoves++;}
   }
   const consistency=totalMoves?alignedMoves/totalMoves:0;
-  const returns=[];
+  let count=0,mean=0,m2=0;
   for(let i=Math.max(1,a.length-20);i<a.length;i++){
    const value=Math.log(a[i]/a[i-1]);
    if(!Number.isFinite(value))return {name:"Coin tarayıcı",ok:false,score:0,reason:"Volatilite getirisi sayısal olarak hesaplanamadı"};
-   returns.push(value);
+   count++;
+   const delta=value-mean;
+   mean+=delta/count;
+   m2+=delta*(value-mean);
   }
-  const mean=returns.reduce((sum,x)=>sum+x,0)/(returns.length||1);
-  const volatility=Math.sqrt(returns.reduce((sum,x)=>sum+(x-mean)**2,0)/(returns.length||1));
+  const volatility=Math.sqrt(m2/(count||1));
   const trendScore=aligned?35:0;
   const momentumScore=35*consistency;
   const stabilityScore=Number.isFinite(volatility)?30*Math.max(0,1-volatility/0.008):0;
