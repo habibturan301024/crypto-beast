@@ -726,7 +726,8 @@
       ...(kind === "futures" && fundingEvents.length ? [{id:"funding_2x",feeMultiplier:1.5,slippageMultiplier:1.5,spreadMultiplier:1.5,impactMultiplier:1.5,fundingMultiplier:2}] : [])
     ];
     const results = scenarios.map(scenario => {
-      const stressedFunding = fundingEvents.map(event => ({...event,rate:Number.isFinite(event.rate)?event.rate*scenario.fundingMultiplier:event.rate}));
+      const stressedFunding = scenario.fundingMultiplier === 1 ? fundingEvents :
+        fundingEvents.map(event => ({...event,rate:event.rate*scenario.fundingMultiplier}));
       const baseSpreadRate = Number.isFinite(options.spreadRate)&&options.spreadRate>=0?options.spreadRate:0;
       const impactCoefficientBps = (Number.isFinite(options.impactCoefficientBps)&&options.impactCoefficientBps>=0?options.impactCoefficientBps:0)*scenario.impactMultiplier;
       const stats = backtest(bars,cfg,kind,start,stressedFunding,{feeRate:baseFee*scenario.feeMultiplier,slippageRate:baseSlip*scenario.slippageMultiplier,
