@@ -596,6 +596,7 @@ function verifyAuditTrail(records) {
       ["spot","futures"].includes(trade.kind)&&
       ["LONG","SHORT"].includes(trade.side)&&
       typeof trade.symbol==="string"&&/^[A-Z0-9]{3,15}$/.test(trade.symbol)&&
+      typeof trade.reason==="string"&&trade.reason.trim().length>0&&
       ["notional","qty","net","gross","fees","executionCosts","fundingPaid","returnPct"].every(key=>Number.isFinite(trade[key]))&&
       trade.notional>0&&trade.qty>0&&trade.fees>=0&&trade.executionCosts>=0&&
       trade.fundingPaid!==undefined&&closeFieldsValid&&
