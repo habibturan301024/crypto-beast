@@ -753,9 +753,10 @@
   function patternKey(context) {
     return [context.side, context.trendBucket, context.volatilityBucket, context.rsiBucket].join("|");
   }
-  function buildLossPatterns(trades, bars) {
-    const normalized = normalizeBars(bars);
-    const indexByTime = new Map(normalized.map((bar, index) => [bar.time, index]));
+  function buildLossPatterns(trades, bars, prepared = null) {
+    const normalized = prepared && prepared.bars === bars ? bars : normalizeBars(bars);
+    const indexByTime = prepared && prepared.bars === bars
+      ? prepared.indexByTime : new Map(normalized.map((bar, index) => [bar.time, index]));
     const groups = new Map();
     for (const trade of Array.isArray(trades) ? trades : []) {
       const index = indexByTime.get(trade.openedAt);
@@ -868,11 +869,13 @@
     const split = Math.floor(sample.length * 0.6);
     // Share one training-window array across candidate backtests and loss-pattern analysis.
     const trainingSample = sample.slice(0, split);
+    const trainingIndexByTime = new Map(trainingSample.map((bar, index) => [bar.time, index]));
+    const trainingPatternContext = { bars:trainingSample, indexByTime:trainingIndexByTime };
     // Index historical outcomes once; avoid rescanning the full trade history for every config.
     const learningOutcomesByStrategy = indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol);
     const ranked = CONFIGS.map(cfg => {
       const trainingStats = backtest(trainingSample, cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
-      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, trainingSample);
+      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, trainingSample, trainingPatternContext);
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = learningOutcomesByStrategy.get(cfg.id) || [];
