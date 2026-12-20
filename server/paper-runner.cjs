@@ -96,7 +96,7 @@ function saveState(state, filePath = STATE_PATH) {
   if (Buffer.byteLength(snapshot, "utf8") > MAX_STATE_FILE_BYTES) {
     throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
   }
-  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   let temporaryCreated = false;
   try {
     fs.writeFileSync(temporary, snapshot, { flag: "wx", mode: 0o600 });
