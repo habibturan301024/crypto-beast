@@ -866,11 +866,13 @@
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
     const closes = sample.map(x => x.close);
     const split = Math.floor(sample.length * 0.6);
+    // Share one training-window array across candidate backtests and loss-pattern analysis.
+    const trainingSample = sample.slice(0, split);
     // Index historical outcomes once; avoid rescanning the full trade history for every config.
     const learningOutcomesByStrategy = indexRecentUniqueOutcomes(tradeHistory, kind, targetSymbol);
     const ranked = CONFIGS.map(cfg => {
-      const trainingStats = backtest(sample.slice(0, split), cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
-      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
+      const trainingStats = backtest(trainingSample, cfg, kind, cfg.slow + 16, fundingEvents, costOptions);
+      const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, trainingSample);
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
       const outcomes = learningOutcomesByStrategy.get(cfg.id) || [];
