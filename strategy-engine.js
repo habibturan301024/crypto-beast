@@ -127,7 +127,9 @@
   function ema(a, n) {
     if (a.length < n) return null;
     const k = 2 / (n + 1);
-    let v = a.slice(0, n).reduce((s, x) => s + x, 0) / n;
+    let seedSum = 0;
+    for (let i = 0; i < n; i++) seedSum += a[i];
+    let v = seedSum / n;
     for (let i = n; i < a.length; i++) v = a[i] * k + v * (1 - k);
     return v;
   }
