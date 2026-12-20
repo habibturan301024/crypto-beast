@@ -745,6 +745,26 @@ test("estimated futures liquidation price is directional and excludes Spot", () 
   assert.equal(engine.estimatedLiquidationPrice({...base, kind:"spot", side:"LONG"}), null);
 });
 
+test("futures liquidation guards validate scalar inputs without temporary arrays", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  for (const [name, nextName] of [
+    ["function estimatedLiquidationPrice(", "function fundingPayment("],
+    ["function liquidationTriggered(", "function ema("]
+  ]) {
+    const start = source.indexOf(name), end = source.indexOf(nextName, start);
+    assert.ok(start >= 0 && end > start);
+    const implementation = source.slice(start, end);
+    assert.doesNotMatch(implementation, /\[position\.[^\]]+\]\.every\(Number\.isFinite\)/);
+    assert.match(implementation, /Number\.isFinite\(position\.qty\)/);
+  }
+  const position = {kind:"futures", side:"LONG", qty:1, entry:100, notional:100, margin:50};
+  assert.ok(engine.estimatedLiquidationPrice(position) > 0);
+  assert.equal(engine.estimatedLiquidationPrice({...position, qty:Infinity}), null);
+  assert.equal(engine.liquidationTriggered(position, 40), true);
+  assert.equal(engine.liquidationTriggered(position, NaN), false);
+});
+
 test("futures liquidation is checked on every mark-price update", () => {
   const fs = require("node:fs");
   const app = fs.readFileSync(require("node:path").join(__dirname, "../app.js"), "utf8");
