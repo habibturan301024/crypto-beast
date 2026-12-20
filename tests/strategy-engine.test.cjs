@@ -561,9 +561,8 @@ test("position sizing validates scalar inputs without allocating a temporary arr
   }
   assert.ok(engine.calculatePositionSize(base));
   assert.equal(engine.calculatePositionSize({
-    equity:Number.MAX_VALUE,balance:Number.MAX_VALUE,price:1,stopPct:0.5,
-    riskFraction:1,maxOpenRiskFraction:1,walletCapFraction:1
-  }), null, "overflowed derived risk values must still fail closed");
+    equity:1000,balance:1000,price:Number.MIN_VALUE,stopPct:0.01
+  }), null, "overflowed derived quantity must still fail closed");
 });
 
 test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
