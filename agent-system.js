@@ -298,13 +298,18 @@
  }
  function reviewOutcome(trade){
   if(!trade||typeof trade!=="object")return "İşlem kaydı eksik; neden analizi yapılamadı.";
-  let net,reason;
+  let net,reason="",netDescriptor,reasonDescriptor;
   try{
-   net=trade.net;
-   reason=typeof trade.reason==="string"?trade.reason:"";
+   netDescriptor=Object.getOwnPropertyDescriptor(trade,"net");
+   reasonDescriptor=Object.getOwnPropertyDescriptor(trade,"reason");
   }catch(_){
    return "İşlem kaydı doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
   }
+  if(!netDescriptor||!("value" in netDescriptor)||
+     (reasonDescriptor&&!("value" in reasonDescriptor)))
+   return "İşlem kaydı doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
+  net=netDescriptor.value;
+  reason=reasonDescriptor&&typeof reasonDescriptor.value==="string"?reasonDescriptor.value:"";
   if(!Number.isFinite(net))return "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.";
   if(/LIQUIDATION|likidasyon/i.test(reason))return "Likidasyon: pozisyon büyüklüğü ve kaldıraç fiyat hareketine göre fazla riskliydi.";
   if(/STOP/i.test(reason))return "Stop-loss: giriş sinyalinden sonra fiyat ters yönde ilerledi; rejim ve sinyal gücü tekrar incelenecek.";
