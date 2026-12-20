@@ -37,7 +37,11 @@
   }
   const consistency=totalMoves?alignedMoves/totalMoves:0;
   const returns=[];
-  for(let i=Math.max(1,a.length-20);i<a.length;i++)returns.push(Math.log(a[i]/a[i-1]));
+  for(let i=Math.max(1,a.length-20);i<a.length;i++){
+   const value=Math.log(a[i]/a[i-1]);
+   if(!Number.isFinite(value))return {name:"Coin tarayıcı",ok:false,score:0,reason:"Volatilite getirisi sayısal olarak hesaplanamadı"};
+   returns.push(value);
+  }
   const mean=returns.reduce((sum,x)=>sum+x,0)/(returns.length||1);
   const volatility=Math.sqrt(returns.reduce((sum,x)=>sum+(x-mean)**2,0)/(returns.length||1));
   const trendScore=aligned?35:0;
