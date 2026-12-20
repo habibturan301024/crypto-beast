@@ -354,6 +354,7 @@ test("performance analyst rejects overflowed profit-factor division",()=>{
  const result=agents.performanceAnalyst(decision,trades,"spot");
  assert.equal(result.ok,false);
  assert.equal(result.ready,false);
+ assert.equal(result.samples,10);
  assert.match(result.reason,/kâr faktörü.*taşma/i);
 });
 
