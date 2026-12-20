@@ -475,13 +475,18 @@ test("agent review fails closed when untrusted input getters throw",()=>{
  assert.equal(nestedResult.agents[0].name,"Girdi doğrulayıcı");
 });
 
-test("trade outcome review fails closed when record getters throw",()=>{
- const hostileNet=new Proxy({}, {get(){throw new Error("blocked net access");}});
- const hostileReason={net:1,get reason(){throw new Error("blocked reason access");}};
+test("trade outcome review fails closed without invoking accessor or inherited fields",()=>{
+ let getterCalls=0;
+ const hostileNet=new Proxy({}, {getOwnPropertyDescriptor(){throw new Error("blocked descriptor access");}});
+ const hostileReason={net:1,get reason(){getterCalls++;throw new Error("blocked reason access");}};
+ const inherited=Object.create({net:5,reason:"TAKE"});
  const expected="İşlem kaydı doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
  assert.doesNotThrow(()=>agents.reviewOutcome(hostileNet));
  assert.equal(agents.reviewOutcome(hostileNet),expected);
  assert.equal(agents.reviewOutcome(hostileReason),expected);
+ assert.equal(getterCalls,0);
+ assert.equal(agents.reviewOutcome(inherited),"İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
+ assert.match(agents.reviewOutcome({net:-1,reason:"STOP"}),/Stop-loss/);
 });
  
 test("agent review fails closed for revoked top-level and nested proxies",()=>{
