@@ -3394,6 +3394,6 @@ test("bar normalization uses an indexed loop and preserves latest valid duplicat
   ]);
   assert.deepEqual(bars, [
     {time:0,open:100,high:100,low:100,close:100},
-    {time:300000,open:102,high:103,low:101,close:102.5}
+    {time:300000,open:102,high:103,low:101,close:102.5,volume:undefined,quoteVolume:undefined,bidAskSpreadRate:undefined}
   ]);
 });
