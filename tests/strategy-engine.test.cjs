@@ -3375,3 +3375,25 @@ test("paper book fill rejects overflowing executable quantity totals", () => {
   assert.ok(start >= 0 && end > start);
   assert.match(source.slice(start, end), /Number\.isFinite\(nextFilledNotional\).*Number\.isFinite\(nextFilledQty\)/s);
 });
+
+
+test("bar normalization uses an indexed loop and preserves latest valid duplicate timestamps", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function normalizeBars(");
+  const end = source.indexOf("\n  function ", start + 12);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /for \(let i = 0; i < rows\.length; i\+\+\)/);
+  assert.doesNotMatch(implementation, /\.forEach\(/);
+  const bars = engine.normalizeBars([
+    {time:300000,open:101,high:102,low:100,close:101.5},
+    100,
+    {time:300000,open:102,high:103,low:101,close:102.5},
+    {time:600000,open:100,high:99,low:98,close:100},
+    null
+  ]);
+  assert.deepEqual(bars, [
+    {time:0,open:100,high:100,low:100,close:100},
+    {time:300000,open:102,high:103,low:101,close:102.5}
+  ]);
+});

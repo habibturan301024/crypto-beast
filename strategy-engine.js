@@ -288,7 +288,9 @@
   }
   function normalizeBars(input) {
     const byTime = new Map();
-    (Array.isArray(input) ? input : []).forEach((x, i) => {
+    const rows = Array.isArray(input) ? input : [];
+    for (let i = 0; i < rows.length; i++) {
+      const x = rows[i];
       let bar;
       if (typeof x === "number") {
         if (!Number.isFinite(x) || x <= 0) return;
@@ -307,7 +309,7 @@
       }
       // Duplicate candle timestamps are replaced by the latest valid observation.
       byTime.set(bar.time, bar);
-    });
+    }
     return [...byTime.values()].sort((a,b) => a.time - b.time);
   }
   function simulateBookFill(book, side, requestedNotional, now = Date.now(), minFillRatio = 0.8, referenceTime = null, maxReferenceLagMs = 60000) {
