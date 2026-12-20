@@ -32,12 +32,12 @@
     sorted.sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
     const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-    const deviations = new Array(sorted.length);
-    for (let i = 0; i < sorted.length; i++) deviations[i] = Math.abs(sorted[i] - median);
-    deviations.sort((a, b) => a - b);
-    const madMiddle = Math.floor(deviations.length / 2);
-    const mad = deviations.length % 2 ? deviations[madMiddle] :
-      (deviations[madMiddle - 1] + deviations[madMiddle]) / 2;
+    // Reuse the sorted scratch buffer for absolute deviations instead of allocating a second array.
+    for (let i = 0; i < sorted.length; i++) sorted[i] = Math.abs(sorted[i] - median);
+    sorted.sort((a, b) => a - b);
+    const madMiddle = Math.floor(sorted.length / 2);
+    const mad = sorted.length % 2 ? sorted[madMiddle] :
+      (sorted[madMiddle - 1] + sorted[madMiddle]) / 2;
     const radius = Math.max(0.03, 3 * 1.4826 * mad);
     const lower = median - radius, upper = median + radius;
     let sum = 0;
