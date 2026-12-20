@@ -885,7 +885,7 @@ test("background runner stores compact close-only candle history and migrates ol
   assert.match(runner, /MAX_HISTORY_CANDLES = 1800/);
   assert.match(runner, /MAX_HISTORY_BACKFILLS_PER_RUN = 4/);
   assert.match(runner, /fetchOlderCandles\(kind, symbol, beforeTime\)/);
-  assert.match(runner, /s\.historyBackfillCursor = markets\.length \? \(backfillStart \+ backfillKeys\.size\) % markets\.length : 0/);
+  assert.match(runner, /s\.historyBackfillCursor = marketsToProcess\.length \? \(backfillStart \+ backfillKeys\.size\) % marketsToProcess\.length : 0/);
   assert.match(runner, /backfillKeys\.has\(kind \+ ":" \+ symbol\)/);
   assert.match(runner, /s\.ohlc\[key\] = workingBars/);
   assert.match(runner, /history\.push\(candle\.close\)/);
@@ -956,7 +956,7 @@ test("live ticks manage positions while entry signals wait for 15-minute candle 
 test("background paper market polling runs concurrently without changing risk limits", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(runner, /await Promise\.all\(markets\.map/);
+  assert.match(runner, /await Promise\.all\(marketsToProcess\.map/);
   assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY/);
   assert.match(runner, /DAILY_STOP = 0\.015/);
   assert.doesNotMatch(runner, /MAX_POSITIONS/);

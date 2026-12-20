@@ -15,7 +15,7 @@ const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
 const MAX_STATE_FILE_BYTES = 32 * 1024 * 1024;
-const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MAX_MARKETS_PER_RUN = 8, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -24,7 +24,7 @@ function dayKey(ms = Date.now()) {
 }
 function fresh() {
   return { schemaVersion: 1, mode: "paper-only", status: "waiting", updatedAt: null, lastRunAt: null,
-    spot: 50, futures: 50, initial: 100, positions: [], history: [], auditTrail: [], evidenceStartedAt: new Date().toISOString(), candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, candleInterval: "5m",
+    spot: 50, futures: 50, initial: 100, positions: [], history: [], auditTrail: [], evidenceStartedAt: new Date().toISOString(), candles: {}, ohlc: {}, lastProcessed: {}, lastClosedCandle: {}, marketScanCursor: 0, candleInterval: "5m",
     day: dayKey(), dailyStart: 100, paused: false, errors: [] };
 }
 function loadState(filePath = STATE_PATH) {
@@ -1097,6 +1097,32 @@ async function processFunding(s, errors = []) {
     }
   }));
 }
+function selectMarketBatch(markets, positions = [], cursor = 0, limit = MAX_MARKETS_PER_RUN) {
+  const unique = new Map();
+  for (const market of Array.isArray(markets) ? markets : []) {
+    if (!market || !["spot", "futures"].includes(market.kind) || typeof market.symbol !== "string") continue;
+    unique.set(market.kind + ":" + market.symbol, { kind:market.kind, symbol:market.symbol });
+  }
+  const heldKeys = new Set((Array.isArray(positions) ? positions : [])
+    .filter(p => p && ["spot", "futures"].includes(p.kind) && typeof p.symbol === "string")
+    .map(p => p.kind + ":" + p.symbol));
+  const heldMarkets = [...heldKeys].map(key => {
+    const [kind, symbol] = key.split(":");
+    return unique.get(key) || { kind, symbol };
+  }).sort((a,b) => (a.kind + ":" + a.symbol).localeCompare(b.kind + ":" + b.symbol));
+  const scanMarkets = [...unique.entries()]
+    .filter(([key]) => !heldKeys.has(key))
+    .map(([,market]) => market)
+    .sort((a,b) => (a.kind + ":" + a.symbol).localeCompare(b.kind + ":" + b.symbol));
+  const batchLimit = Number.isInteger(limit) ? Math.max(0, Math.min(MAX_MARKETS_PER_RUN, limit)) : MAX_MARKETS_PER_RUN;
+  const start = scanMarkets.length && Number.isInteger(cursor) && cursor >= 0 ? cursor % scanMarkets.length : 0;
+  const count = Math.min(batchLimit, scanMarkets.length);
+  const selected = [];
+  for (let i = 0; i < count; i++) selected.push(scanMarkets[(start + i) % scanMarkets.length]);
+  return { markets:[...heldMarkets, ...selected], scanMarketCount:scanMarkets.length,
+    selectedScanCount:selected.length, positionMarketCount:heldMarkets.length,
+    cursorStart:start, cursorEnd:scanMarkets.length ? (start + count) % scanMarkets.length : 0 };
+}
 function summarizeClosedHistory(history) {
   if (!Array.isArray(history) || history.length === 0) return {closedTrades:0,winRate:0};
   let closedTrades = 0, wins = 0;
@@ -1108,6 +1134,8 @@ function summarizeClosedHistory(history) {
   return {closedTrades,winRate:closedTrades?wins/closedTrades:0};
 }
 async function main() {
+  const cycleStartedAt = Date.now();
+  const phaseDurationsMs = { discovery:0, funding:0, marketProcessing:0 };
   const s = loadState();
   rollDay(s);
   s.accountingReconciliation = reconcileAccounting(s);
@@ -1144,24 +1172,33 @@ async function main() {
       }
     }
   }
-  const backfillStart = markets.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % markets.length : 0;
+  phaseDurationsMs.discovery = Date.now() - cycleStartedAt;
+  // Rotate bounded scans; every open position remains in the processing set.
+  const scanBatch = selectMarketBatch(markets, s.positions, s.marketScanCursor, MAX_MARKETS_PER_RUN);
+  s.marketScanCursor = scanBatch.cursorEnd;
+  const marketsToProcess = scanBatch.markets;
+  const backfillStart = marketsToProcess.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % marketsToProcess.length : 0;
   const backfillKeys = new Set();
-  for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, markets.length); i++) {
-    const market = markets[(backfillStart + i) % markets.length];
+  for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, marketsToProcess.length); i++) {
+    const market = marketsToProcess[(backfillStart + i) % marketsToProcess.length];
     backfillKeys.add(market.kind + ":" + market.symbol);
   }
-  s.historyBackfillCursor = markets.length ? (backfillStart + backfillKeys.size) % markets.length : 0;
+  s.historyBackfillCursor = marketsToProcess.length ? (backfillStart + backfillKeys.size) % marketsToProcess.length : 0;
   // Refresh mark/funding state first so a liquidation trigger is queued before
   // this run obtains fresh books and processes the next completed candle.
+  const fundingStartedAt = Date.now();
   const fundingErrors = [];
   try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
+  phaseDurationsMs.funding = Date.now() - fundingStartedAt;
   errors.push(...fundingErrors);
-  await Promise.all(markets.map(async ({ kind, symbol }) => {
+  const marketProcessingStartedAt = Date.now();
+  await Promise.all(marketsToProcess.map(async ({ kind, symbol }) => {
     await acquireMarketSlot();
     try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
     catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
     finally { releaseMarketSlot(); }
   }));
+  phaseDurationsMs.marketProcessing = Date.now() - marketProcessingStartedAt;
   errors.push(...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
@@ -1180,13 +1217,19 @@ async function main() {
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
   s.entryGateDiagnostics = summarizeEntryGateDiagnostics(s.strategyLearning);
   const closedHistoryMetrics = summarizeClosedHistory(s.history);
+  s.runDiagnostics = { at:s.lastRunAt, durationMs:Date.now()-cycleStartedAt, phaseDurationsMs,
+    discoveredMarkets:markets.length, availableScanMarkets:scanBatch.scanMarketCount,
+    processedMarkets:marketsToProcess.length, processedScanMarkets:scanBatch.selectedScanCount,
+    alwaysManagedPositionMarkets:scanBatch.positionMarketCount, maxScanMarketsPerRun:MAX_MARKETS_PER_RUN,
+    scanCursorStart:scanBatch.cursorStart, scanCursorEnd:scanBatch.cursorEnd,
+    historyBackfillsScheduled:backfillKeys.size };
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, ...closedHistoryMetrics,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
     riskPause: riskReason(s) };
   assertPersistableState(s.accountingReconciliation, audit);
   saveState(s);
-  console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, errors:s.errors }, null, 2));
+  console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, runDiagnostics:s.runDiagnostics, errors:s.errors }, null, 2));
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices};
+module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
