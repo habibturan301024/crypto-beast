@@ -66,6 +66,8 @@ test("counter-thesis fails closed when finite prices produce an overflowed ratio
  const shortResult=agents.counterThesisAgent(closes,"SHORT");
  assert.equal(shortResult.ok,false);
  assert.match(shortResult.reason,/sayısal olarak hesaplanamadı/);
+ const ordinary=agents.counterThesisAgent(Array.from({length:20},(_,i)=>100+i),"LONG");
+ assert.equal(ordinary.ok,true,"finite ordinary price moves remain eligible for research");
 });
 
 test("counter-thesis fails closed when the price sample is too short", () => {
