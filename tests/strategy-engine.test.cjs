@@ -3126,3 +3126,28 @@ test("cost stress reuses baseline funding events across unchanged-cost scenarios
  assert.equal((implementation.match(/fundingEvents\.map\(/g)||[]).length,1,
   "only non-baseline funding scenarios should allocate adjusted event records");
 });
+
+
+test("risk profile computes rolling return variance in one pass",()=>{
+ const source=require("node:fs").readFileSync(require("node:path).join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function riskProfile(");
+ const end=source.indexOf("\n  function calculatePositionSize",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(implementation,/Welford's online variance/);
+ assert.match(implementation,/squaredDeviationSum \+= delta \* \(value - mean\)/);
+ assert.equal((implementation.match(/Math\.log\(values\[i\] \/ values\[i - 1\]\)/g)||[]).length,1,
+  "each logarithmic return should be calculated once");
+ const closes=Array.from({length:45},(_,i)=>100*Math.exp(Math.sin(i*0.37)*0.012+i*0.0002));
+ for(const endIndex of [21,30,45]){
+  const startIndex=Math.max(0,endIndex-21),returns=[];
+  for(let i=startIndex+1;i<endIndex;i++)returns.push(Math.log(closes[i]/closes[i-1]));
+  const mean=returns.reduce((sum,value)=>sum+value,0)/returns.length;
+  const variance=returns.reduce((sum,value)=>sum+(value-mean)**2,0)/returns.length;
+  const expected=Math.sqrt(variance);
+  const actual=engine.riskProfile(closes,endIndex);
+  assert.equal(actual.ready,true);
+  assert.ok(Math.abs(actual.volatility-expected)<1e-12,
+   `rolling volatility differs at end index ${endIndex}`);
+ }
+});
