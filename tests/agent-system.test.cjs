@@ -592,3 +592,13 @@ test("historical critic rejects accessor-backed optional audit fields",()=>{
  assert.equal(result.samples,0);
  assert.equal(result.ok,true);
 });
+
+test("historical critic rejects accessor-backed strategy and context metadata",()=>{
+ let getterCalls=0;
+ const decision={};Object.defineProperty(decision,"id",{get(){getterCalls++;return "safe-history";}});
+ const context={};Object.defineProperty(context,"entryContext",{get(){getterCalls++;return {};}});
+ const result=agents.criticAgent(decision,[],"spot",context);
+ assert.equal(getterCalls,0);
+ assert.equal(result.ok,false);
+ assert.match(result.reason,/strateji/);
+});
