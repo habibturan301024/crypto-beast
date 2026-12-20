@@ -175,7 +175,13 @@
   const recent=a.slice(-15);
   let gains=0,losses=0;
   for(let i=1;i<recent.length;i++){const d=recent[i]-recent[i-1];if(d>0)gains+=d;else losses-=d;}
+  if(!Number.isFinite(gains)||!Number.isFinite(losses))
+   return {side,trendStrength,volatilityPct,rsi:50,trendBucket:"flat",
+    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const rsi=gains===0&&losses===0?50:losses===0?100:100-100/(1+gains/losses);
+  if(!Number.isFinite(rsi))
+   return {side,trendStrength,volatilityPct,rsi:50,trendBucket:"flat",
+    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   return {side,trendStrength,volatilityPct,rsi,
    trendBucket:Math.abs(trendStrength)<0.0005?"flat":Math.abs(trendStrength)<0.002?"weak":"strong",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",
