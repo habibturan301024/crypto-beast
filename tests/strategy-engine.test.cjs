@@ -1490,6 +1490,19 @@ test("exchange candle parser validates raw OHLC before runner stop/take processi
 });
 
 
+
+test("backtest finalization reuses the known exit candle without rescanning normalized bars", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  assert.match(source, /function finish\(exitRaw, reason, exitBar\)/);
+  assert.match(source, /const exitTime = exitBar\.time/);
+  assert.doesNotMatch(source, /bars\.find\(bar=>bar\.time===exitTime\)/);
+  assert.match(source, /finish\(position\.stop, "stop", bar\)/);
+  assert.match(source, /finish\(position\.take, "take", bar\)/);
+  assert.match(source, /finish\(bar\.close, "time", bar\)/);
+  assert.match(source, /finish\(bars\[bars\.length - 1\]\.close, "data_end", bars\[bars\.length - 1\]\)/);
+});
+
 test("backtest mark-to-market equity includes entry and estimated exit fees", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
