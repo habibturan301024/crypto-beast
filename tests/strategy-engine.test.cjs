@@ -2947,3 +2947,14 @@ test("range and breakout signals scan indexed windows without temporary arrays",
   assert.ok(!breakoutBranch.includes("Math.max(..."));
   assert.ok(!breakoutBranch.includes("Math.min(..."));
 });
+
+
+test("signal readiness guard checks indicator values without allocating an array", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function signalAt(");
+  const end = source.indexOf("function scoreSignalConfidence(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.ok(implementation.includes("if (fast === null || slow === null || pf === null || ps === null || rv === null) return null;"));
+  assert.ok(!implementation.includes("[fast, slow, pf, ps, rv].some("));
+});
