@@ -233,24 +233,48 @@
  }
  function criticAgent(decision,history,kind,context){
   const name="Hata öğrenme ajanı";
-  if(!decision||!decision.id)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
-  // Only closed paper outcomes may influence historical loss research.
-  const all=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false&&Number.isFinite(t.net)&&Number.isFinite(t.returnPct)&&t.returnPct>-1);
-  const outcomes=all.slice(0,30);
-  const avg=outcomes.length?outcomes.reduce((sum,t)=>sum+t.returnPct,0)/outcomes.length:0;
-  if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
+  try{
+   const ownValue=(object,key)=>{
+    if(!object||typeof object!=="object")return undefined;
+    const descriptor=Object.getOwnPropertyDescriptor(object,key);
+    return descriptor&&Object.prototype.hasOwnProperty.call(descriptor,"value")?descriptor.value:undefined;
+   };
+   const strategyId=ownValue(decision,"id");
+   if(!strategyId)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
+   const currentContext=ownValue(context,"entryContext");
+   // Only closed paper outcomes with own data fields may influence historical research.
+   const all=(Array.isArray(history)?history:[]).filter(trade=>{
+    if(!trade||typeof trade!=="object")return false;
+    const row={};
+    for(const key of ["kind","strategyId","positionClosed","net","returnPct","entryContext"]){
+     const value=ownValue(trade,key);
+     if(value!==undefined)row[key]=value;
+    }
+    return row.kind===kind&&row.strategyId===strategyId&&row.positionClosed!==false&&
+     Number.isFinite(row.net)&&Number.isFinite(row.returnPct)&&row.returnPct>-1;
+   }).map(trade=>{
+    const row={};
+    for(const key of ["net","returnPct","entryContext"])row[key]=ownValue(trade,key);
+    return row;
+   });
+   const outcomes=all.slice(0,30);
+   const avg=outcomes.length?outcomes.reduce((sum,trade)=>sum+trade.returnPct,0)/outcomes.length:0;
+   if(!Number.isFinite(avg))return {name,ok:false,ready:false,samples:outcomes.length,
     reason:"Öğrenme geçmişi ortalamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
-  const comparable=outcomes.filter(t=>similarLoss(t.entryContext,context.entryContext));
-  const losses=comparable.filter(t=>t.net<0 || t.returnPct<0);
-  const lossRate=comparable.length?losses.length/comparable.length:0;
-  if(comparable.length>=4 && lossRate>=0.6){
-   return {name:"Hata öğrenme ajanı",ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
-    samples:outcomes.length,similarSamples:comparable.length,similarLosses:losses.length,similarLossRate:lossRate,averageReturn:avg};
+   const comparable=outcomes.filter(trade=>similarLoss(trade.entryContext,currentContext));
+   const losses=comparable.filter(trade=>trade.net<0||trade.returnPct<0);
+   const lossRate=comparable.length?losses.length/comparable.length:0;
+   if(comparable.length>=4&&lossRate>=0.6){
+    return {name,ok:false,reason:"Benzer piyasa koşullarında tekrarlayan zarar örüntüsü bulundu; bu giriş engellendi",
+     samples:outcomes.length,similarSamples:comparable.length,similarLosses:losses.length,similarLossRate:lossRate,averageReturn:avg};
+   }
+   if(outcomes.length<5)return {name,ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length,similarSamples:comparable.length};
+   const ok=avg>0.0005;
+   return {name,ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
+    samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
+  }catch(_){
+   return {name,ok:false,ready:false,samples:0,reason:"Öğrenme geçmişine güvenli erişim sağlanamadı; araştırma onayı reddedildi"};
   }
-  if(outcomes.length<5)return {name:"Hata öğrenme ajanı",ok:true,reason:"Öğrenme için en az 5 kapanmış işlem bekleniyor",samples:outcomes.length,similarSamples:comparable.length};
-  const ok=avg>0.0005;
-  return {name:"Hata öğrenme ajanı",ok,reason:ok?"Stratejinin sanal işlem geçmişi pozitif":"Stratejinin sanal işlem geçmişi negatif",
-   samples:outcomes.length,similarSamples:comparable.length,averageReturn:avg};
  }
 
  function anomalyAgent(bars){
