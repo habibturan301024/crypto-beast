@@ -2994,7 +2994,7 @@ test("strategy learning robust mean reads trade returns directly without mapped 
  assert.ok(!implementation.includes("const deviations = new Array"));
  assert.equal((implementation.match(/new Array\(/g)||[]).length,1);
  assert.ok(implementation.includes("values[i][property]"));
- const robustMean=source.slice(start,end);
+ const calculate=require("node:vm").runInNewContext(implementation+"; robustMean", {});
  const legacy=(values,property=null)=>{
   if(!values.length)return 0;
   const sorted=values.map(value=>property?value[property]:value).sort((a,b)=>a-b);
@@ -3006,13 +3006,11 @@ test("strategy learning robust mean reads trade returns directly without mapped 
   const radius=Math.max(0.03,3*1.4826*mad),lower=median-radius,upper=median+radius;
   return values.reduce((sum,value)=>sum+Math.max(lower,Math.min(upper,property?value[property]:value)),0)/values.length;
  };
- const vm=require("node:vm");
- const sandbox={module:{exports:{}},exports:{}};
- vm.runInNewContext(source.slice(0,0),sandbox);
  const values=[-0.12,-0.03,-0.01,0.01,0.02,0.04,0.8];
  const objects=values.map(returnPct=>({returnPct}));
- assert.ok(robustMean.includes("sorted.sort((a, b) => a - b)"));
- assert.ok(Math.abs(require("../strategy-engine.js").robustMeanForTest?.(values)??legacy(values)-legacy(values))<1e-12);
+ assert.ok(Math.abs(calculate(values)-legacy(values))<1e-12);
+ assert.ok(Math.abs(calculate(objects,"returnPct")-legacy(objects,"returnPct"))<1e-12);
+ assert.equal(calculate([]),0);
  const analyzeStart=source.indexOf("function analyze(");
  const analyzeEnd=source.indexOf("function aggregateWalkForwardMetrics(",analyzeStart);
  const analyze=source.slice(analyzeStart,analyzeEnd);
