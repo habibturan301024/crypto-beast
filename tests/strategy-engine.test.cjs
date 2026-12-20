@@ -527,7 +527,7 @@ test("backtest sorts and validates funding events before settlement",()=>{
  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
  assert.match(source,/const orderedFundingEvents = normalizeFundingEvents\(fundingEvents\)/);
  assert.match(source,/function normalizeFundingEvents\(input\)[\s\S]*conflicts\.add\(event\.time\)[\s\S]*byTime\.delete\(time\)/);
- assert.match(source,/let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
+ assert.match(source,/let grossWin = 0, grossLoss = 0, wins = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
  assert.match(source,/while \(fundingCursor < orderedFundingEvents\.length &&[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time \+ CANDLE_MS_FOR_TEST\)/);
  assert.match(source,/fundingCursor = 0;[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time/);
  assert.doesNotMatch(source,/for \(const event of orderedFundingEvents\)/);
@@ -1447,7 +1447,7 @@ test("background runner persists OHLC candles and applies time-exit re-entry coo
 test("strategy backtest mirrors the runner's same and next candle re-entry cooldown", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity/);
+  assert.match(source, /let grossWin = 0, grossLoss = 0, wins = 0, lastClosedAt = -Infinity/);
   assert.match(source, /lastClosedAt = exitTime/);
   assert.match(source, /bar\.time - lastClosedAt > CANDLE_MS_FOR_TEST/);
 });
@@ -3150,7 +3150,7 @@ test("backtest advances sorted funding settlements with a monotonic cursor",()=>
  const end=source.indexOf("function costStressTest(",start);
  assert.ok(start>=0&&end>start);
  const implementation=source.slice(start,end);
- assert.match(implementation,/let grossWin = 0, grossLoss = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
+ assert.match(implementation,/let grossWin = 0, grossLoss = 0, wins = 0, lastClosedAt = -Infinity, fundingCursor = 0/);
  assert.match(implementation,/while \(fundingCursor < orderedFundingEvents\.length &&[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time \+ CANDLE_MS_FOR_TEST\)/);
  assert.match(implementation,/fundingCursor = 0;[\s\S]*orderedFundingEvents\[fundingCursor\]\.time <= bar\.time/);
  assert.doesNotMatch(implementation,/for \(const event of orderedFundingEvents\)/);
