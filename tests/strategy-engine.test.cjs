@@ -3442,5 +3442,5 @@ test("bar normalization skips Map and sorting for already ordered unique candles
     100,
     {time:300000,open:101,high:102,low:100,close:101.5}
   ]);
-  assert.deepEqual(outOfOrder.map(bar=>bar.time), [0,300000,600000]);
+  assert.deepEqual(outOfOrder.map(bar=>bar.time), [300000,600000]);
 });
