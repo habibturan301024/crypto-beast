@@ -121,7 +121,7 @@
     return {qty,notional,riskCash,stopLossCash,estimatedCostsCash,riskBudgetCash,remainingRisk,roundTripCostRate};
   }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
-    if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
+    if (!position || position.kind !== "futures" || (position.side !== "LONG" && position.side !== "SHORT") ||
         !Number.isFinite(position.qty) || !Number.isFinite(position.entry) ||
         !Number.isFinite(position.notional) || !Number.isFinite(position.margin) ||
         !Number.isFinite(feeRate) || !Number.isFinite(maintenanceRate) ||
@@ -137,7 +137,7 @@
     return Number.isFinite(price) && price > 0 ? price : null;
   }
   function fundingPayment(position, markPrice, fundingRate) {
-    if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
+    if (!position || position.kind !== "futures" || (position.side !== "LONG" && position.side !== "SHORT") ||
         !Number.isFinite(position.qty) || position.qty <= 0 ||
         !Number.isFinite(markPrice) || markPrice <= 0 || !Number.isFinite(fundingRate)) return 0;
     const payment = position.qty * markPrice * fundingRate * (position.side === "LONG" ? 1 : -1);
@@ -145,7 +145,7 @@
     return payment;
   }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
-    if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
+    if (!position || position.kind !== "futures" || (position.side !== "LONG" && position.side !== "SHORT") ||
         !Number.isFinite(position.qty) || !Number.isFinite(position.entry) ||
         !Number.isFinite(position.notional) || !Number.isFinite(position.margin) ||
         !Number.isFinite(markPrice) || !Number.isFinite(feeRate) || !Number.isFinite(maintenanceRate) ||
