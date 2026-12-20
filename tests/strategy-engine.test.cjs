@@ -3032,3 +3032,17 @@ test("strategy candidates reuse one prepared training candle index for loss patt
  assert.ok(analyze.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample, trainingPatternContext)"));
  assert.ok(!analyze.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample);"));
 });
+
+
+test("strategy ranking collects blocked loss patterns without per-candidate filter arrays",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function analyze(");
+ const end=source.indexOf("function aggregateWalkForwardMetrics(",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ assert.ok(implementation.includes("const blockedPatterns = [];"));
+ assert.ok(implementation.includes("for (const pattern of historicalPatterns)"));
+ assert.ok(implementation.includes("if (pattern.blocked) blockedPatterns.push(pattern);"));
+ assert.ok(implementation.includes("patterns:historicalPatterns, blockedPatterns"));
+ assert.ok(!implementation.includes("historicalPatterns.filter(x=>x.blocked)"));
+});
