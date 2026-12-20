@@ -1153,7 +1153,7 @@ test("strategy learner consumes only matching attributed paper outcomes after en
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
   assert.match(source, /function analyze\(input, kind, tradeHistory = \[\], fundingEvents = \[\], costOptions = \{\}, targetSymbol = null\)/);
   assert.match(source, /trade\.strategyId !== strategyId/);
-  assert.match(source, /indexRecentUniqueOutcomes\(tradeHistory, kind, targetSymbol\)/);\n  assert.match(source, /learningOutcomesByStrategy\.get\(cfg\.id\) \|\| \[\]/);
+  assert.match(source, /indexRecentUniqueOutcomes\(tradeHistory, kind, targetSymbol\)/);  assert.match(source, /learningOutcomesByStrategy\.get\(cfg\.id\) \|\| \[\]/);
   assert.match(source, /outcomes\.length >= 5/);
   assert.match(source, /learningAvgReturn > 0/);
   assert.match(app, /strategyId:p\.strategyId\|\|null,notional:p\.notional,qty:p\.qty/);
