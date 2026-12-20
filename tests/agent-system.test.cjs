@@ -465,6 +465,14 @@ test("agent review fails closed when untrusted input getters throw",()=>{
  assert.equal(result.agents[0].name,"Girdi doğrulayıcı");
  assert.equal(result.total,result.agents.length);
  assert.match(result.reason,/güvenli erişim/);
+ const nestedHostile={decision:new Proxy({}, {get(_target,key){
+  if(key==="side")throw new Error("blocked nested side access");
+  return undefined;
+ }}),context:{}};
+ assert.doesNotThrow(()=>agents.review(nestedHostile));
+ const nestedResult=agents.review(nestedHostile);
+ assert.equal(nestedResult.allowed,false);
+ assert.equal(nestedResult.agents[0].name,"Girdi doğrulayıcı");
 });
 
 test("trade outcome review fails closed when record getters throw",()=>{
