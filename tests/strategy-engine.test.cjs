@@ -3014,3 +3014,21 @@ test("strategy research reuses one training-window array across candidate evalua
  assert.ok(!implementation.includes("backtest(sample.slice(0, split)"));
  assert.ok(!implementation.includes("buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split)"));
 });
+
+
+test("strategy candidates reuse one prepared training candle index for loss patterns",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function buildLossPatterns(");
+ const end=source.indexOf("function historicalLossResearch(",start);
+ assert.ok(start>=0&&end>start);
+ const builder=source.slice(start,end);
+ assert.ok(builder.includes("prepared && prepared.bars === bars"));
+ assert.ok(builder.includes("prepared.indexByTime"));
+ const analyzeStart=source.indexOf("function analyze(");
+ const analyzeEnd=source.indexOf("function aggregateWalkForwardMetrics(",analyzeStart);
+ const analyze=source.slice(analyzeStart,analyzeEnd);
+ assert.equal((analyze.match(/new Map\(trainingSample\.map\(\(bar, index\) => \[bar\.time, index\]\)\)/g)||[]).length,1);
+ assert.ok(analyze.includes("const trainingPatternContext = { bars:trainingSample, indexByTime:trainingIndexByTime };"));
+ assert.ok(analyze.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample, trainingPatternContext)"));
+ assert.ok(!analyze.includes("buildLossPatterns(trainingStats.tradeDetails, trainingSample);"));
+});
