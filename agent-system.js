@@ -133,6 +133,8 @@
     maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:1);
   }
   const profitFactor=losses>0?wins/losses:wins>0?Infinity:0;
+  if(losses>0&&!Number.isFinite(profitFactor))return {name,ok:false,ready:false,samples:rows.length,
+    reason:"Performans kâr faktörü hesaplamasında sayısal taşma oluştu; araştırma onayı reddedildi"};
   const passed=net>0&&profitFactor>=1.1&&maxDrawdown<=0.05;
   return {name,ok:passed,ready:true,samples:rows.length,net,profitFactor,maxDrawdown,
     reason:passed?"Son paper işlemlerinde net sonuç, kâr faktörü ve düşüş eşiği uygun":
