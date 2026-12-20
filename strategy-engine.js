@@ -187,13 +187,16 @@
     if (cfg.mode === "range") {
       // Mean-reversion candidates are eligible only in a range regime known at this candle.
       if (classifyMarketRegimeRange(a, end) !== "range") return null;
-      const window = a.slice(Math.max(0, end - cfg.rangeWindow), end);
-      if (window.length < cfg.rangeWindow) return null;
-      const mean = window.reduce((sum,value)=>sum+value,0)/window.length;
-      const variance = window.reduce((sum,value)=>sum+(value-mean)**2,0)/window.length;
-      const deviation = Math.sqrt(variance);
+      const windowStart = Math.max(0, end - cfg.rangeWindow);
+      if (end - windowStart < cfg.rangeWindow) return null;
+      let sum = 0;
+      for (let index = windowStart; index < end; index++) sum += a[index];
+      const mean = sum / cfg.rangeWindow;
+      let squaredDeviationSum = 0;
+      for (let index = windowStart; index < end; index++) squaredDeviationSum += (a[index] - mean) ** 2;
+      const deviation = Math.sqrt(squaredDeviationSum / cfg.rangeWindow);
       if (!(deviation > 0) || !Number.isFinite(deviation)) return null;
-      const zScore = (window[window.length-1]-mean)/deviation;
+      const zScore = (a[end - 1] - mean) / deviation;
       if (zScore <= -cfg.entryZ && rv <= cfg.longRsiMax) return "LONG";
       if (kind === "futures" && zScore >= cfg.entryZ && rv >= cfg.shortRsiMin) return "SHORT";
       return null;
@@ -201,9 +204,14 @@
     if (cfg.mode === "breakout") {
       // A volatility expansion may break out of a prior range; the breakout candle is excluded from regime/window estimates.
       if (classifyMarketRegimeRange(a, i) !== "range") return null;
-      const window=a.slice(Math.max(0, i - cfg.rangeWindow), i);
-      if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
-      const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=a[i];
+      const windowStart = Math.max(0, i - cfg.rangeWindow);
+      if (i - windowStart < cfg.rangeWindow || !Number.isFinite(cfg.breakoutPct) || cfg.breakoutPct <= 0) return null;
+      let priorHigh = -Infinity, priorLow = Infinity;
+      for (let index = windowStart; index < i; index++) {
+        if (a[index] > priorHigh) priorHigh = a[index];
+        if (a[index] < priorLow) priorLow = a[index];
+      }
+      const current = a[i];
       if(current>priorHigh*(1+cfg.breakoutPct)&&rv>=cfg.longRsiMin&&rv<=cfg.longRsiMax)return "LONG";
       if(kind==="futures"&&current<priorLow*(1-cfg.breakoutPct)&&rv>=cfg.shortRsiMin&&rv<=cfg.shortRsiMax)return "SHORT";
       return null;
