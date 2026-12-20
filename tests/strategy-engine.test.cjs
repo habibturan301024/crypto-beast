@@ -2827,3 +2827,16 @@ test("strategy outcome summary retains valid total-loss returns at minus 100 per
   assert.equal(summary.compoundedReturn, -1);
   assert.equal(summary.maxDrawdown, 1);
 });
+
+test("strategy learning selects the newest 20 unique outcomes without sorting full history", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function recentUniqueOutcomes(");
+  const end = source.indexOf("\\n  function analyze(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /latestByKey = new Map\\(\\)/);
+  assert.match(implementation, /recent\\.length > 20/);
+  assert.doesNotMatch(implementation, /\\.sort\\(/);
+  assert.match(source, /recentUniqueOutcomes\\(tradeHistory, kind, cfg\\.id, targetSymbol\\)/);
+});
