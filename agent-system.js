@@ -163,15 +163,22 @@
    validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
  }
  function riskAgent(profile,context){
-  if(!context.feedFresh)return {name:"Risk koruyucusu",ok:false,reason:"Canlı fiyat akışı güncel değil"};
-  if(context.dailyStopped)return {name:"Risk koruyucusu",ok:false,reason:"Günlük risk sınırı devrede"};
-  if(context.sameMarketPosition)return {name:"Risk koruyucusu",ok:false,reason:"Aynı coin ve piyasa türünde zaten açık sanal pozisyon var"};
-  if(!profile||profile.tooVolatile)return {name:"Risk koruyucusu",ok:false,reason:"Volatilite riski yüksek"};
-  if(context.openRiskPct!==undefined||context.maxOpenRiskPct!==undefined){
-   if(!Number.isFinite(context.openRiskPct)||!Number.isFinite(context.maxOpenRiskPct)||context.openRiskPct<0||context.maxOpenRiskPct<=0||context.openRiskPct>=context.maxOpenRiskPct)
-    return {name:"Risk koruyucusu",ok:false,reason:"Toplam açık risk bütçesi geçersiz veya dolu"};
+  const name="Risk koruyucusu";
+  try{
+   if(!context||typeof context!=="object")
+    return {name,ok:false,reason:"Risk girdisine güvenli erişim sağlanamadı"};
+   if(!context.feedFresh)return {name,ok:false,reason:"Canlı fiyat akışı güncel değil"};
+   if(context.dailyStopped)return {name,ok:false,reason:"Günlük risk sınırı devrede"};
+   if(context.sameMarketPosition)return {name,ok:false,reason:"Aynı coin ve piyasa türünde zaten açık sanal pozisyon var"};
+   if(!profile||profile.tooVolatile)return {name,ok:false,reason:"Volatilite riski yüksek"};
+   if(context.openRiskPct!==undefined||context.maxOpenRiskPct!==undefined){
+    if(!Number.isFinite(context.openRiskPct)||!Number.isFinite(context.maxOpenRiskPct)||context.openRiskPct<0||context.maxOpenRiskPct<=0||context.openRiskPct>=context.maxOpenRiskPct)
+     return {name,ok:false,reason:"Toplam açık risk bütçesi geçersiz veya dolu"};
+   }
+   return {name,ok:true,reason:"Akış, volatilite ve pozisyon riski uygun"};
+  }catch(_){
+   return {name,ok:false,reason:"Risk girdisine güvenli erişim sağlanamadı"};
   }
-  return {name:"Risk koruyucusu",ok:true,reason:"Akış, volatilite ve pozisyon riski uygun"};
  }
  function captureContext(closes,side,profile){
   const a=Array.isArray(closes)?closes:[];
