@@ -411,6 +411,8 @@ test("risk profile scans its bounded trailing window without temporary arrays", 
   const implementation = source.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.match(implementation, /const start = Math\.max\(0, end - 21\)/);
+  assert.equal((implementation.match(/for \(let i = start; i < end; i\+\+\)/g) || []).length, 1,
+    "price validation and volatility accumulation should share one window pass");
   assert.doesNotMatch(implementation, /values\.slice\(-21\)|const returns = \[\]|returns\.map\(/);
   const closes = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
   const profile = engine.riskProfile(closes);
