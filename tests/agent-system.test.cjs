@@ -878,10 +878,10 @@ test("market regime validates direction and prices with allocation-free scalar c
  assert.ok(implementation.includes('(side!=="LONG"&&side!=="SHORT")'));
  assert.ok(implementation.includes("for(let i=0;i<closes.length;i++)"));
  const closes=Array.from({length:100},(_,i)=>100+i*0.2);
- assert.equal(agents.regimeAgent(closes,"LONG").ok,true);
- assert.equal(agents.regimeAgent(closes,"SHORT").ok,false);
- assert.equal(agents.regimeAgent(closes,"SIDEWAYS").ok,false);
+ assert.equal(agents.review({decision:{side:"LONG"},closes}).agents.find(agent=>agent.name==="Piyasa rejimi").ok,true);
+ assert.equal(agents.review({decision:{side:"SHORT"},closes}).agents.find(agent=>agent.name==="Piyasa rejimi").ok,false);
+ assert.equal(agents.review({decision:{side:"SIDEWAYS"},closes}).agents.find(agent=>agent.name==="Piyasa rejimi").ok,false);
  const malformed=closes.slice();
  malformed[0]=0;
- assert.equal(agents.regimeAgent(malformed,"LONG").ok,false);
+ assert.equal(agents.review({decision:{side:"LONG"},closes:malformed}).agents.find(agent=>agent.name==="Piyasa rejimi").ok,false);
 });
