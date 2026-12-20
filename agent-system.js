@@ -105,7 +105,7 @@
      !Number.isFinite(book.requestLatencyMs)||book.requestLatencyMs<0||book.requestLatencyMs>5000)
    return {name,ok:false,reason:"Emir defteri eski, veri RTT 5 saniyeyi aşıyor veya spread %0,2 sınırını geçiyor",
     snapshotAgeMs:ageMs,spreadPct:book.spreadPct,requestLatencyMs:book.requestLatencyMs};
-  if(!executionFill||executionFill.accepted!==true||!Number.isFinite(executionFill.fillRatio)||executionFill.fillRatio<0.8)
+  if(!executionFill||executionFill.accepted!==true||!Number.isFinite(executionFill.fillRatio)||executionFill.fillRatio<0.8||executionFill.fillRatio>1)
    return {name,ok:false,reason:"Simüle edilen yürütme en az %80 dolum eşiğini geçemedi",
     fillRatio:executionFill&&executionFill.fillRatio};
   return {name,ok:true,reason:"Emir defteri derinliği ve kısmi dolum eşiği uygun",
