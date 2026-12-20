@@ -264,7 +264,14 @@
    reason:ok?"Yüksek korelasyonlu aynı yönlü açık risk sınır içinde":"Yüksek korelasyonlu aynı yönlü pozisyon riski sınırı dolu"};
  }
  function review(input){
-  const {decision,closes,kind,history,profile,context={}}=input||{};
+  let decision,closes,kind,history,profile,context={};
+  try{
+   ({decision,closes,kind,history,profile,context={}}=input||{});
+  }catch(_){
+   const reason="Girdi doğrulanamadı; alanlara güvenli erişim sağlanamadı.";
+   const failed={name:"Girdi doğrulayıcı",ok:false,reason};
+   return {allowed:false,agents:[failed],approved:0,total:1,reason:failed.name+": "+reason};
+  }
   const agents=[
    scanCandidate(closes,decision&&decision.side,context.marketQuality),
    crossExchangeAgent(context.marketQuality),
