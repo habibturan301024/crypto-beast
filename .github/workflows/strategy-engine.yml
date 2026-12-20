@@ -1,5 +1,6 @@
 name: Strategy engine tests
 on:
+  workflow_dispatch:
   push:
     paths:
       - "strategy-engine.js"
