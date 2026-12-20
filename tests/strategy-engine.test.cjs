@@ -552,12 +552,18 @@ test("position sizing validates scalar inputs without allocating a temporary arr
   assert.ok(start >= 0 && end > start);
   assert.doesNotMatch(implementation, /const values = \[equity,balance,price,stopPct/);
   assert.doesNotMatch(implementation, /values\.some\(/);
+  assert.doesNotMatch(implementation, /\]\s*\.every\(Number\.isFinite\)/,
+    "computed risk outputs should be checked without allocating an array");
   const base = {equity:1000,balance:1000,price:100,stopPct:0.01};
   for (const key of ["equity","balance","price","stopPct","openRiskCash","riskFraction",
     "maxOpenRiskFraction","walletCapFraction","roundTripCostRate","minNotional"]) {
     assert.equal(engine.calculatePositionSize({...base,[key]:NaN}), null, key);
   }
   assert.ok(engine.calculatePositionSize(base));
+  assert.equal(engine.calculatePositionSize({
+    equity:Number.MAX_VALUE,balance:Number.MAX_VALUE,price:1,stopPct:0.5,
+    riskFraction:1,maxOpenRiskFraction:1,walletCapFraction:1
+  }), null, "overflowed derived risk values must still fail closed");
 });
 
 test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
