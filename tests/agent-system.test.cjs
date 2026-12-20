@@ -437,3 +437,12 @@ test("anomaly agent rejects overflowed volume and range ratios",()=>{
  const ordinary=Array.from({length:25},()=>({open:100,high:101,low:99,close:100,volume:1000}));
  assert.equal(agents.anomalyAgent(ordinary).ok,true);
 });
+
+test("trade outcome review ignores untrusted coercible reason and net fields",()=>{
+ const hostile={toString(){throw new Error("unexpected coercion")},valueOf(){throw new Error("unexpected coercion")}};
+ assert.doesNotThrow(()=>agents.reviewOutcome({reason:Symbol("bad"),net:hostile}));
+ assert.equal(agents.reviewOutcome({reason:Symbol("bad"),net:hostile}),
+  "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.");
+ assert.match(agents.reviewOutcome({reason:"STOP triggered",net:-1}),/Stop-loss/);
+ assert.match(agents.reviewOutcome({reason:"",net:-1}),/Zarar/);
+});
