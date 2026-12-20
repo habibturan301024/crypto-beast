@@ -3065,3 +3065,24 @@ test("strategy ranking collects blocked loss patterns without per-candidate filt
  assert.ok(implementation.includes("patterns:historicalPatterns, blockedPatterns"));
  assert.ok(!implementation.includes("historicalPatterns.filter(x=>x.blocked)"));
 });
+
+
+test("walk-forward fold reuses one funding-event filter across strategy candidates",()=>{
+ const source=require("node:fs").readFileSync(require("node:path).join(__dirname,"../strategy-engine.js"),"utf8");
+ const start=source.indexOf("function walkForwardResearch(");
+ const end=source.indexOf("root.CryptoBeastStrategy",start);
+ assert.ok(start>=0&&end>start);
+ const implementation=source.slice(start,end);
+ const foldStart=implementation.indexOf("for (let testStart=trainSize;");
+ const rankedStart=implementation.indexOf("const ranked = CONFIGS.map(cfg => {",foldStart);
+ const validationStart=implementation.indexOf("const testStartTime=",rankedStart);
+ assert.ok(foldStart>=0&&rankedStart>foldStart&&validationStart>rankedStart);
+ const foldSetup=implementation.slice(foldStart,rankedStart);
+ const candidateLoop=implementation.slice(rankedStart,validationStart);
+ assert.equal((foldSetup.match(/availableFunding\.filter\(/g)||[]).length,1,
+  "funding events should be filtered once per fold");
+ assert.ok(foldSetup.includes("const trainFunding=availableFunding.filter("));
+ assert.ok(candidateLoop.includes("backtest(training,cfg,kind,cfg.slow+16,trainFunding,trainingCostOptions)"));
+ assert.ok(!candidateLoop.includes("fundingEvents).filter("));
+ assert.ok(!candidateLoop.includes("availableFunding.filter("));
+});
