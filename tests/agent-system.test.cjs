@@ -698,3 +698,31 @@ test("counter-thesis scans the trailing twelve moves without allocating a slice"
   assert.ok(Math.abs(actual.adverseMagnitudeRatio-(totalMagnitude?adverseMagnitude/totalMagnitude:0))<1e-12);
  }
 });
+
+
+test("OHLCV anomaly analysis reuses one indexed scratch buffer for rolling medians",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function anomalyAgent(");
+ const end=source.indexOf("function portfolioRiskAgent(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!implementation.includes(".slice("));
+ assert.ok(!implementation.includes(".map("));
+ assert.ok(!implementation.includes(".some("));
+ assert.equal((implementation.match(/new Array\(24\)/g)||[]).length,1);
+ const bars=Array.from({length:40},(_,i)=>({
+  open:100,high:100.4+(i%5)*0.1,low:99.6-(i%3)*0.1,
+  close:100+(i%2)*0.1,volume:80+(i%7)*9,time:i
+ }));
+ bars[39]={open:100,high:103,low:97,close:100,volume:900,time:39};
+ const actual=agents.anomalyAgent(bars);
+ const sample=bars.slice(-25);
+ const medianVolume=sample.slice(0,24).map(b=>b.volume).sort((a,b)=>a-b)[12];
+ const medianRange=sample.slice(0,24).map(b=>(b.high-b.low)/b.close).sort((a,b)=>a-b)[12];
+ assert.ok(Math.abs(actual.volumeRatio-sample[24].volume/medianVolume)<1e-12);
+ assert.ok(Math.abs(actual.rangeRatio-(((sample[24].high-sample[24].low)/sample[24].close)/medianRange))<1e-12);
+ const invalid=bars.slice();invalid[invalid.length-1].close=0;
+ assert.equal(agents.anomalyAgent(invalid).ok,false);
+});
