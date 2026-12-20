@@ -410,7 +410,7 @@ test("risk profile scans its bounded trailing window without temporary arrays", 
   const end = source.indexOf("\n  function calculatePositionSize", start);
   const implementation = source.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(implementation, /const start = Math\.max\(0, values\.length - 21\)/);
+  assert.match(implementation, /const start = Math\.max\(0, end - 21\)/);
   assert.doesNotMatch(implementation, /values\.slice\(-21\)|const returns = \[\]|returns\.map\(/);
   const closes = Array.from({length: 30}, (_, i) => 100 + Math.sin(i) * 0.05);
   const profile = engine.riskProfile(closes);
@@ -538,7 +538,7 @@ test("backtest trade regime labels are derived from candles before entry", () =>
   const result=engine.backtest(bars,engine.configs[0],"futures");
   assert.ok(result.tradeDetails.every(t=>["bull_trend","bear_trend","range"].includes(t.regime)));
   const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../strategy-engine.js"),"utf8");
-  assert.match(source,/classifyMarketRegime\(knownCloses\)/);
+  assert.match(source,/classifyMarketRegimeRange\(closes, i\)/);
   assert.match(source,/regimePerformance\.ready && regimePerformance\.passed/);
 });
 test("position sizing validates scalar inputs without allocating a temporary array", () => {
