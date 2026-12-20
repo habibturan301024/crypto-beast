@@ -183,7 +183,7 @@
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
     if (cfg.mode === "range") {
       // Mean-reversion candidates are eligible only in a range regime known at this candle.
-      if (classifyMarketRegime(a.slice(0, end)) !== "range") return null;
+      if (classifyMarketRegimeRange(a, end) !== "range") return null;
       const window = a.slice(Math.max(0, end - cfg.rangeWindow), end);
       if (window.length < cfg.rangeWindow) return null;
       const mean = window.reduce((sum,value)=>sum+value,0)/window.length;
@@ -197,7 +197,7 @@
     }
     if (cfg.mode === "breakout") {
       // A volatility expansion may break out of a prior range; the breakout candle is excluded from regime/window estimates.
-      if (classifyMarketRegime(a.slice(0, i)) !== "range") return null;
+      if (classifyMarketRegimeRange(a, i) !== "range") return null;
       const window=a.slice(Math.max(0, i - cfg.rangeWindow), i);
       if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
       const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=a[i];
@@ -301,13 +301,29 @@
       requestedNotional,filledNotional,filledQty,fillRatio,cancelledNotional:Math.max(0,requestedNotional-filledNotional),
       averagePrice,midPrice,spreadPct,impactRate,levelsUsed,snapshotAgeMs:ageMs};
   }
-  function classifyMarketRegime(closes) {
-    if (!Array.isArray(closes) || closes.length < 60 ||
-        closes.slice(-100).some(value => !Number.isFinite(value) || value <= 0)) return "unknown";
-    const fast = ema(closes.slice(-80),20), slow = ema(closes.slice(-100),50);
+  function emaWindow(a, start, end, n) {
+    if (end - start < n) return null;
+    const k = 2 / (n + 1);
+    let seedSum = 0;
+    for (let i = start; i < start + n; i++) seedSum += a[i];
+    let value = seedSum / n;
+    for (let i = start + n; i < end; i++) value = a[i] * k + value * (1 - k);
+    return value;
+  }
+  function classifyMarketRegimeRange(closes, end = Array.isArray(closes) ? closes.length : 0) {
+    if (!Array.isArray(closes) || !Number.isInteger(end) || end < 60 || end > closes.length) return "unknown";
+    const validationStart = Math.max(0, end - 100);
+    for (let i = validationStart; i < end; i++) {
+      if (!Number.isFinite(closes[i]) || closes[i] <= 0) return "unknown";
+    }
+    const fast = emaWindow(closes, Math.max(0, end - 80), end, 20);
+    const slow = emaWindow(closes, validationStart, end, 50);
     if (!Number.isFinite(fast) || !Number.isFinite(slow) || slow <= 0) return "unknown";
-    const spread = (fast-slow)/slow;
+    const spread = (fast - slow) / slow;
     return spread > 0.0005 ? "bull_trend" : spread < -0.0005 ? "bear_trend" : "range";
+  }
+  function classifyMarketRegime(closes) {
+    return classifyMarketRegimeRange(closes);
   }
   function isRegimeStable(closes) {
     if (!Array.isArray(closes) || closes.length < 61) return false;
