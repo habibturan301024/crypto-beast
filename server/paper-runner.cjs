@@ -101,6 +101,8 @@ function saveState(state, filePath = STATE_PATH) {
   try {
     fs.writeFileSync(temporary, snapshot, { flag: "wx", mode: 0o600 });
     temporaryCreated = true;
+    // Reassert restrictive permissions explicitly before publishing the snapshot.
+    fs.chmodSync(temporary, 0o600);
     fs.renameSync(temporary, target);
   } catch (error) {
     if (temporaryCreated) {
