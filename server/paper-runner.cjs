@@ -1086,8 +1086,14 @@ async function processFunding(s, errors = []) {
   }));
 }
 function summarizeClosedHistory(history) {
-  const closed=Array.isArray(history)?history.filter(trade=>trade&&trade.positionClosed===true):[];
-  return {closedTrades:closed.length,winRate:closed.length?closed.filter(trade=>Number.isFinite(trade.net)&&trade.net>0).length/closed.length:0};
+  if (!Array.isArray(history) || history.length === 0) return {closedTrades:0,winRate:0};
+  let closedTrades = 0, wins = 0;
+  for (const trade of history) {
+    if (!trade || trade.positionClosed !== true) continue;
+    closedTrades++;
+    if (Number.isFinite(trade.net) && trade.net > 0) wins++;
+  }
+  return {closedTrades,winRate:closedTrades?wins/closedTrades:0};
 }
 async function main() {
   const s = loadState();
