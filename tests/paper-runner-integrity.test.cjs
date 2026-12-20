@@ -823,3 +823,21 @@ test("state loader rejects malformed persisted pause flags instead of treating t
     fs.rmSync(directory, {recursive:true, force:true});
   }
 });
+
+test("state loader rejects symbolic-link state paths without reading their targets", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "crypto-beast-state-symlink-"));
+  const file = path.join(directory, "state.json");
+  const target = path.join(directory, "external.json");
+  try {
+    fs.writeFileSync(target, JSON.stringify(Paper.fresh()));
+    fs.symlinkSync(target, file);
+    assert.throws(() => Paper.loadState(file), /regular file.*symbolic link/i);
+    assert.equal(fs.readFileSync(target, "utf8"), JSON.stringify(Paper.fresh()));
+  } finally {
+    fs.rmSync(directory, {recursive:true, force:true});
+  }
+});
+
