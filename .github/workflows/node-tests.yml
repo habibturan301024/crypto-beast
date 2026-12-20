@@ -1,6 +1,7 @@
 name: Node.js regression tests
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, crypto-beast-2.0-foundation]
   pull_request:
