@@ -149,19 +149,27 @@
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
   try{
-  if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
-  if(decision.fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
-  const trades=decision.trades,pf=decision.profitFactor,dd=decision.maxDrawdown;
-  const net=decision.netReturn,sample=decision.sampleSize,validation=decision.validationSize;
-  if(decision.qualityPass!==true)return {name,ok:false,reason:"Bağımsız doğrulama kalite eşiğini geçmedi"};
-  if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
-  if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
-  if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
-  if(!Number.isFinite(net)||net<=0.001)return {name,ok:false,reason:"Masraf sonrası doğrulama getirisi anlamlı pozitif değil"};
-  if(!Number.isFinite(sample)||sample<1200||!Number.isFinite(validation)||validation<100)
-   return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
-  return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
-   validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
+   if(!decision||typeof decision!=="object")return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
+   const fields=["ready","fallback","qualityPass","trades","profitFactor","maxDrawdown","netReturn","sampleSize","validationSize"];
+   const evidence={};
+   for(const field of fields){
+    const descriptor=Object.getOwnPropertyDescriptor(decision,field);
+    if(!descriptor||!Object.prototype.hasOwnProperty.call(descriptor,"value"))
+     return {name,ok:false,reason:"Bağımsız denetim kanıtı kendi veri alanlarından oluşmuyor"};
+    evidence[field]=descriptor.value;
+   }
+   const {ready,fallback,qualityPass,trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation}=evidence;
+   if(ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
+   if(fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
+   if(qualityPass!==true)return {name,ok:false,reason:"Bağımsız doğrulama kalite eşiğini geçmedi"};
+   if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
+   if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
+   if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
+   if(!Number.isFinite(net)||net<=0.001)return {name,ok:false,reason:"Masraf sonrası doğrulama getirisi anlamlı pozitif değil"};
+   if(!Number.isFinite(sample)||sample<1200||!Number.isFinite(validation)||validation<100)
+    return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
+   return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
+    validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
   }catch{
    return {name,ok:false,reason:"Bağımsız denetim girdisine güvenli erişim sağlanamadı"};
   }
