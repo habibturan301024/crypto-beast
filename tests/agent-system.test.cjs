@@ -993,3 +993,15 @@ test("historical critic rejects missing or empty market kind instead of matching
  const valid=agents.criticAgent(decision,history.map(row=>({...row,kind:"spot"})),"spot",{entryContext});
  assert.equal(valid.samples,5);
 });
+
+
+test("historical critic rejects whitespace-only market kind",()=>{
+ const decision={id:"whitespace-kind"};
+ const entryContext={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const history=Array.from({length:5},()=>({kind:"spot",strategyId:decision.id,net:1,returnPct:0.01,entryContext}));
+ const result=agents.criticAgent(decision,history,"   ",{entryContext});
+ assert.equal(result.ok,false);
+ assert.equal(result.ready,false);
+ assert.equal(result.samples,0);
+ assert.match(result.reason,/geçerli piyasa türü/);
+});
