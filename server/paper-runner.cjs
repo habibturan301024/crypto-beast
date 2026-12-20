@@ -29,6 +29,10 @@ function fresh() {
 function loadState(filePath = STATE_PATH) {
   let raw;
   try {
+    const fileStat = fs.lstatSync(filePath);
+    if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
+      throw new Error("Paper state path must be a regular file, not a symbolic link or special file");
+    }
     raw = fs.readFileSync(filePath, "utf8");
   } catch (error) {
     if (error && error.code === "ENOENT") return fresh();
