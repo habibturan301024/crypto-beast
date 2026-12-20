@@ -1016,3 +1016,14 @@ test("historical critic normalizes surrounding whitespace in market kind",()=>{
  assert.equal(result.samples,5);
  assert.equal(result.averageReturn,0.01);
 });
+
+
+test("historical critic normalizes whitespace in stored market kind",()=>{
+ const decision={id:"trimmed-history-kind"};
+ const entryContext={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
+ const history=Array.from({length:5},()=>({kind:"  spot  ",strategyId:decision.id,net:1,returnPct:0.01,entryContext}));
+ const result=agents.criticAgent(decision,history,"spot",{entryContext});
+ assert.equal(result.ok,true);
+ assert.equal(result.samples,5);
+ assert.equal(result.averageReturn,0.01);
+});

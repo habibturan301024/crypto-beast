@@ -291,7 +291,7 @@
      if(value===invalid){row.invalid=true;break;}
      if(value!==undefined)row[key]=value;
     }
-    if(row.invalid||row.kind!==marketKind||row.strategyId!==strategyId||row.positionClosed===false||
+    if(row.invalid||typeof row.kind!=="string"||row.kind.trim()!==marketKind||row.strategyId!==strategyId||row.positionClosed===false||
        !Number.isFinite(row.net)||!Number.isFinite(row.returnPct)||row.returnPct<=-1)continue;
     if(outcomes.length>=30)continue;
     const outcome={net:row.net,returnPct:row.returnPct,entryContext:row.entryContext};
