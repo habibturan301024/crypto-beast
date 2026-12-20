@@ -61,6 +61,17 @@ test("coin scanner rejects malformed prices before volatility scoring",()=>{
  }
 });
 
+test("coin scanner rejects overflowed log returns before scoring",()=>{
+ const closes=Array(100).fill(100);
+ closes[85]=1e-300;
+ closes[86]=1e300;
+ const quality={eligible:true,snapshotAt:Date.now(),turnover24h:5000000,spreadPct:0.001};
+ const result=agents.scanCandidate(closes,"LONG",quality);
+ assert.equal(result.ok,false);
+ assert.equal(result.score,0);
+ assert.match(result.reason,/Volatilite getirisi sayısal olarak hesaplanamadı/);
+});
+
 test("counter-thesis vetoes a long entry after persistent adverse movement", () => {
   const closes = Array.from({length:20}, (_, i) => 120 - i);
   const result = agents.counterThesisAgent(closes, "LONG");
