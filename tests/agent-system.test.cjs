@@ -277,15 +277,16 @@ test("historical critic excludes malformed net and impossible return records",()
 });
 
 // Open positions are excluded while legacy closed records remain supported.
-test("historical critic rejects overflowed average return aggregation",()=>{
+test("historical critic computes finite mean for maximum finite returns",()=>{
+ const entryContext={valid:true,side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"};
  const history=Array.from({length:5},()=>({
-  kind:"spot",strategyId:"critic-overflow",net:1,returnPct:Number.MAX_VALUE
+  kind:"spot",strategyId:"critic-overflow",net:1,returnPct:Number.MAX_VALUE,entryContext
  }));
- const result=agents.criticAgent({id:"critic-overflow"},history,"spot",{entryContext:{}});
- assert.equal(result.ok,false);
- assert.equal(result.ready,false);
+ const result=agents.criticAgent({id:"critic-overflow"},history,"spot",{entryContext});
+ assert.equal(result.ok,true);
+ assert.equal(result.ready,undefined);
  assert.equal(result.samples,5);
- assert.match(result.reason,/taşma/);
+ assert.equal(result.averageReturn,Number.MAX_VALUE);
 });
 
 test("historical critic excludes explicitly open positions from research samples",()=>{
