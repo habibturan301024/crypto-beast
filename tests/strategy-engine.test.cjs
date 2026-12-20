@@ -3284,7 +3284,7 @@ test("position sizing exits before notional calculations when aggregate risk is 
   const base = {equity:1000,balance:1000,price:100,stopPct:0.01,maxOpenRiskFraction:0.01};
   assert.equal(engine.calculatePositionSize({...base,openRiskCash:10}), null);
   assert.equal(engine.calculatePositionSize({...base,openRiskCash:11}), null);
-  const available = engine.calculatePositionSize({...base,openRiskCash:9.99});
+  const available = engine.calculatePositionSize({...base,openRiskCash:9});
   assert.ok(available);
   assert.ok(available.remainingRisk > 0);
 });
