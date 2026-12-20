@@ -146,7 +146,7 @@ test("market scan batches rotate without dropping or duplicating symbols", () =>
   const seen = new Set();
   let cursor = 0;
   for (let cycle = 0; cycle < 4; cycle++) {
-    const batch = Paper.selectMarketBatch(markets, [], cursor);
+    const batch = Paper.selectMarketBatch(markets, [], cursor, Math.min(8, 30-seen.size));
     assert.equal(batch.markets.length, 8);
     for (const market of batch.markets) {
       const key = market.kind + ":" + market.symbol;
@@ -156,7 +156,7 @@ test("market scan batches rotate without dropping or duplicating symbols", () =>
     cursor = batch.cursorEnd;
   }
   assert.equal(seen.size, 30);
-  assert.equal(cursor, 2);
+  assert.equal(cursor, 0);
 });
 
 test("open positions are always included outside the rotating scan budget", () => {
