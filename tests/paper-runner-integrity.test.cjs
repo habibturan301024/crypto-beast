@@ -45,6 +45,15 @@ function samplePosition() {
   };
 }
 
+test("audit verifier rejects non-array containers without throwing", () => {
+  for (const malformed of [null, undefined, {}, "not-an-array", 42]) {
+    const result = Paper.verifyAuditTrail(malformed);
+    assert.equal(result.valid, false);
+    assert.equal(result.records, 0);
+    assert.match(result.reason, /must be an array/i);
+  }
+});
+
 test("audit chain verifies valid records and rejects modified trade data", () => {
   const state = Paper.fresh();
   const position = samplePosition();
