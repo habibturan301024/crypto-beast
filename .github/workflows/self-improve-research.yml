@@ -1,0 +1,49 @@
+name: Crypto Beast scheduled SELF-IMPROVE research
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: crypto-beast-self-improve-research
+  cancel-in-progress: false
+jobs:
+  research:
+    if: github.repository == 'habibturan301024/crypto-beast' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout application
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          path: app
+          persist-credentials: false
+      - name: Checkout persistent paper state (read only)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: bot-state
+          path: state
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 20
+      - name: Verify audit and generate research report
+        run: node app/server/self-improve.cjs state/bot-state.json > self-improve-report.json
+      - name: Publish report summary
+        run: |
+          node - <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          const report = require("./self-improve-report.json");
+          console.log("# SELF-IMPROVE paper research");
+          console.log("");
+          console.log("- Mode: **" + report.mode + "**");
+          console.log("- Audit valid: **" + report.audit.valid + "** (" + report.audit.records + " records)");
+          console.log("- Closed trades analyzed: **" + report.closedTradesAnalyzed + "**");
+          console.log("- Strategy/market/side groups: **" + report.groups.length + "**");
+          console.log("- Live orders: **disabled**");
+          console.log("- Auto-activation and code mutation: **disabled**");
+          console.log("");
+          console.log("Candidates require independent walk-forward and cost-stress validation; this job never changes bot state or strategy settings.");
+          NODE
