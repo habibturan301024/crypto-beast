@@ -2900,3 +2900,29 @@ test("market regime classification scans indexed windows without slice allocatio
   invalid[119] = NaN;
   assert.equal(engine.classifyMarketRegime(invalid), "unknown");
 });
+
+
+test("backtest evaluates historical prefixes by index without allocating close slices", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function backtest(");
+  const end = source.indexOf("function costStressTest(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.ok(!implementation.includes("closes.slice(0, i)"));
+  assert.ok(implementation.includes("riskProfile(closes, i)"));
+  assert.ok(implementation.includes("classifyMarketRegimeRange(closes, i)"));
+  assert.ok(implementation.includes("isRegimeStableRange(closes, i)"));
+  assert.ok(implementation.includes("signalAt(closes, i - 1, cfg, kind)"));
+
+  const closes = Array.from({length: 220}, (_, i) =>
+    100 + Math.sin(i / 8) * 2 + i * 0.025 + Math.cos(i / 19) * 0.4);
+  for (const endIndex of [0, 9, 20, 60, 61, 80, 100, 180, 220]) {
+    const prefix = closes.slice(0, endIndex);
+    assert.deepEqual(engine.riskProfile(closes, endIndex), engine.riskProfile(prefix));
+    assert.equal(engine.classifyMarketRegime(closes.slice(0, endIndex)),
+      engine.classifyMarketRegime(prefix));
+    assert.equal(engine.isRegimeStable(closes.slice(0, endIndex)), engine.isRegimeStable(prefix));
+  }
+  assert.equal(engine.riskProfile(closes, closes.length + 1).ready, false);
+  assert.equal(engine.riskProfile(closes, -1).ready, false);
+});
