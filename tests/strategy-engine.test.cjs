@@ -3386,8 +3386,8 @@ test("bar normalization uses an indexed loop and preserves latest valid duplicat
   assert.match(implementation, /for \(let i = 0; i < rows\.length; i\+\+\)/);
   assert.doesNotMatch(implementation, /\.forEach\(/);
   const bars = engine.normalizeBars([
-    {time:300000,open:101,high:102,low:100,close:101.5},
     100,
+    {time:300000,open:101,high:102,low:100,close:101.5},
     {time:300000,open:102,high:103,low:101,close:102.5},
     {time:600000,open:100,high:99,low:98,close:100},
     null
