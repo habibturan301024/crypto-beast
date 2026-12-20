@@ -2926,3 +2926,24 @@ test("backtest evaluates historical prefixes by index without allocating close s
   assert.equal(engine.riskProfile(closes, closes.length + 1).ready, false);
   assert.equal(engine.riskProfile(closes, -1).ready, false);
 });
+
+
+test("range and breakout signals scan indexed windows without temporary arrays", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function signalAt(");
+  const end = source.indexOf("function scoreSignalConfidence(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  const rangeBranch = implementation.slice(implementation.indexOf('if (cfg.mode === "range")'), implementation.indexOf('if (cfg.mode === "breakout")'));
+  const breakoutBranch = implementation.slice(implementation.indexOf('if (cfg.mode === "breakout")'), implementation.indexOf("// Trend-continuation entries"));
+  assert.ok(rangeBranch.includes("for (let index = windowStart; index < end; index++)"));
+  assert.ok(rangeBranch.includes("const zScore = (a[end - 1] - mean) / deviation"));
+  assert.ok(!rangeBranch.includes(".slice("));
+  assert.ok(!rangeBranch.includes(".reduce("));
+  assert.ok(breakoutBranch.includes("for (let index = windowStart; index < i; index++)"));
+  assert.ok(breakoutBranch.includes("if (a[index] > priorHigh) priorHigh = a[index]"));
+  assert.ok(breakoutBranch.includes("if (a[index] < priorLow) priorLow = a[index]"));
+  assert.ok(!breakoutBranch.includes(".slice("));
+  assert.ok(!breakoutBranch.includes("Math.max(..."));
+  assert.ok(!breakoutBranch.includes("Math.min(..."));
+});
