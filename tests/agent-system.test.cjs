@@ -558,3 +558,27 @@ test("agent review fails closed for revoked top-level and nested proxies",()=>{
  assert.equal(nestedResult.total,1);
  assert.equal(nestedResult.agents[0].name,"Girdi doğrulayıcı");
 });
+
+
+test("historical critic ignores accessor and inherited evidence without invoking getters",()=>{
+ const decision={id:"safe-history"};
+ const context={entryContext:{side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid"}};
+ const valid=Array.from({length:5},()=>({kind:"spot",strategyId:decision.id,net:1,returnPct:0.01}));
+ let getterCalls=0;
+ const accessor={kind:"spot",strategyId:decision.id,net:1,returnPct:0.01};
+ Object.defineProperty(accessor,"returnPct",{get(){getterCalls++;return 0.01;}});
+ const inherited=Object.create({kind:"spot",strategyId:decision.id,net:1,returnPct:0.01});
+ const result=agents.criticAgent(decision,[accessor,inherited,...valid],"spot",context);
+ assert.equal(getterCalls,0);
+ assert.equal(result.samples,5);
+ assert.equal(result.ok,true);
+});
+
+test("historical critic fails closed on hostile or revoked evidence proxies",()=>{
+ const hostile=new Proxy({}, {getOwnPropertyDescriptor(){throw new Error("blocked history descriptor");}});
+ assert.doesNotThrow(()=>agents.criticAgent({id:"safe-history"},[hostile],"spot",{entryContext:{}}));
+ assert.equal(agents.criticAgent({id:"safe-history"},[hostile],"spot",{entryContext:{}}).ok,false);
+ const revoked=Proxy.revocable({},{});revoked.revoke();
+ assert.doesNotThrow(()=>agents.criticAgent({id:"safe-history"},[revoked.proxy],"spot",{entryContext:{}}));
+ assert.equal(agents.criticAgent({id:"safe-history"},[revoked.proxy],"spot",{entryContext:{}}).ok,false);
+});
