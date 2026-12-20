@@ -207,6 +207,15 @@ test("skeptical auditor rejects coerced numeric evidence",()=>{
  assert.equal(agents.skepticAgent({...valid,qualityPass:true}).ok,true);
 });
 
+test("skeptical auditor fails closed on hostile and revoked audit inputs",()=>{
+ const hostile=new Proxy({}, {get(_target,key){if(key==="ready")throw new Error("blocked audit getter");return undefined;}});
+ assert.doesNotThrow(()=>agents.skepticAgent(hostile));
+ assert.equal(agents.skepticAgent(hostile).ok,false);
+ const revoked=Proxy.revocable({},{});revoked.revoke();
+ assert.doesNotThrow(()=>agents.skepticAgent(revoked.proxy));
+ assert.equal(agents.skepticAgent(revoked.proxy).ok,false);
+});
+
 test("historical critic vetoes repeated losses in the same market regime", () => {
   const context = {side:"LONG", trendBucket:"weak", volatilityBucket:"normal", rsiBucket:"mid"};
   const history = Array.from({length:4}, () => ({
