@@ -3408,7 +3408,7 @@ test("backtest caches each candle execution cost across entry, mark and exit cal
   assert.match(implementation, /let cachedExecutionCostBar = null, cachedExecutionCostRate = 0/);
   assert.match(implementation, /if \(cachedExecutionCostBar !== bar\)[\s\S]*cachedExecutionCostRate = executionCostRate\(bar\)/);
   assert.match(implementation, /const exitCost = slippageRate \+ barExecutionCost\(exitBar\)/);
-  assert.doesNotMatch(implementation, /executionCostRate\(bar\)/g, "only the cache helper should calculate a candle cost");
+  assert.equal((implementation.match(/executionCostRate\(bar\)/g)||[]).length, 1, "only the cache helper should calculate a candle cost");
   const bars = Array.from({length:320}, (_,i) => {
     const close = 100 + i * 0.03 + Math.sin(i / 5) * 0.4;
     return {time:i*300000,open:close,high:close+0.12,low:close-0.12,close,
