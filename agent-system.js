@@ -3,9 +3,9 @@
  "use strict";
  function average(a,n,start=0,end=a.length){if(!Array.isArray(a)||!Number.isInteger(n)||n<1||!Number.isInteger(start)||!Number.isInteger(end)||start<0||end>a.length||end-start<n)return null;let sum=0;for(let i=start;i<start+n;i++)sum+=a[i];let k=2/(n+1),v=sum/n;for(let i=start+n;i<end;i++)v=a[i]*k+v*(1-k);return v}
  function regimeAgent(closes,side){
-  if(!Array.isArray(closes)||closes.length<55||!["LONG","SHORT"].includes(side))
+  if(!Array.isArray(closes)||closes.length<55||(side!=="LONG"&&side!=="SHORT"))
    return {name:"Piyasa rejimi",ok:false,reason:"Rejim için yeterli fiyat verisi veya geçerli yön yok"};
-  if(!closes.every(price=>Number.isFinite(price)&&price>0))
+  for(let i=0;i<closes.length;i++)if(!Number.isFinite(closes[i])||closes[i]<=0)
    return {name:"Piyasa rejimi",ok:false,reason:"Rejim fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
   const fast=average(closes,20,Math.max(0,closes.length-80)),slow=average(closes,50,Math.max(0,closes.length-100));
   if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
