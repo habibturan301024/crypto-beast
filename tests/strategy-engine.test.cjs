@@ -661,6 +661,20 @@ test("futures liquidation trigger agrees with estimated boundary for both sides"
   assert.equal(engine.liquidationTriggered(short,shortBoundary+0.01,feeRate,maintenanceRate),true);
 });
 
+test("futures liquidation reuses mark notional for fee and maintenance calculations", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function liquidationTriggered(");
+  const end = source.indexOf("\n  function ema(", start);
+  const implementation = source.slice(start, end);
+  assert.equal((implementation.match(/position\.qty \* markPrice/g) || []).length, 1);
+  const position = {kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:1};
+  assert.equal(engine.liquidationTriggered(position, 90), true);
+  assert.equal(engine.liquidationTriggered(position, 99), false);
+  assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 110), true);
+  assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 101), false);
+});
+
 test("futures liquidation guards fail closed for invalid side and risk parameters", () => {
   const position={kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:50};
   assert.equal(engine.estimatedLiquidationPrice({...position,side:"SIDEWAYS"}),null);
