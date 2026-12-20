@@ -3309,3 +3309,26 @@ test("backtest accumulates win counts during trade settlement without a result f
   assert.equal(result.winRate, result.trades ? result.wins / result.trades : 0);
   assert.equal(result.trades, result.tradeDetails.length);
 });
+
+
+test("bar normalization validates OHLC scalars without temporary arrays", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function normalizeBars(");
+  const end = source.indexOf("\n  function ", start + 12);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.doesNotMatch(implementation, /\[x\.open,x\.high,x\.low,x\.close\]\.every/);
+  assert.doesNotMatch(implementation, /\[open,high,low,close\]\.some/);
+  const bars = Array.from({length:320}, (_,i) => {
+    const close = 100 + i * 0.03 + Math.sin(i / 5) * 0.4;
+    return {time:i*300000,open:close,high:close+0.12,low:close-0.12,close};
+  });
+  const expected = engine.backtest(bars, engine.configs[0], "spot");
+  const malformed = [
+    {time:1,open:null,high:101,low:99,close:100},
+    {time:2,open:100,high:NaN,low:99,close:100},
+    {time:3,open:100,high:101,low:102,close:100},
+    {time:4,open:-1,high:101,low:99,close:100}
+  ];
+  assert.deepEqual(engine.backtest([...bars,...malformed], engine.configs[0], "spot"), expected);
+});
