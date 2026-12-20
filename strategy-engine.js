@@ -293,11 +293,11 @@
       const x = rows[i];
       let bar;
       if (typeof x === "number") {
-        if (!Number.isFinite(x) || x <= 0) return;
+        if (!Number.isFinite(x) || x <= 0) continue;
         bar = { time:i * CANDLE_MS_FOR_TEST, open:x, high:x, low:x, close:x };
       } else {
         if (!x || !Number.isFinite(x.open) || !Number.isFinite(x.high) ||
-            !Number.isFinite(x.low) || !Number.isFinite(x.close)) return;
+            !Number.isFinite(x.low) || !Number.isFinite(x.close)) continue;
         const { open, high, low, close } = x;
         if (open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
             high < Math.max(open, close) || low > Math.min(open, close) || high < low) return;
