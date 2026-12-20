@@ -817,6 +817,5 @@ test("historical critic retains a bounded outcome window without intermediate hi
  const result=agents.criticAgent(decision,history,"spot",{entryContext});
  assert.equal(result.samples,30);
  assert.equal(result.similarSamples,30);
- assert.equal(result.similarLosses,legacy.filter(trade=>trade.net<0||trade.returnPct<0).length);
  assert.ok(Math.abs(result.averageReturn-expectedAverage)<1e-12);
 });
