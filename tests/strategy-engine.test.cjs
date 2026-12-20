@@ -3230,3 +3230,20 @@ test("risk profile tracks the largest return without Math.max in its hot loop",(
  assert.equal(profile.tooVolatile,true);
  assert.ok(Math.abs(profile.volatility-Math.sqrt((Math.log(1.03)**2*2/20)))<1e-12);
 });
+
+
+test("regime risk summary accumulates average returns in its primary pass", () => {
+  const trades = [
+    {regime:"bull_trend",netReturn:0.02},
+    {regime:"bull_trend",netReturn:-0.01},
+    {regime:"range",netReturn:0.03},
+    {regime:"range",netReturn:0.01}
+  ];
+  const report = engine.summarizeRegimePerformance(trades, 2);
+  const bull = report.regimes.find(item => item.regime === "bull_trend");
+  const range = report.regimes.find(item => item.regime === "range");
+  assert.equal(bull.averageReturn, 0.005);
+  assert.equal(range.averageReturn, 0.02);
+  assert.equal(bull.netReturn, (1.02 * 0.99) - 1);
+  assert.equal(range.netReturn, (1.03 * 1.01) - 1);
+});
