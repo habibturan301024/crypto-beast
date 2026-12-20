@@ -152,7 +152,7 @@
   if(decision.fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
   const trades=decision.trades,pf=decision.profitFactor,dd=decision.maxDrawdown;
   const net=decision.netReturn,sample=decision.sampleSize,validation=decision.validationSize;
-  if(!decision.qualityPass)return {name,ok:false,reason:decision.reason||"Bağımsız doğrulama kalite eşiğini geçmedi"};
+  if(decision.qualityPass!==true)return {name,ok:false,reason:"Bağımsız doğrulama kalite eşiğini geçmedi"};
   if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
   if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
   if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
