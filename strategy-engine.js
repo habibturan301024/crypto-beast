@@ -1017,11 +1017,13 @@
     const folds = [];
     for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
       const training = bars.slice(testStart-trainSize,testStart);
+      const trainStartTime=training.length?training[0].time:-Infinity;
+      const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
+      const availableFunding=Array.isArray(options.fundingEvents)?options.fundingEvents:[];
+      const trainFunding=availableFunding.filter(event=>event&&Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
+      const trainingCostOptions=options.costOptions||{};
       const ranked = CONFIGS.map(cfg => {
-        const trainStartTime=training.length?training[0].time:-Infinity;
-        const trainEndTime=training.length?training[training.length-1].time+CANDLE_MS_FOR_TEST:Infinity;
-        const trainFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>event&&Number.isFinite(event.time)&&event.time>=trainStartTime&&event.time<trainEndTime);
-        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding,options.costOptions||{});
+        const stats = backtest(training,cfg,kind,cfg.slow+16,trainFunding,trainingCostOptions);
         return {cfg,stats};
       }).filter(x=>x.stats.trades>=MIN_TRAINING_TRADES&&Number.isFinite(x.stats.score))
         .sort((a,b)=>b.stats.score-a.stats.score);
