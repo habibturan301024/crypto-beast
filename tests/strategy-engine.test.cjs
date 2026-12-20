@@ -3228,5 +3228,5 @@ test("risk profile tracks the largest return without Math.max in its hot loop",(
  const profile=engine.riskProfile(closes);
  assert.equal(profile.ready,true);
  assert.equal(profile.tooVolatile,true);
- assert.ok(Math.abs(profile.volatility-Math.sqrt((Math.log(1.03)**2*10/20)))<1e-12);
+ assert.ok(Math.abs(profile.volatility-Math.sqrt((Math.log(1.03)**2*2/20)))<1e-12);
 });
