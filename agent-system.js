@@ -285,11 +285,11 @@
  }
  function reviewOutcome(trade){
   if(!trade||typeof trade!=="object")return "İşlem kaydı eksik; neden analizi yapılamadı.";
+  if(!Number.isFinite(trade.net))return "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.";
   const reason=typeof trade.reason==="string"?trade.reason:"";
   if(/LIQUIDATION|likidasyon/i.test(reason))return "Likidasyon: pozisyon büyüklüğü ve kaldıraç fiyat hareketine göre fazla riskliydi.";
   if(/STOP/i.test(reason))return "Stop-loss: giriş sinyalinden sonra fiyat ters yönde ilerledi; rejim ve sinyal gücü tekrar incelenecek.";
   if(/TAKE|take-profit/i.test(reason))return "Take-profit: hedefe ulaşıldı; başarılı örnek olarak strateji geçmişine eklendi.";
-  if(!Number.isFinite(trade.net))return "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.";
   if(trade.net<0)return "Zarar: komisyon, kayma ve piyasa yönü birlikte değerlendirilmeli.";
   return "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.";
  }
