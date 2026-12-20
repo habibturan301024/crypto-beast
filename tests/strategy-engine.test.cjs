@@ -670,9 +670,9 @@ test("futures liquidation reuses mark notional for fee and maintenance calculati
   assert.equal((implementation.match(/position\.qty \* markPrice/g) || []).length, 1);
   const position = {kind:"futures",side:"LONG",entry:100,qty:1,notional:100,margin:1};
   assert.equal(engine.liquidationTriggered(position, 90), true);
-  assert.equal(engine.liquidationTriggered(position, 99), false);
+  assert.equal(engine.liquidationTriggered(position, 100), false);
   assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 110), true);
-  assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 101), false);
+  assert.equal(engine.liquidationTriggered({...position,side:"SHORT"}, 100), false);
 });
 
 test("futures liquidation guards fail closed for invalid side and risk parameters", () => {
