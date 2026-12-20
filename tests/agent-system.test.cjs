@@ -50,6 +50,17 @@ test("coin scanner rejects a negative spread even with otherwise eligible liquid
  assert.match(invalid.reason,/makası/);
 });
 
+test("coin scanner rejects malformed prices before volatility scoring",()=>{
+ const closes=Array.from({length:100},(_,i)=>100+i*0.1);
+ const base={eligible:true,snapshotAt:Date.now(),turnover24h:5000000,spreadPct:0.001};
+ for(const bad of [0,-1,NaN,Infinity]){
+  const prices=closes.slice();prices[90]=bad;
+  const result=agents.scanCandidate(prices,"LONG",base);
+  assert.equal(result.ok,false);
+  assert.match(result.reason,/geçersiz veya pozitif olmayan/);
+ }
+});
+
 test("counter-thesis vetoes a long entry after persistent adverse movement", () => {
   const closes = Array.from({length:20}, (_, i) => 120 - i);
   const result = agents.counterThesisAgent(closes, "LONG");
