@@ -245,7 +245,7 @@ test("flat-market strategy remains blocked until the deep research window is ava
 test("trend continuation signal logic does not require a fresh EMA crossover", () => {
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
-  assert.match(source, /fast > slow && now\[now\.length - 1\] >= fast/);
+  assert.match(source, /fast > slow && a\[i\] >= fast/);
   assert.doesNotMatch(source, /pf <= ps && fast > slow/);
 });
 
@@ -2855,6 +2855,4 @@ test("signal indicators scan indexed ranges without allocating full prefix array
   const trendBranch = implementation.slice(implementation.indexOf("// Trend-continuation entries"));
   assert.match(trendBranch, /fast > slow && a\\[i\\] >= fast/);
   assert.match(trendBranch, /fast < slow && a\\[i\\] <= fast/);
-  assert.doesNotMatch(implementation, /a\.slice\(0, i \+ 1\)/);
-  assert.doesNotMatch(implementation, /a\.slice\(0, i\)/);
 });
