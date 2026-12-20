@@ -885,3 +885,20 @@ test("market regime validates direction and prices with allocation-free scalar c
  malformed[0]=0;
  assert.equal(agents.review({decision:{side:"LONG"},closes:malformed}).agents.find(agent=>agent.name==="Piyasa rejimi").ok,false);
 });
+
+test("research context rejects missing, malformed, and accessor-backed volatility profiles",()=>{
+ const closes=Array(20).fill(100);
+ for(const profile of [{}, {volatility:-0.1}, {volatility:NaN}, {volatility:Infinity}]){
+  const context=agents.captureContext(closes,"LONG",profile);
+  assert.equal(context.valid,false);
+  assert.equal(context.volatilityPct,0);
+ }
+ const accessor={};
+ Object.defineProperty(accessor,"volatility",{get(){throw new Error("unsafe profile access");}});
+ assert.doesNotThrow(()=>agents.captureContext(closes,"LONG",accessor));
+ assert.equal(agents.captureContext(closes,"LONG",accessor).valid,false);
+ const revoked=Proxy.revocable({},{});revoked.revoke();
+ assert.doesNotThrow(()=>agents.captureContext(closes,"LONG",revoked.proxy));
+ assert.equal(agents.captureContext(closes,"LONG",revoked.proxy).valid,false);
+});
+

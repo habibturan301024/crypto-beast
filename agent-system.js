@@ -204,8 +204,16 @@
  }
  function captureContext(closes,side,profile){
   const a=Array.isArray(closes)?closes:[];
-  const volatilityPct=profile&&Number.isFinite(profile.volatility)&&profile.volatility>=0?profile.volatility:0;
-  let valid=a.length>=2&&(side==="LONG"||side==="SHORT");
+  let volatilityPct=0,profileValid=true;
+  if(profile!==undefined&&profile!==null){
+   try{
+    const descriptor=Object.getOwnPropertyDescriptor(profile,"volatility");
+    if(!descriptor||!Object.prototype.hasOwnProperty.call(descriptor,"value")||
+       !Number.isFinite(descriptor.value)||descriptor.value<0)profileValid=false;
+    else volatilityPct=descriptor.value;
+   }catch(_){profileValid=false;}
+  }
+  let valid=profileValid&&a.length>=2&&(side==="LONG"||side==="SHORT");
   for(let i=0;valid&&i<a.length;i++)if(!Number.isFinite(a[i])||a[i]<=0)valid=false;
   if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
