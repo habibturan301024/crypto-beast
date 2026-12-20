@@ -863,3 +863,25 @@ test("market analysis validates full price history with indexed loops instead of
  assert.equal(agents.captureContext(malformed,"LONG",{volatility:0.001}).valid,false);
  assert.equal(agents.captureContext(closes,"LONG",{volatility:0.001}).valid,true);
 });
+
+
+test("market regime validates direction and prices with allocation-free scalar checks",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function regimeAgent(");
+ const end=source.indexOf("\n function ",start+10);
+ const implementation=source.slice(start,end<0?undefined:end);
+ assert.ok(start>=0);
+ assert.ok(!implementation.includes(".includes("));
+ assert.ok(!implementation.includes(".every("));
+ assert.ok(implementation.includes('(side!=="LONG"&&side!=="SHORT")'));
+ assert.ok(implementation.includes("for(let i=0;i<closes.length;i++)"));
+ const closes=Array.from({length:100},(_,i)=>100+i*0.2);
+ assert.equal(agents.regimeAgent(closes,"LONG").ok,true);
+ assert.equal(agents.regimeAgent(closes,"SHORT").ok,false);
+ assert.equal(agents.regimeAgent(closes,"SIDEWAYS").ok,false);
+ const malformed=closes.slice();
+ malformed[0]=0;
+ assert.equal(agents.regimeAgent(malformed,"LONG").ok,false);
+});
