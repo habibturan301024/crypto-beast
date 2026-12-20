@@ -14,6 +14,7 @@ const MAX_DAILY_TRADES = 10;
 const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
+const MAX_STATE_FILE_BYTES = 32 * 1024 * 1024;
 const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
@@ -36,6 +37,9 @@ function loadState(filePath = STATE_PATH) {
     const fileStat = fs.fstatSync(stateFd);
     if (!fileStat.isFile()) {
       throw new Error("Paper state path must be a regular file, not a special file");
+    }
+    if (!Number.isSafeInteger(fileStat.size) || fileStat.size > MAX_STATE_FILE_BYTES) {
+      throw new Error("Paper state file exceeds the 32 MiB safety limit");
     }
     raw = fs.readFileSync(stateFd, "utf8");
   } catch (error) {
