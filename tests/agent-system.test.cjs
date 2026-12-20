@@ -292,6 +292,17 @@ test("execution auditor fails closed without fresh book depth or accepted partia
  assert.equal(shallow.ok,false);
 });
 
+test("execution auditor rejects impossible simulated fill ratios above 100 percent",()=>{
+ const market={orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:5000,requestLatencyMs:100}};
+ for(const fillRatio of [1.000001,1.2,2]){
+  const result=agents.executionAgent(market,{accepted:true,fillRatio});
+  assert.equal(result.ok,false);
+  assert.match(result.reason,/dolum/);
+ }
+ const full=agents.executionAgent(market,{accepted:true,fillRatio:1});
+ assert.equal(full.ok,true);
+});
+
 test("execution auditor accepts fresh, narrow, sufficiently deep partial fills",()=>{
  const result=agents.executionAgent({orderBook:{timestamp:Date.now(),spreadPct:0.001,depthQuote:5000,requestLatencyMs:100}},
   {accepted:true,fillRatio:0.82});
