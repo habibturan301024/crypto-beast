@@ -277,6 +277,7 @@
    if(!strategyId||strategyId===invalid)return {name,ok:false,reason:"Değerlendirilecek strateji yok"};
    if(typeof kind!=="string"||kind.trim().length===0)return {name,ok:false,ready:false,samples:0,
     reason:"Öğrenme geçmişi için geçerli piyasa türü belirtilmedi; araştırma onayı reddedildi"};
+   const marketKind=kind.trim();
    const currentContext=ownValue(context,"entryContext");
    if(currentContext===invalid)return {name,ok:false,ready:false,samples:0,
     reason:"Güncel öğrenme bağlamına güvenli erişim sağlanamadı; araştırma onayı reddedildi"};
@@ -290,7 +291,7 @@
      if(value===invalid){row.invalid=true;break;}
      if(value!==undefined)row[key]=value;
     }
-    if(row.invalid||row.kind!==kind||row.strategyId!==strategyId||row.positionClosed===false||
+    if(row.invalid||row.kind!==marketKind||row.strategyId!==strategyId||row.positionClosed===false||
        !Number.isFinite(row.net)||!Number.isFinite(row.returnPct)||row.returnPct<=-1)continue;
     if(outcomes.length>=30)continue;
     const outcome={net:row.net,returnPct:row.returnPct,entryContext:row.entryContext};
