@@ -2856,3 +2856,46 @@ test("signal indicators scan indexed ranges without allocating full prefix array
   assert.ok(trendBranch.includes("fast > slow && a[i] >= fast"));
   assert.ok(trendBranch.includes("fast < slow && a[i] <= fast"));
 });
+
+
+test("market regime classification scans indexed windows without slice allocations", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function classifyMarketRegimeRange(");
+  const end = source.indexOf("function classifyMarketRegime(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.ok(implementation.includes("for (let i = validationStart; i < end; i++)"));
+  assert.ok(implementation.includes("emaWindow(closes, Math.max(0, end - 80), end, 20)"));
+  assert.ok(implementation.includes("emaWindow(closes, validationStart, end, 50)"));
+  assert.doesNotMatch(implementation, /\\.slice\\(|\\.some\\(/);
+  const signalStart = source.indexOf("function signalAt(");
+  const signalEnd = source.indexOf("function scoreSignalConfidence(", signalStart);
+  const signal = source.slice(signalStart, signalEnd);
+  assert.ok(signal.includes("classifyMarketRegimeRange(a, end)"));
+  assert.ok(signal.includes("classifyMarketRegimeRange(a, i)"));
+  assert.ok(!signal.includes("classifyMarketRegime(a.slice(0,"));
+  const legacyEma = (values, period) => {
+    if (values.length < period) return null;
+    const k = 2 / (period + 1);
+    let value = values.slice(0, period).reduce((sum, item) => sum + item, 0) / period;
+    for (let i = period; i < values.length; i++) value = values[i] * k + value * (1 - k);
+    return value;
+  };
+  const legacyClassify = values => {
+    if (values.length < 60 || values.slice(-100).some(value => !Number.isFinite(value) || value <= 0)) return "unknown";
+    const fast = legacyEma(values.slice(-80), 20), slow = legacyEma(values.slice(-100), 50);
+    if (!Number.isFinite(fast) || !Number.isFinite(slow) || slow <= 0) return "unknown";
+    const spread = (fast - slow) / slow;
+    return spread > 0.0005 ? "bull_trend" : spread < -0.0005 ? "bear_trend" : "range";
+  };
+  for (const length of [60, 79, 80, 99, 100, 180]) {
+    const values = Array.from({length}, (_, i) => 100 + Math.sin(i / 7) * 2 + i * 0.03);
+    assert.equal(engine.classifyMarketRegime(values), legacyClassify(values));
+    for (const endIndex of [60, Math.max(60, length - 1), length]) {
+      assert.equal(engine.classifyMarketRegime(values.slice(0, endIndex)), legacyClassify(values.slice(0, endIndex)));
+    }
+  }
+  const invalid = Array.from({length: 120}, (_, i) => 100 + i * 0.01);
+  invalid[119] = NaN;
+  assert.equal(engine.classifyMarketRegime(invalid), "unknown");
+});
