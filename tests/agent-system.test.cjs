@@ -462,6 +462,7 @@ test("agent review fails closed when untrusted input getters throw",()=>{
  const result=agents.review(hostile);
  assert.equal(result.allowed,false);
  assert.equal(result.approved,0);
+ assert.equal(result.agents[0].name,"Girdi doğrulayıcı");
  assert.equal(result.total,result.agents.length);
  assert.match(result.reason,/güvenli erişim/);
 });
