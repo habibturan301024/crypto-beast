@@ -36,12 +36,15 @@
     const lower = median - radius, upper = median + radius;
     return values.reduce((sum, value) => sum + Math.max(lower, Math.min(upper, value)), 0) / values.length;
   }
-  function riskProfile(closes) {
+  function riskProfile(closes, end = Array.isArray(closes) ? closes.length : 0) {
     const values = Array.isArray(closes) ? closes : [];
-    const start = Math.max(0, values.length - 21);
-    const sampleLength = values.length - start;
+    if (!Number.isInteger(end) || end < 0 || end > values.length) {
+      return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
+    }
+    const start = Math.max(0, end - 21);
+    const sampleLength = end - start;
     // Validate the bounded trailing window without allocating a sliced copy.
-    for (let i = start; i < values.length; i++) {
+    for (let i = start; i < end; i++) {
       if (!Number.isFinite(values[i]) || values[i] <= 0) {
         return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
       }
@@ -49,7 +52,7 @@
     // An incomplete volatility sample cannot establish that conditions are safe.
     if (sampleLength < 10) return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
     let returnCount = sampleLength - 1, returnSum = 0, largestMove = 0;
-    for (let i = start + 1; i < values.length; i++) {
+    for (let i = start + 1; i < end; i++) {
       const value = Math.log(values[i] / values[i - 1]);
       if (!Number.isFinite(value)) {
         return { ready: false, volatility: 0, stopPct: 0.01, takePct: 0.018, tooVolatile: true };
@@ -59,7 +62,7 @@
     }
     const mean = returnSum / returnCount;
     let squaredDeviationSum = 0;
-    for (let i = start + 1; i < values.length; i++) {
+    for (let i = start + 1; i < end; i++) {
       const value = Math.log(values[i] / values[i - 1]);
       squaredDeviationSum += (value - mean) ** 2;
     }
@@ -325,11 +328,14 @@
   function classifyMarketRegime(closes) {
     return classifyMarketRegimeRange(closes);
   }
-  function isRegimeStable(closes) {
-    if (!Array.isArray(closes) || closes.length < 61) return false;
-    const current = classifyMarketRegime(closes);
-    const previous = classifyMarketRegime(closes.slice(0, -1));
+  function isRegimeStableRange(closes, end = Array.isArray(closes) ? closes.length : 0) {
+    if (!Array.isArray(closes) || !Number.isInteger(end) || end < 61 || end > closes.length) return false;
+    const current = classifyMarketRegimeRange(closes, end);
+    const previous = classifyMarketRegimeRange(closes, end - 1);
     return current !== "unknown" && current === previous;
+  }
+  function isRegimeStable(closes) {
+    return isRegimeStableRange(closes);
   }
   function summarizeRegimePerformance(trades, minimumTrades = 5) {
     const groups = new Map();
@@ -632,12 +638,11 @@
         }
       }
       if (!position && !closedThisBar && i > 0 && bar.time - lastClosedAt > CANDLE_MS_FOR_TEST) {
-        const knownCloses = closes.slice(0, i);
-        const profile = riskProfile(knownCloses);
-        const regime = classifyMarketRegime(knownCloses);
+        const profile = riskProfile(closes, i);
+        const regime = classifyMarketRegimeRange(closes, i);
         // Do not enter on the first candle that changes the trailing regime classification.
-        const regimeStable = isRegimeStable(knownCloses);
-        const side = profile.tooVolatile || !regimeStable ? null : signalAt(knownCloses, knownCloses.length - 1, cfg, kind);
+        const regimeStable = isRegimeStableRange(closes, i);
+        const side = profile.tooVolatile || !regimeStable ? null : signalAt(closes, i - 1, cfg, kind);
         if (side) {
           const rawEntry = bar.open;
           const entryCost = slippageRate + executionCostRate(bar);
