@@ -28,7 +28,7 @@
   const a=Array.isArray(closes)?closes:[];
   if(a.length<60||(side!=="LONG"&&side!=="SHORT"))
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
-  if(!a.every(price=>Number.isFinite(price)&&price>0))
+  for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i])||a[i]<=0)
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
   const fast=average(a,20,Math.max(0,a.length-80)),slow=average(a,50,Math.max(0,a.length-100));
   if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
@@ -205,7 +205,8 @@
  function captureContext(closes,side,profile){
   const a=Array.isArray(closes)?closes:[];
   const volatilityPct=profile&&Number.isFinite(profile.volatility)&&profile.volatility>=0?profile.volatility:0;
-  const valid=a.length>=2&&(side==="LONG"||side==="SHORT")&&a.every(price=>Number.isFinite(price)&&price>0);
+  let valid=a.length>=2&&(side==="LONG"||side==="SHORT");
+  for(let i=0;valid&&i<a.length;i++)if(!Number.isFinite(a[i])||a[i]<=0)valid=false;
   if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
   const fast=average(a,20,Math.max(0,a.length-80)),slow=average(a,50,Math.max(0,a.length-100));
