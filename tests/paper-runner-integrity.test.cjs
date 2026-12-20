@@ -1060,3 +1060,25 @@ test("audit verification rejects rehashed records without a non-empty reason", (
     assert.match(result.reason, /schema/i);
   }
 });
+
+
+test("paper evidence summary counts closed trades and wins in one pass", () => {
+  const fs = require("node:fs");
+  const source = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
+  const start = source.indexOf("function summarizeClosedHistory(");
+  const end = source.indexOf("\nasync function main(", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = source.slice(start, end);
+  assert.match(implementation, /for \(const trade of history\)/);
+  assert.doesNotMatch(implementation, /\.filter\(/);
+  assert.deepEqual(Paper.summarizeClosedHistory([
+    {positionClosed:true,net:2},
+    {positionClosed:false,net:100},
+    {positionClosed:true,net:-1},
+    {positionClosed:true,net:0},
+    null,
+    {positionClosed:true,net:0.5}
+  ]), {closedTrades:4,winRate:0.5});
+  assert.deepEqual(Paper.summarizeClosedHistory([]), {closedTrades:0,winRate:0});
+  assert.deepEqual(Paper.summarizeClosedHistory(null), {closedTrades:0,winRate:0});
+});
