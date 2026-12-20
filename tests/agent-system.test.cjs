@@ -841,3 +841,25 @@ test("market analysis validates direction without allocating temporary side arra
  assert.equal(agents.captureContext(closes,"SIDEWAYS",{volatility:0.001}).valid,false);
  assert.equal(agents.captureContext(closes,"LONG",{volatility:0.001}).valid,true);
 });
+
+
+test("market analysis validates full price history with indexed loops instead of every callbacks",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ for(const fn of ["scanCandidate","captureContext"]){
+  const start=source.indexOf("function "+fn+"(");
+  const end=source.indexOf("\n function ",start+10);
+  const implementation=source.slice(start,end<0?undefined:end);
+  assert.ok(start>=0);
+  assert.ok(!implementation.includes(".every("),fn+" should avoid callback-based full-history validation");
+  assert.ok(implementation.includes("for(let i=0;i<a.length;i++)")||implementation.includes("for(let i=0;valid&&i<a.length;i++)"));
+ }
+ const closes=Array.from({length:100},(_,i)=>100+i*0.1);
+ const malformed=closes.slice();
+ malformed[0]=0;
+ const quality={eligible:true,turnover24h:3000000,spreadPct:0.001,snapshotAt:Date.now()};
+ assert.equal(agents.scanCandidate(malformed,"LONG",quality).ok,false);
+ assert.equal(agents.captureContext(malformed,"LONG",{volatility:0.001}).valid,false);
+ assert.equal(agents.captureContext(closes,"LONG",{volatility:0.001}).valid,true);
+});
