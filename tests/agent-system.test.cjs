@@ -670,3 +670,31 @@ test("coin scanner computes momentum and volatility with allocation-free rolling
  const malformed=closes.slice();malformed[malformed.length-1]=Infinity;
  assert.equal(agents.scanCandidate(malformed,"LONG",quality).ok,false);
 });
+
+
+test("counter-thesis scans the trailing twelve moves without allocating a slice",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function counterThesisAgent(");
+ const end=source.indexOf("function crossExchangeAgent(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(!implementation.includes(".slice("));
+ const closes=Array.from({length:40},(_,i)=>120+Math.sin(i/3)*2-i*0.15);
+ for(const side of ["LONG","SHORT"]){
+  const actual=agents.counterThesisAgent(closes,side);
+  let adverse=0,observed=0,adverseMagnitude=0,totalMagnitude=0;
+  for(let i=closes.length-12;i<closes.length;i++){
+   const move=Math.log(closes[i]/closes[i-1]);
+   if(Math.abs(move)<0.00001)continue;
+   observed++;totalMagnitude+=Math.abs(move);
+   if((side==="LONG"&&move<0)||(side==="SHORT"&&move>0)){
+    adverse++;adverseMagnitude+=Math.abs(move);
+   }
+  }
+  assert.equal(actual.observedMoves,observed);
+  assert.equal(actual.adverseMoves,adverse);
+  assert.ok(Math.abs(actual.adverseMagnitudeRatio-(totalMagnitude?adverseMagnitude/totalMagnitude:0))<1e-12);
+ }
+});
