@@ -148,6 +148,7 @@
  }
  function skepticAgent(decision){
   const name="Şüpheci denetçi";
+  try{
   if(!decision||decision.ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
   if(decision.fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
   const trades=decision.trades,pf=decision.profitFactor,dd=decision.maxDrawdown;
@@ -161,6 +162,9 @@
    return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
   return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
    validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
+  }catch{
+   return {name,ok:false,reason:"Bağımsız denetim girdisine güvenli erişim sağlanamadı"};
+  }
  }
  function riskAgent(profile,context){
   const name="Risk koruyucusu";
