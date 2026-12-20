@@ -230,6 +230,7 @@ test("historical critic rejects overflowed average return aggregation",()=>{
  const result=agents.criticAgent({id:"critic-overflow"},history,"spot",{entryContext:{}});
  assert.equal(result.ok,false);
  assert.equal(result.ready,false);
+ assert.equal(result.samples,5);
  assert.match(result.reason,/taşma/);
 });
 
