@@ -128,7 +128,9 @@ function releaseMarketSlot() {
 }
 function isRetryableMarketError(error) {
   const status = Number(error && error.status);
-  if (Number.isFinite(status)) return status === 408 || status === 425 || status === 429 || status >= 500;
+  if (Number.isInteger(status) && status >= 100 && status <= 599) {
+    return status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
+  }
   const name = String(error && error.name || "");
   const code = String(error && error.cause && error.cause.code || error && error.code || "");
   return error instanceof TypeError || name === "AbortError" || name === "TimeoutError" ||
