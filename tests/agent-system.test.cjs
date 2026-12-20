@@ -582,3 +582,13 @@ test("historical critic fails closed on hostile or revoked evidence proxies",()=
  assert.doesNotThrow(()=>agents.criticAgent({id:"safe-history"},[revoked.proxy],"spot",{entryContext:{}}));
  assert.equal(agents.criticAgent({id:"safe-history"},[revoked.proxy],"spot",{entryContext:{}}).ok,false);
 });
+
+test("historical critic rejects accessor-backed optional audit fields",()=>{
+ let getterCalls=0;
+ const trade={kind:"spot",strategyId:"safe-history",net:1,returnPct:0.01};
+ Object.defineProperty(trade,"positionClosed",{get(){getterCalls++;return true;}});
+ const result=agents.criticAgent({id:"safe-history"},[trade],"spot",{entryContext:{}});
+ assert.equal(getterCalls,0);
+ assert.equal(result.samples,0);
+ assert.equal(result.ok,true);
+});
