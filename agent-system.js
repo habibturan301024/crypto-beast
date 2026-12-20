@@ -162,11 +162,11 @@
    if(ready!==true)return {name,ok:false,reason:"Strateji araştırması tamamlanmadı"};
    if(fallback===true)return {name,ok:false,reason:"Yeterli eğitim kanıtı yok; varsayılan stratejiyle işlem açılmaz"};
    if(qualityPass!==true)return {name,ok:false,reason:"Bağımsız doğrulama kalite eşiğini geçmedi"};
-   if(!Number.isFinite(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 işlem kanıtı yok"};
+   if(!Number.isSafeInteger(trades)||trades<15)return {name,ok:false,reason:"Doğrulama döneminde en az 15 tam sayı işlem kanıtı yok"};
    if(!Number.isFinite(pf)||pf<1.25)return {name,ok:false,reason:"Kâr faktörü 1.25 altında; getiri kalitesi zayıf"};
-   if(!Number.isFinite(dd)||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü %3.5 sınırını aşıyor"};
+   if(!Number.isFinite(dd)||dd<0||dd>0.035)return {name,ok:false,reason:"Doğrulama düşüşü geçersiz veya %3.5 sınırını aşıyor"};
    if(!Number.isFinite(net)||net<=0.001)return {name,ok:false,reason:"Masraf sonrası doğrulama getirisi anlamlı pozitif değil"};
-   if(!Number.isFinite(sample)||sample<1200||!Number.isFinite(validation)||validation<100)
+   if(!Number.isSafeInteger(sample)||sample<1200||!Number.isSafeInteger(validation)||validation<100)
     return {name,ok:false,reason:"Eğitim/doğrulama örneklemi yetersiz"};
    return {name,ok:true,reason:"Bağımsız doğrulama, örneklem, kâr faktörü ve düşüş kontrolleri geçti",
     validationTrades:trades,profitFactor:pf,maxDrawdown:dd,netReturn:net,sampleSize:sample,validationSize:validation};
