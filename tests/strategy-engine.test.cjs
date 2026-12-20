@@ -541,6 +541,22 @@ test("backtest trade regime labels are derived from candles before entry", () =>
   assert.match(source,/classifyMarketRegime\(knownCloses\)/);
   assert.match(source,/regimePerformance\.ready && regimePerformance\.passed/);
 });
+test("position sizing validates scalar inputs without allocating a temporary array", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
+  const start = source.indexOf("function calculatePositionSize(");
+  const end = source.indexOf("\n  function ", start + 12);
+  const implementation = source.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(implementation, /const values = \[equity,balance,price,stopPct/);
+  assert.doesNotMatch(implementation, /values\.some\(/);
+  const base = {equity:1000,balance:1000,price:100,stopPct:0.01};
+  for (const key of ["equity","balance","price","stopPct","openRiskCash","riskFraction",
+    "maxOpenRiskFraction","walletCapFraction","roundTripCostRate","minNotional"]) {
+    assert.equal(engine.calculatePositionSize({...base,[key]:NaN}), null, key);
+  }
+  assert.ok(engine.calculatePositionSize(base));
+});
+
 test("position sizing reserves round-trip costs inside the per-trade risk budget", () => {
   const size = engine.calculatePositionSize({equity:1000,balance:1000,price:100,stopPct:0.01,
     riskFraction:0.0035,maxOpenRiskFraction:0.0105,walletCapFraction:1,roundTripCostRate:0.0026});
