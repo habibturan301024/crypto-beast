@@ -119,7 +119,9 @@
   }
   function estimatedLiquidationPrice(position, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
-        ![position.qty,position.entry,position.notional,position.margin,feeRate,maintenanceRate].every(Number.isFinite) ||
+        !Number.isFinite(position.qty) || !Number.isFinite(position.entry) ||
+        !Number.isFinite(position.notional) || !Number.isFinite(position.margin) ||
+        !Number.isFinite(feeRate) || !Number.isFinite(maintenanceRate) ||
         position.qty <= 0 || position.entry <= 0 || position.notional <= 0 || position.margin < 0 ||
         feeRate < 0 || feeRate >= 1 || maintenanceRate < 0 || maintenanceRate >= 1) return null;
     const numerator = position.side === "LONG"
@@ -141,7 +143,9 @@
   }
   function liquidationTriggered(position, markPrice, feeRate = FEE, maintenanceRate = 0.005) {
     if (!position || position.kind !== "futures" || !["LONG","SHORT"].includes(position.side) ||
-        ![position.qty,position.entry,position.notional,position.margin,markPrice,feeRate,maintenanceRate].every(Number.isFinite) ||
+        !Number.isFinite(position.qty) || !Number.isFinite(position.entry) ||
+        !Number.isFinite(position.notional) || !Number.isFinite(position.margin) ||
+        !Number.isFinite(markPrice) || !Number.isFinite(feeRate) || !Number.isFinite(maintenanceRate) ||
         position.qty <= 0 || position.entry <= 0 || position.notional <= 0 || position.margin < 0 ||
         markPrice <= 0 || feeRate < 0 || feeRate >= 1 || maintenanceRate < 0 || maintenanceRate >= 1) return false;
     const direction = position.side === "LONG" ? 1 : -1;
