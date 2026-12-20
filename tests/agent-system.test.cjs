@@ -343,6 +343,20 @@ test("performance analyst rejects numeric overflow in compounded research return
  assert.match(result.reason,/taşma/);
 });
 
+test("performance analyst rejects overflowed profit-factor division",()=>{
+ const decision={id:"profit-factor-overflow"};
+ const trades=Array.from({length:10},(_,i)=>({
+  kind:"spot",strategyId:decision.id,
+  net:i===0?Number.MAX_VALUE:i===1?-Number.MIN_VALUE:0,
+  returnPct:i===1?-0.001:0.01,
+  closed:new Date(i*1000).toISOString()
+ }));
+ const result=agents.performanceAnalyst(decision,trades,"spot");
+ assert.equal(result.ok,false);
+ assert.equal(result.ready,false);
+ assert.match(result.reason,/kâr faktörü.*taşma/i);
+});
+
 test("performance analyst accepts mature positive paper outcomes within risk limits",()=>{
  const decision={id:"trend-B"};
  const trades=Array.from({length:10},(_,i)=>({
