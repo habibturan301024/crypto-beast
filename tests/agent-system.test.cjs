@@ -446,5 +446,9 @@ test("trade outcome review ignores untrusted coercible reason and net fields",()
  assert.equal(agents.reviewOutcome({reason:"",net:NaN}),
   "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
  assert.match(agents.reviewOutcome({reason:"STOP triggered",net:-1}),/Stop-loss/);
+ assert.equal(agents.reviewOutcome({reason:"STOP triggered",net:NaN}),
+  "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
+ assert.equal(agents.reviewOutcome({reason:"LIQUIDATION",net:Infinity}),
+  "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
  assert.match(agents.reviewOutcome({reason:"",net:-1}),/Zarar/);
 });
