@@ -727,6 +727,41 @@
       patterns, blockedPatterns:patterns.filter(x => x.blocked)
     };
   }
+  function recentUniqueOutcomes(tradeHistory, kind, strategyId, targetSymbol) {
+    if (!Array.isArray(tradeHistory)) return [];
+    const normalizedTarget = targetSymbol
+      ? String(targetSymbol).trim().toUpperCase() : null;
+    const latestByKey = new Map();
+    for (const trade of tradeHistory) {
+      if (!trade || trade.kind !== kind || trade.strategyId !== strategyId ||
+          (normalizedTarget && (typeof trade.symbol !== "string" ||
+            trade.symbol.trim().toUpperCase() !== normalizedTarget)) ||
+          !Number.isFinite(trade.returnPct) || trade.returnPct < -1 ||
+          typeof trade.closed !== "string") continue;
+      const closedTime = Date.parse(trade.closed);
+      if (!Number.isFinite(closedTime)) continue;
+      const key = trade.id != null ? String(trade.id) : JSON.stringify([
+        typeof trade.symbol === "string" ? trade.symbol.trim().toUpperCase() : trade.symbol,
+        trade.kind, typeof trade.side === "string" ? trade.side.trim().toUpperCase() : trade.side,
+        trade.strategyId, trade.opened, trade.closed, trade.qty, trade.entryFill ?? trade.entry, trade.exit
+      ]);
+      const previous = latestByKey.get(key);
+      if (!previous || closedTime > previous.closedTime) {
+        latestByKey.set(key, { trade, closedTime });
+      }
+    }
+    // Keep only the newest 20 outcomes in order; avoid sorting the full history.
+    const recent = [];
+    for (const outcome of latestByKey.values()) {
+      let index = 0;
+      while (index < recent.length && recent[index].closedTime >= outcome.closedTime) index++;
+      if (index >= 20) continue;
+      recent.splice(index, 0, outcome);
+      if (recent.length > 20) recent.pop();
+    }
+    return recent.map(outcome => outcome.trade);
+  }
+
   function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}, targetSymbol = null) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
@@ -737,22 +772,7 @@
       const historicalPatterns = buildLossPatterns(trainingStats.tradeDetails, sample.slice(0, split));
       const historicalLearning = { trades:trainingStats.trades, losses:trainingStats.trades-trainingStats.wins,
         netReturn:trainingStats.netReturn, patterns:historicalPatterns, blockedPatterns:historicalPatterns.filter(x=>x.blocked) };
-      const seenOutcomeKeys = new Set();
-      const outcomes = Array.isArray(tradeHistory) ? tradeHistory
-        .filter(t => t && t.kind === kind && t.strategyId === cfg.id &&
-          (!targetSymbol || (typeof t.symbol === "string" && t.symbol.trim().toUpperCase() === String(targetSymbol).trim().toUpperCase())) && Number.isFinite(t.returnPct) && t.returnPct >= -1 &&
-          typeof t.closed === "string" && Number.isFinite(Date.parse(t.closed)))
-        .sort((a, b) => Date.parse(b.closed) - Date.parse(a.closed))
-        .filter(t => {
-          const key = t.id != null ? String(t.id) : JSON.stringify([
-            typeof t.symbol === "string" ? t.symbol.trim().toUpperCase() : t.symbol,
-            t.kind, typeof t.side === "string" ? t.side.trim().toUpperCase() : t.side, t.strategyId, t.opened, t.closed, t.qty, t.entryFill ?? t.entry, t.exit
-          ]);
-          if (seenOutcomeKeys.has(key)) return false;
-          seenOutcomeKeys.add(key);
-          return true;
-        })
-        .slice(0, 20) : [];
+      const outcomes = recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol);
       const learningAvgReturn = robustMean(outcomes.map(t => t.returnPct));
       const learningConfidence = Math.min(1, outcomes.length / 20);
       const learningAdjustment = outcomes.length >= 5
