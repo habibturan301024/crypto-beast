@@ -183,7 +183,7 @@
     const end = i + 1;
     const fast = emaRange(a, end, cfg.fast), slow = emaRange(a, end, cfg.slow);
     const pf = emaRange(a, i, cfg.fast), ps = emaRange(a, i, cfg.slow), rv = rsiRange(a, end);
-    if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
+    if (fast === null || slow === null || pf === null || ps === null || rv === null) return null;
     if (cfg.mode === "range") {
       // Mean-reversion candidates are eligible only in a range regime known at this candle.
       if (classifyMarketRegimeRange(a, end) !== "range") return null;
