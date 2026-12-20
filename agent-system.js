@@ -1,13 +1,13 @@
 /* Crypto Beast multi-agent coordinator. Deterministic, free, paper-only agents. */
 (function(root){
  "use strict";
- function average(a,n){if(a.length<n)return null;let k=2/(n+1),v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+ function average(a,n,start=0,end=a.length){if(!Array.isArray(a)||!Number.isInteger(n)||n<1||!Number.isInteger(start)||!Number.isInteger(end)||start<0||end>a.length||end-start<n)return null;let sum=0;for(let i=start;i<start+n;i++)sum+=a[i];let k=2/(n+1),v=sum/n;for(let i=start+n;i<end;i++)v=a[i]*k+v*(1-k);return v}
  function regimeAgent(closes,side){
   if(!Array.isArray(closes)||closes.length<55||!["LONG","SHORT"].includes(side))
    return {name:"Piyasa rejimi",ok:false,reason:"Rejim için yeterli fiyat verisi veya geçerli yön yok"};
   if(!closes.every(price=>Number.isFinite(price)&&price>0))
    return {name:"Piyasa rejimi",ok:false,reason:"Rejim fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
-  const fast=average(closes.slice(-80),20),slow=average(closes.slice(-100),50);
+  const fast=average(closes,20,Math.max(0,closes.length-80)),slow=average(closes,50,Math.max(0,closes.length-100));
   if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
    return {name:"Piyasa rejimi",ok:false,reason:"Rejim trend ortalamaları geçersiz"};
   const spread=(fast-slow)/slow;
@@ -19,7 +19,7 @@
  function signalAgent(decision,closes){
   if(!decision||!decision.side)return {name:"Sinyal analisti",ok:false,reason:"Geçerli giriş sinyali yok"};
   if(!Array.isArray(closes)||closes.length<80)return {name:"Sinyal analisti",ok:false,reason:"Sinyal geçmişi yetersiz"};
-  const fast=average(closes.slice(-80),9),slow=average(closes.slice(-100),21);
+  const fast=average(closes,9,Math.max(0,closes.length-80)),slow=average(closes,21,Math.max(0,closes.length-100));
   const spread=Math.abs(fast-slow)/slow;
   const ok=Number.isFinite(spread)&&spread>=0.00015&&decision.qualityPass===true;
   return {name:"Sinyal analisti",ok,reason:ok?"Sinyal ve doğrulama kalitesi yeterli":"Sinyal gücü veya doğrulama puanı yetersiz"};
@@ -30,7 +30,7 @@
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama için yeterli mum veya yönlü sinyal yok"};
   if(!a.every(price=>Number.isFinite(price)&&price>0))
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Tarama fiyat geçmişinde geçersiz veya pozitif olmayan fiyat bulundu"};
-  const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
+  const fast=average(a,20,Math.max(0,a.length-80)),slow=average(a,50,Math.max(0,a.length-100));
   if(!Number.isFinite(fast)||!Number.isFinite(slow)||slow<=0)
    return {name:"Coin tarayıcı",ok:false,score:0,reason:"Trend verisi geçersiz"};
   const spread=(fast-slow)/slow;
@@ -198,7 +198,7 @@
   const valid=a.length>=2&&["LONG","SHORT"].includes(side)&&a.every(price=>Number.isFinite(price)&&price>0);
   if(!valid)return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
    volatilityBucket:volatilityPct<0.001?"low":volatilityPct<0.003?"normal":"high",rsiBucket:"mid",valid:false};
-  const fast=average(a.slice(-80),20),slow=average(a.slice(-100),50);
+  const fast=average(a,20,Math.max(0,a.length-80)),slow=average(a,50,Math.max(0,a.length-100));
   if((fast!==null&&!Number.isFinite(fast))||(slow!==null&&!Number.isFinite(slow))||
      (Number.isFinite(slow)&&slow<=0))
    return {side,trendStrength:0,volatilityPct,rsi:50,trendBucket:"flat",
