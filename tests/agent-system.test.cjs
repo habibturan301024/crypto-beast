@@ -485,7 +485,7 @@ test("trade outcome review fails closed without invoking accessor or inherited f
  assert.equal(agents.reviewOutcome(hostileNet),expected);
  assert.equal(agents.reviewOutcome(hostileReason),expected);
  assert.equal(getterCalls,0);
- assert.equal(agents.reviewOutcome(inherited),"İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
+ assert.equal(agents.reviewOutcome(inherited),expected);
  assert.match(agents.reviewOutcome({net:-1,reason:"STOP"}),/Stop-loss/);
 });
  
