@@ -120,16 +120,26 @@
  function performanceAnalyst(decision,history,kind){
   const name="Performans analisti";
   if(!decision||!decision.id)return {name,ok:false,reason:"Performans için strateji kimliği yok"};
-  const candidates=(Array.isArray(history)?history:[]).filter(t=>t&&t.kind===kind&&t.strategyId===decision.id&&t.positionClosed!==false);
-  const invalidRecords=candidates.filter(t=>!Number.isFinite(t.net)||!Number.isFinite(t.returnPct)||
-    t.returnPct<=-1||!Number.isFinite(Date.parse(t.closed||""))).length;
-  if(invalidRecords>0)return {name,ok:false,ready:false,samples:candidates.length,invalidRecords,
+  const rows=[],source=Array.isArray(history)?history:[];let candidateCount=0,invalidRecords=0;
+  for(const trade of source){
+    if(!trade||trade.kind!==kind||trade.strategyId!==decision.id||trade.positionClosed===false)continue;
+    candidateCount++;
+    const closedAt=Date.parse(trade.closed||"");
+    if(!Number.isFinite(trade.net)||!Number.isFinite(trade.returnPct)||trade.returnPct<=-1||!Number.isFinite(closedAt)){
+      invalidRecords++;continue;
+    }
+    let low=0,high=rows.length;
+    while(low<high){const mid=(low+high)>>1;if(rows[mid].closedAt<=closedAt)low=mid+1;else high=mid;}
+    rows.splice(low,0,{trade,closedAt});
+    if(rows.length>30)rows.shift();
+  }
+  if(invalidRecords>0)return {name,ok:false,ready:false,samples:candidateCount,invalidRecords,
     reason:"Strateji paper geçmişinde eksik veya geçersiz işlem kaydı var; performans onayı reddedildi"};
-  const rows=candidates.sort((a,b)=>Date.parse(a.closed)-Date.parse(b.closed)).slice(-30);
   if(rows.length<10)return {name,ok:true,ready:false,samples:rows.length,
     reason:"Gerçek paper işlem geçmişinde en az 10 örnek bekleniyor; bu kapı henüz veto üretmiyor"};
   let wins=0,losses=0,net=0,equity=1,peak=1,maxDrawdown=0;
-  for(const trade of rows){
+  for(const row of rows){
+    const trade=row.trade;
     net+=trade.net;
     if(trade.net>0)wins+=trade.net;else if(trade.net<0)losses+=Math.abs(trade.net);
     equity*=1+trade.returnPct;
