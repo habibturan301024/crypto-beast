@@ -68,6 +68,9 @@ test("market data request stops after the configured bounded attempt count", asy
 test("retry classifier only retries transient HTTP and transport failures", () => {
   assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("busy"), { status: 429 })), true);
   assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("upstream"), { status: 503 })), true);
+  assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("server boundary"), { status: 599 })), true);
+  assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("invalid HTTP status"), { status: 600 })), false);
+  assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("invalid HTTP status"), { status: 99 })), false);
   assert.equal(Paper.isRetryableMarketError(Object.assign(new Error("bad request"), { status: 400 })), false);
   assert.equal(Paper.isRetryableMarketError(new TypeError("fetch failed")), true);
   assert.equal(Paper.isRetryableMarketError(new Error("invalid market payload")), false);
