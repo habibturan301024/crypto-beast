@@ -200,6 +200,7 @@ test("skeptical auditor rejects coerced numeric evidence",()=>{
   assert.equal(agents.skepticAgent({...valid,[field]:String(valid[field])}).ok,false,field+" must be a number");
  }
  assert.equal(agents.skepticAgent({...valid,maxDrawdown:false}).ok,false);
+ assert.equal(agents.skepticAgent({...valid,profitFactor:new Number(1.3)}).ok,false);
 });
 
 test("historical critic vetoes repeated losses in the same market regime", () => {
