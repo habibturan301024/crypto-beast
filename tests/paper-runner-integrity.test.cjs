@@ -761,7 +761,8 @@ test("paper state persistence refuses a pre-existing temporary symlink", () => {
     assert.throws(() => Paper.saveState(Paper.fresh(), target), /EEXIST|file already exists/i);
     assert.equal(fs.readFileSync(victim, "utf8"), "preserve-me");
     assert.equal(fs.existsSync(target), false);
-    assert.equal(fs.existsSync(temporary), false);
+    assert.equal(fs.lstatSync(temporary).isSymbolicLink(), true);
+    assert.equal(fs.readlinkSync(temporary), victim);
   } finally {
     fs.rmSync(dir, {recursive:true,force:true});
   }
