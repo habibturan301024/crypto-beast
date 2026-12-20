@@ -2842,6 +2842,7 @@ test("strategy learning selects the newest 20 unique outcomes without sorting fu
   assert.ok(source.includes("recentUniqueOutcomes(tradeHistory, kind, cfg.id, targetSymbol)"));
 });
 
+// Trend-mode indicator checks use bounded indexes; range modes retain their explicit regime windows.
 test("signal indicators scan indexed ranges without allocating full prefix arrays", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const start = source.indexOf("function signalAt(");
