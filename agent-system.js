@@ -63,6 +63,7 @@
    if(!Number.isFinite(before)||!Number.isFinite(after)||before<=0||after<=0)
     return {name,ok:false,reason:"Karşı-tez verisinde geçersiz fiyat bulundu"};
    const move=Math.log(after/before);
+   // Reject finite-price ratios that overflow before they can poison veto metrics.
    if(!Number.isFinite(move))return {name,ok:false,reason:"Karşı-tez fiyat değişimi sayısal olarak hesaplanamadı"};
    if(Math.abs(move)<0.00001)continue;
    observed++;totalMagnitude+=Math.abs(move);
