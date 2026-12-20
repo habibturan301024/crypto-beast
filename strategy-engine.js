@@ -156,11 +156,30 @@
     if (!losses) return 100;
     return 100 - 100 / (1 + gains / losses);
   }
+  function emaRange(a, end, n) {
+    if (end < n) return null;
+    const k = 2 / (n + 1);
+    let seedSum = 0;
+    for (let i = 0; i < n; i++) seedSum += a[i];
+    let value = seedSum / n;
+    for (let i = n; i < end; i++) value = a[i] * k + value * (1 - k);
+    return value;
+  }
+  function rsiRange(a, end, n = 14) {
+    if (end < n + 1) return null;
+    let gains = 0, losses = 0;
+    for (let i = end - n; i < end; i++) {
+      const change = a[i] - a[i - 1];
+      if (change > 0) gains += change; else losses -= change;
+    }
+    if (!losses) return 100;
+    return 100 - 100 / (1 + gains / losses);
+  }
   function signalAt(a, i, cfg, kind) {
     if (i < cfg.slow + 15) return null;
-    const now = a.slice(0, i + 1), prev = a.slice(0, i);
-    const fast = ema(now, cfg.fast), slow = ema(now, cfg.slow);
-    const pf = ema(prev, cfg.fast), ps = ema(prev, cfg.slow), rv = rsi(now);
+    const end = i + 1;
+    const fast = emaRange(a, end, cfg.fast), slow = emaRange(a, end, cfg.slow);
+    const pf = emaRange(a, i, cfg.fast), ps = emaRange(a, i, cfg.slow), rv = rsiRange(a, end);
     if ([fast, slow, pf, ps, rv].some(x => x === null)) return null;
     if (cfg.mode === "range") {
       // Mean-reversion candidates are eligible only in a range regime known at this candle.
@@ -181,15 +200,15 @@
       if (classifyMarketRegime(prev) !== "range") return null;
       const window=prev.slice(-cfg.rangeWindow);
       if(window.length<cfg.rangeWindow||!Number.isFinite(cfg.breakoutPct)||cfg.breakoutPct<=0)return null;
-      const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=now[now.length-1];
+      const priorHigh=Math.max(...window),priorLow=Math.min(...window),current=a[i];
       if(current>priorHigh*(1+cfg.breakoutPct)&&rv>=cfg.longRsiMin&&rv<=cfg.longRsiMax)return "LONG";
       if(kind==="futures"&&current<priorLow*(1-cfg.breakoutPct)&&rv>=cfg.shortRsiMin&&rv<=cfg.shortRsiMax)return "SHORT";
       return null;
     }
     // Trend-continuation entries are more frequent than crossover-only entries.
     // Price must remain on the trend side of the fast EMA; RSI bounds still filter extremes.
-    if (fast > slow && now[now.length - 1] >= fast && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
-    if (kind === "futures" && fast < slow && now[now.length - 1] <= fast && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
+    if (fast > slow && a[i] >= fast && rv >= cfg.longMin && rv <= cfg.longMax) return "LONG";
+    if (kind === "futures" && fast < slow && a[i] <= fast && rv >= cfg.shortMin && rv <= cfg.shortMax) return "SHORT";
     return null;
   }
   function scoreSignalConfidence(side, rsiValue, cfg) {
