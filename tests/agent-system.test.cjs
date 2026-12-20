@@ -442,7 +442,9 @@ test("trade outcome review ignores untrusted coercible reason and net fields",()
  const hostile={toString(){throw new Error("unexpected coercion")},valueOf(){throw new Error("unexpected coercion")}};
  assert.doesNotThrow(()=>agents.reviewOutcome({reason:Symbol("bad"),net:hostile}));
  assert.equal(agents.reviewOutcome({reason:Symbol("bad"),net:hostile}),
-  "Kârlı kapanış: kullanılan strateji ve piyasa koşulları öğrenme geçmişine eklendi.");
+  "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
+ assert.equal(agents.reviewOutcome({reason:"",net:NaN}),
+  "İşlem kaydı doğrulanamadı; net sonuç sayısal değil.");
  assert.match(agents.reviewOutcome({reason:"STOP triggered",net:-1}),/Stop-loss/);
  assert.match(agents.reviewOutcome({reason:"",net:-1}),/Zarar/);
 });
