@@ -2852,6 +2852,9 @@ test("signal indicators scan indexed ranges without allocating full prefix array
   assert.match(implementation, /emaRange\(a, end, cfg\.fast\)/);
   assert.match(implementation, /emaRange\(a, i, cfg\.fast\)/);
   assert.match(implementation, /rsiRange\(a, end\)/);
+  const trendBranch = implementation.slice(implementation.indexOf("// Trend-continuation entries"));
+  assert.match(trendBranch, /fast > slow && a\\[i\\] >= fast/);
+  assert.match(trendBranch, /fast < slow && a\\[i\\] <= fast/);
   assert.doesNotMatch(implementation, /a\.slice\(0, i \+ 1\)/);
   assert.doesNotMatch(implementation, /a\.slice\(0, i\)/);
 });
