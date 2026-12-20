@@ -784,3 +784,39 @@ test("market context RSI scans the trailing fifteen closes without allocating a 
  const flat=agents.captureContext(Array(20).fill(100),"LONG",{volatility:0.001});
  assert.equal(flat.rsi,50);
 });
+
+
+test("historical critic retains a bounded outcome window without intermediate history arrays",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../agent-system.js"),"utf8");
+ const start=source.indexOf("function criticAgent(");
+ const end=source.indexOf("function anomalyAgent(",start);
+ const implementation=source.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ for(const method of [".filter(",".map(",".slice(",".reduce("])assert.ok(!implementation.includes(method),method+" should not allocate history intermediates");
+ assert.ok(implementation.includes("if(outcomes.length>=30)continue"));
+ const decision={id:"bounded-critic"};
+ const entryContext={side:"LONG",trendBucket:"weak",volatilityBucket:"normal",rsiBucket:"mid",valid:true};
+ const history=Array.from({length:12000},(_,i)=>({
+  kind:i%5===0?"futures":"spot",strategyId:i%11===0?"other":decision.id,
+  net:i%7===0?-1:2,returnPct:i%7===0?-0.001:0.002,
+  entryContext,positionClosed:i%13===0?false:true
+ }));
+ const legacy=history.filter(trade=>{
+  if(!trade||typeof trade!=="object")return false;
+  const row={};
+  for(const key of ["kind","strategyId","positionClosed","net","returnPct","entryContext"]){
+   const value=Object.getOwnPropertyDescriptor(trade,key)?.value;
+   if(value!==undefined)row[key]=value;
+  }
+  return row.kind==="spot"&&row.strategyId===decision.id&&row.positionClosed!==false&&
+   Number.isFinite(row.net)&&Number.isFinite(row.returnPct)&&row.returnPct>-1;
+ }).slice(0,30);
+ const expectedAverage=legacy.reduce((sum,trade)=>sum+trade.returnPct,0)/legacy.length;
+ const result=agents.criticAgent(decision,history,"spot",{entryContext});
+ assert.equal(result.samples,30);
+ assert.equal(result.similarSamples,30);
+ assert.equal(result.similarLosses,legacy.filter(trade=>trade.net<0||trade.returnPct<0).length);
+ assert.ok(Math.abs(result.averageReturn-expectedAverage)<1e-12);
+});
