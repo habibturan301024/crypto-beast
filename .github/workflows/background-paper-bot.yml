@@ -38,8 +38,11 @@ jobs:
         with:
           node-version: 20
       - name: Run paper trading cycle
+        timeout-minutes: 3
         run: node app/server/paper-runner.cjs state/bot-state.json
+      # Persist the latest atomic market checkpoint even if the cycle step times out.
       - name: Save paper state
+        if: always()
         working-directory: state
         env:
           GH_TOKEN: ${{ github.token }}

@@ -94,26 +94,41 @@ function saveState(state, filePath = STATE_PATH) {
   if (!state || typeof state !== "object" || Array.isArray(state) || state.mode !== "paper-only") {
     throw new Error("Paper state save blocked: mode must be paper-only");
   }
-  const target = path.resolve(filePath);
-  const temporary = target + ".tmp";
+  const target = path.resolve(filePath), temporary = target + ".tmp";
   const snapshot = JSON.stringify(state, null, 2) + "\n";
-  if (Buffer.byteLength(snapshot, "utf8") > MAX_STATE_FILE_BYTES) {
-    throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
-  }
-  fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-  let temporaryCreated = false;
+  if (Buffer.byteLength(snapshot, "utf8") > MAX_STATE_FILE_BYTES) throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
+  fs.mkdirSync(path.dirname(target), {recursive:true,mode:0o700});
+  let temporaryCreated=false;
   try {
-    fs.writeFileSync(temporary, snapshot, { flag: "wx", mode: 0o600 });
-    temporaryCreated = true;
-    // Reassert restrictive permissions explicitly before publishing the snapshot.
-    fs.chmodSync(temporary, 0o600);
-    fs.renameSync(temporary, target);
-  } catch (error) {
-    if (temporaryCreated) {
-      try { fs.unlinkSync(temporary); } catch {}
-    }
-    throw new Error("Paper state save failed; previous snapshot was preserved: " + error.message);
+    fs.writeFileSync(temporary,snapshot,{flag:"wx",mode:0o600}); temporaryCreated=true;
+    fs.chmodSync(temporary,0o600); fs.renameSync(temporary,target);
+  } catch(error) {
+    if(temporaryCreated){try{fs.unlinkSync(temporary);}catch{}}
+    throw new Error("Paper state save failed; previous snapshot was preserved: "+error.message);
   }
+}
+function marketRequestBudget(kind, historyBackfill=false) {
+  if(kind!=="spot"&&kind!=="futures") throw new TypeError("Market kind must be spot or futures");
+  const requests={candles:1,fundingHistory:kind==="futures"?1:0,orderBook:kind==="futures"?2:1,historyBackfill:historyBackfill?1:0};
+  return {requests,total:Object.values(requests).reduce((sum,count)=>sum+count,0)};
+}
+function appendMarketDiagnostics(state,kind,symbol,startedAt,primaryFetchMs,backfillMs,historyBackfill) {
+  state.marketDiagnostics=Array.isArray(state.marketDiagnostics)?state.marketDiagnostics:[];
+  const budget=marketRequestBudget(kind,historyBackfill);
+  state.marketDiagnostics.push({kind,symbol,durationMs:Math.max(0,Date.now()-startedAt),
+    primaryFetchMs:Math.max(0,primaryFetchMs),historyBackfillMs:Math.max(0,backfillMs),
+    requestCounts:budget.requests,totalRequests:budget.total});
+  if(state.marketDiagnostics.length>30)state.marketDiagnostics.shift();
+}
+function saveCheckpoint(state,filePath=STATE_PATH) {
+  const accounting=reconcileAccounting(state),audit=verifyAuditTrail(state.auditTrail);
+  assertPersistableState(accounting,audit);
+  state.accountingReconciliation=accounting;
+  state.checkpoint={at:new Date().toISOString(),phase:"market-processing",
+    completedMarkets:Number.isSafeInteger(state.checkpoint&&state.checkpoint.completedMarkets)?state.checkpoint.completedMarkets:0,
+    marketScanCursor:Number.isInteger(state.marketScanCursor)?state.marketScanCursor:0};
+  saveState(state,filePath);
+  return {accounting,audit};
 }
 let activeMarketRequests = 0;
 const marketRequestWaiters = [];
@@ -903,12 +918,14 @@ async function fetchFundingHistory(symbol) {
   return payload.data.map(x => ({ time:Number(x.fundingTime), rate:Number(x.realizedRate ?? x.fundingRate) }))
     .filter(x => Number.isFinite(x.time) && Number.isFinite(x.rate));
 }
-async function processMarket(s, kind, symbol, allowHistoryBackfill = false, marketQuality = null) {
-  const [rows, fundingEvents, orderBook] = await Promise.all([
-    fetchCandles(kind, symbol),
-    kind === "futures" ? fetchFundingHistory(symbol) : Promise.resolve([]),
+async function processMarket(s,kind,symbol,allowHistoryBackfill=false,marketQuality=null) {
+  const marketStartedAt=Date.now(),primaryFetchStartedAt=Date.now();
+  const [rows,fundingEvents,orderBook]=await Promise.all([
+    fetchCandles(kind,symbol),
+    kind==="futures"?fetchFundingHistory(symbol):Promise.resolve([]),
     fetchOrderBook(kind,symbol).catch(error=>{s.executionWarnings=Array.isArray(s.executionWarnings)?s.executionWarnings:[];s.executionWarnings.push("orderbook "+kind+":"+symbol+": "+error.message);return null;})
   ]);
+  const primaryFetchDurationMs=Date.now()-primaryFetchStartedAt;
   const referencePrice=Number(marketQuality&&marketQuality.referencePrice);
   const referenceTimestamp=Number(marketQuality&&marketQuality.referenceTimestamp);
   const referenceAgeMs=Date.now()-referenceTimestamp;
@@ -922,11 +939,13 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
   const key = kind + ":" + symbol;
   s.ohlc = s.ohlc || {};
   const storedBars = Array.isArray(s.ohlc[key]) ? s.ohlc[key] : [];
-  let olderRows = [];
-  if (allowHistoryBackfill && storedBars.length < MAX_HISTORY_CANDLES && rows.length) {
-    const beforeTime = storedBars.length ? storedBars[0].time : rows[0].time;
-    try { olderRows = await fetchOlderCandles(kind, symbol, beforeTime); }
-    catch (error) { s.errors.push("history " + key + ": " + error.message); }
+  let olderRows=[],historyBackfillDurationMs=0;
+  const historyBackfillRequested=!!(allowHistoryBackfill&&storedBars.length<MAX_HISTORY_CANDLES&&rows.length);
+  if(historyBackfillRequested){
+    const backfillStartedAt=Date.now(),beforeTime=storedBars.length?storedBars[0].time:rows[0].time;
+    try{olderRows=await fetchOlderCandles(kind,symbol,beforeTime);}
+    catch(error){s.errors.push("history "+key+": "+error.message);}
+    finally{historyBackfillDurationMs=Date.now()-backfillStartedAt;}
   }
   const lastProcessed = Number(s.lastProcessed[key]) || 0;
   const baseMap = new Map();
@@ -939,7 +958,8 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
     workingBars = [...seedMap.values()].sort((a,b)=>a.time-b.time).slice(-MAX_HISTORY_CANDLES);
     s.ohlc[key] = workingBars;
     s.candles[key] = workingBars.map(c => c.close);
-    s.lastProcessed[key] = rows.length ? rows[rows.length - 1].time : 0;
+    s.lastProcessed[key]=rows.length?rows[rows.length-1].time:0;
+    appendMarketDiagnostics(s,kind,symbol,marketStartedAt,primaryFetchDurationMs,historyBackfillDurationMs,historyBackfillRequested);
     return;
   }
   let history = workingBars.map(c => c.close).filter(x => Number.isFinite(x) && x > 0);
@@ -1005,8 +1025,9 @@ async function processMarket(s, kind, symbol, allowHistoryBackfill = false, mark
     }
     s.lastProcessed[key] = candle.time;
   }
-  s.ohlc[key] = workingBars;
-  s.candles[key] = history.slice(-MAX_HISTORY_CANDLES);
+  s.ohlc[key]=workingBars;
+  s.candles[key]=history.slice(-MAX_HISTORY_CANDLES);
+  appendMarketDiagnostics(s,kind,symbol,marketStartedAt,primaryFetchDurationMs,historyBackfillDurationMs,historyBackfillRequested);
 }
 function summarizeEntryGateDiagnostics(strategyLearning, now = new Date().toISOString()) {
   const rows = Object.entries(strategyLearning && typeof strategyLearning === "object" ? strategyLearning : {})
@@ -1143,17 +1164,19 @@ async function main() {
   s.accountingReconciliation = reconcileAccounting(s);
   const errors = [];
   s.executionWarnings=[];
-  const markets = [];
-  const qualityByMarket = new Map();
-  for (const kind of ["spot","futures"]) {
-    let ranked = [];
-    try { ranked = await fetchLiquidMarkets(kind); }
-    catch (error) { errors.push("liquidity " + kind + ": " + error.message); }
+  const markets=[],qualityByMarket=new Map();
+  let discoveryRequestCount=0;
+  for(const kind of ["spot","futures"]){
+    let ranked=[];
+    discoveryRequestCount++;
+    try{ranked=await fetchLiquidMarkets(kind);}
+    catch(error){errors.push("liquidity "+kind+": "+error.message);}
     let referencePrices=new Map();
-    try {
+    try{
       const referenceTargets=[...ranked.map(x=>x.symbol),...s.positions.filter(p=>p.kind===kind).map(p=>p.symbol)];
+      if(referenceTargets.length)discoveryRequestCount++;
       referencePrices=await fetchReferencePrices(kind,referenceTargets);
-    } catch(error) { errors.push("reference "+kind+": "+error.message); }
+    }catch(error){errors.push("reference "+kind+": "+error.message);}
     for (const quality of ranked) {
       const reference=referencePrices.get(quality.symbol);
       quality.referencePrice=reference?reference.price:null;
@@ -1175,10 +1198,11 @@ async function main() {
     }
   }
   phaseDurationsMs.discovery = Date.now() - cycleStartedAt;
-  // Rotate bounded scans; every open position remains in the processing set.
-  const scanBatch = selectMarketBatch(markets, s.positions, s.marketScanCursor, MAX_MARKETS_PER_RUN);
-  s.marketScanCursor = scanBatch.cursorEnd;
-  const marketsToProcess = scanBatch.markets;
+  // Rotate bounded scans; advance only across completed markets.
+  const scanBatch=selectMarketBatch(markets,s.positions,s.marketScanCursor,MAX_MARKETS_PER_RUN);
+  s.marketScanCursor=scanBatch.cursorStart;
+  s.marketDiagnostics=[];
+  const marketsToProcess=scanBatch.markets;
   const backfillStart = marketsToProcess.length && Number.isInteger(s.historyBackfillCursor) ? s.historyBackfillCursor % marketsToProcess.length : 0;
   const backfillKeys = new Set();
   for (let i = 0; i < Math.min(MAX_HISTORY_BACKFILLS_PER_RUN, marketsToProcess.length); i++) {
@@ -1188,19 +1212,52 @@ async function main() {
   s.historyBackfillCursor = marketsToProcess.length ? (backfillStart + backfillKeys.size) % marketsToProcess.length : 0;
   // Refresh mark/funding state first so a liquidation trigger is queued before
   // this run obtains fresh books and processes the next completed candle.
-  const fundingStartedAt = Date.now();
-  const fundingErrors = [];
-  try { await processFunding(s, fundingErrors); } catch (e) { fundingErrors.push("funding: " + e.message); }
-  phaseDurationsMs.funding = Date.now() - fundingStartedAt;
+  const fundingStartedAt=Date.now(),fundingErrors=[];
+  const fundingRequestCount=s.positions.filter(p=>p.kind==="futures").length*3;
+  try{await processFunding(s,fundingErrors);}catch(e){fundingErrors.push("funding: "+e.message);}
+  phaseDurationsMs.funding=Date.now()-fundingStartedAt;
   errors.push(...fundingErrors);
-  const marketProcessingStartedAt = Date.now();
-  await Promise.all(marketsToProcess.map(async ({ kind, symbol }) => {
-    await acquireMarketSlot();
-    try { await processMarket(s, kind, symbol, backfillKeys.has(kind + ":" + symbol), qualityByMarket.get(kind + ":" + symbol) || null); }
-    catch (e) { errors.push(kind + "/" + symbol + ": " + e.message); }
-    finally { releaseMarketSlot(); }
-  }));
-  phaseDurationsMs.marketProcessing = Date.now() - marketProcessingStartedAt;
+  const marketProcessingStartedAt=Date.now();
+  const scanMarketKeys=marketsToProcess.slice(scanBatch.positionMarketCount).map(m=>m.kind+":"+m.symbol);
+  const completedScanKeys=new Set();
+  let completedScanPrefix=0,completedMarketCount=0;
+  for(let offset=0;offset<marketsToProcess.length;offset+=6){
+    const batch=marketsToProcess.slice(offset,offset+6);
+    const outcomes=await Promise.all(batch.map(async({kind,symbol})=>{
+      await acquireMarketSlot();
+      try{
+        await processMarket(s,kind,symbol,backfillKeys.has(kind + ":" + symbol),qualityByMarket.get(kind + ":" + symbol) || null);
+        return {ok:true,kind,symbol};
+      }catch(error){return {ok:false,kind,symbol,error};}
+      finally{releaseMarketSlot();}
+    }));
+    const failures=outcomes.filter(result=>!result.ok);
+    if(failures.length){
+      for(const failure of failures)errors.push(failure.kind+"/"+failure.symbol+": "+failure.error.message);
+      s.errors=errors.slice(0,10);
+      throw new Error("Market batch checkpoint withheld after "+failures.length+" failed market(s)");
+    }
+    for(const result of outcomes){
+      completedMarketCount++;
+      const key=result.kind+":"+result.symbol;
+      if(scanMarketKeys.includes(key))completedScanKeys.add(key);
+    }
+    while(completedScanPrefix<scanMarketKeys.length&&completedScanKeys.has(scanMarketKeys[completedScanPrefix]))completedScanPrefix++;
+    s.marketScanCursor=scanMarketKeys.length?(scanBatch.cursorStart+completedScanPrefix)%scanBatch.scanMarketCount:scanBatch.cursorStart;
+    s.errors=errors.slice(0,10);
+    s.checkpoint={at:new Date().toISOString(),phase:"market-processing",completedMarkets:completedMarketCount,marketScanCursor:s.marketScanCursor};
+    s.runDiagnostics={at:s.checkpoint.at,phase:"market-processing",
+      phaseDurationsMs:{...phaseDurationsMs,marketProcessing:Date.now()-marketProcessingStartedAt},
+      discoveredMarkets:markets.length,availableScanMarkets:scanBatch.scanMarketCount,
+      processedMarkets:completedMarketCount,processedScanMarkets:completedScanPrefix,
+      alwaysManagedPositionMarkets:scanBatch.positionMarketCount,
+      requestCounts:{discovery:discoveryRequestCount,funding:fundingRequestCount,
+        marketProcessing:s.marketDiagnostics.reduce((sum,row)=>sum+row.totalRequests,0)}};
+    s.runDiagnostics.requestCounts.total=Object.values(s.runDiagnostics.requestCounts).reduce((sum,count)=>sum+count,0);
+    saveCheckpoint(s);
+  }
+  phaseDurationsMs.marketProcessing=Date.now()-marketProcessingStartedAt;
+  if(completedScanPrefix===scanMarketKeys.length)s.marketScanCursor=scanBatch.cursorEnd;
   errors.push(...(Array.isArray(s.executionWarnings)?s.executionWarnings:[]));
   s.status = errors.length ? (s.lastRunAt ? "degraded" : "waiting") : "active";
   s.errors = errors.slice(0, 10);
@@ -1219,19 +1276,24 @@ async function main() {
   s.profitabilityEvidence.audit = {valid:audit.valid,records:audit.records,head:audit.head||null};
   s.entryGateDiagnostics = summarizeEntryGateDiagnostics(s.strategyLearning);
   const closedHistoryMetrics = summarizeClosedHistory(s.history);
-  s.runDiagnostics = { at:s.lastRunAt, durationMs:Date.now()-cycleStartedAt, phaseDurationsMs,
-    discoveredMarkets:markets.length, availableScanMarkets:scanBatch.scanMarketCount,
-    processedMarkets:marketsToProcess.length, processedScanMarkets:scanBatch.selectedScanCount,
-    alwaysManagedPositionMarkets:scanBatch.positionMarketCount, maxScanMarketsPerRun:MAX_MARKETS_PER_RUN,
-    scanCursorStart:scanBatch.cursorStart, scanCursorEnd:scanBatch.cursorEnd,
-    historyBackfillsScheduled:backfillKeys.size };
+  s.runDiagnostics={at:s.lastRunAt,durationMs:Date.now()-cycleStartedAt,phaseDurationsMs,
+    discoveredMarkets:markets.length,availableScanMarkets:scanBatch.scanMarketCount,
+    processedMarkets:completedMarketCount,processedScanMarkets:completedScanPrefix,
+    alwaysManagedPositionMarkets:scanBatch.positionMarketCount,maxScanMarketsPerRun:MAX_MARKETS_PER_RUN,
+    scanCursorStart:scanBatch.cursorStart,scanCursorEnd:s.marketScanCursor,
+    historyBackfillsScheduled:backfillKeys.size,
+    requestCounts:{discovery:discoveryRequestCount,funding:fundingRequestCount,
+      marketProcessing:s.marketDiagnostics.reduce((sum,row)=>sum+row.totalRequests,0)},
+    marketTimings:s.marketDiagnostics.slice(-30)};
+  s.runDiagnostics.requestCounts.total=Object.values(s.runDiagnostics.requestCounts).reduce((sum,count)=>sum+count,0);
   s.metrics = { equity: equity(s), pnl: equity(s) - s.initial, ...closedHistoryMetrics,
     openPositions: s.positions.length, dailyTrades: tradeCount(s), dailyLossPct: s.dailyStart > 0 ? (s.dailyStart - equity(s)) / s.dailyStart : 0,
     riskPause: riskReason(s) };
-  assertPersistableState(s.accountingReconciliation, audit);
+  assertPersistableState(s.accountingReconciliation,audit);
+  s.checkpoint={at:s.lastRunAt,phase:"completed",completedMarkets:completedMarketCount,marketScanCursor:s.marketScanCursor};
   saveState(s);
-  console.log(JSON.stringify({ status:s.status, lastRunAt:s.lastRunAt, metrics:s.metrics, runDiagnostics:s.runDiagnostics, errors:s.errors }, null, 2));
+  console.log(JSON.stringify({status:s.status,lastRunAt:s.lastRunAt,metrics:s.metrics,runDiagnostics:s.runDiagnostics,errors:s.errors},null,2));
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
+module.exports={fresh,loadState,saveState,saveCheckpoint,marketRequestBudget,appendMarketDiagnostics,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
