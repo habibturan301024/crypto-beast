@@ -1,6 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const Paper = require("../server/paper-runner.cjs");
 
 function response(status, payload = { ok: true }) {
@@ -216,4 +219,29 @@ test("market scan cursor is normalized and scan batches never exceed the configu
   const invalid = Paper.selectMarketBatch(markets, [], -1, 0);
   assert.equal(invalid.markets.length, 0);
   assert.equal(invalid.cursorStart, 0);
+});
+
+test("market request budget reports spot, futures and optional backfill calls", () => {
+  assert.deepEqual(Paper.marketRequestBudget("spot"), {requests:{candles:1,fundingHistory:0,orderBook:1,historyBackfill:0},total:2});
+  assert.deepEqual(Paper.marketRequestBudget("futures",true), {requests:{candles:1,fundingHistory:1,orderBook:2,historyBackfill:1},total:5});
+  assert.throws(()=>Paper.marketRequestBudget("margin"),/Market kind/);
+});
+test("market diagnostics retain request counts and non-negative timings", () => {
+  const state={marketDiagnostics:[]};
+  Paper.appendMarketDiagnostics(state,"futures","BTCUSDT",Date.now()-25,20,5,true);
+  assert.equal(state.marketDiagnostics[0].totalRequests,5);
+  assert.deepEqual(state.marketDiagnostics[0].requestCounts,{candles:1,fundingHistory:1,orderBook:2,historyBackfill:1});
+  assert.ok(state.marketDiagnostics[0].durationMs>=0&&state.marketDiagnostics[0].primaryFetchMs>=0&&state.marketDiagnostics[0].historyBackfillMs>=0);
+});
+test("safe paper checkpoint atomically persists reconciled state", () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-checkpoint-")),file=path.join(dir,"bot-state.json");
+  try{
+    const state=Paper.fresh();state.checkpoint={completedMarkets:2};
+    Paper.saveCheckpoint(state,file);
+    const saved=Paper.loadState(file);
+    assert.equal(saved.mode,"paper-only");
+    assert.equal(saved.checkpoint.phase,"market-processing");
+    assert.equal(saved.checkpoint.completedMarkets,2);
+    assert.equal(saved.accountingReconciliation.valid,true);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
