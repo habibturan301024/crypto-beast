@@ -20,13 +20,14 @@ test("market data request retries a transient network failure and then succeeds"
   });
   assert.deepEqual(result, { data: [1] });
   assert.equal(calls, 2);
-  assert.deepEqual(delays, [250]);
+  assert.deepEqual(delays, [200]);
 });
 
 test("market data request retries HTTP 429 and 5xx with bounded exponential delays", async () => {
   let calls = 0;
   const delays = [];
   const result = await Paper.getJson("https://example.test/market", {
+    maxAttempts: 3,
     fetchImpl: async () => {
       calls++;
       return calls === 1 ? response(429) : calls === 2 ? response(503) : response(200, { ok: true });
@@ -35,7 +36,7 @@ test("market data request retries HTTP 429 and 5xx with bounded exponential dela
   });
   assert.deepEqual(result, { ok: true });
   assert.equal(calls, 3);
-  assert.deepEqual(delays, [250, 500]);
+  assert.deepEqual(delays, [200, 400]);
 });
 
 test("market data request does not retry permanent client errors", async () => {
@@ -62,7 +63,43 @@ test("market data request stops after the configured bounded attempt count", asy
     /Market data HTTP 503/
   );
   assert.equal(calls, 3);
-  assert.deepEqual(delays, [250, 500]);
+  assert.deepEqual(delays, [200, 400]);
+});
+
+test("default market request retry budget is two attempts with an eight-second timeout", async () => {
+  let calls = 0;
+  const delays = [];
+  await assert.rejects(
+    Paper.getJson("https://example.test/market", {
+      fetchImpl: async (_url, options) => {
+        calls++;
+        assert.ok(options.signal instanceof AbortSignal);
+        return response(503);
+      },
+      sleep: async ms => delays.push(ms)
+    }),
+    /Market data HTTP 503/
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [200]);
+});
+
+test("market request timeout can be overridden but remains within safe bounds", async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const observed = [];
+  AbortSignal.timeout = ms => {
+    observed.push(ms);
+    return originalTimeout(1000);
+  };
+  try {
+    await Paper.getJson("https://example.test/market", {
+      requestTimeoutMs: 5000,
+      fetchImpl: async () => response(200)
+    });
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+  assert.deepEqual(observed, [5000]);
 });
 
 test("retry classifier only retries transient HTTP and transport failures", () => {
