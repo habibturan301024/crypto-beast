@@ -1226,7 +1226,7 @@ async function main() {
     const outcomes=await Promise.all(batch.map(async({kind,symbol})=>{
       await acquireMarketSlot();
       try{
-        await processMarket(s,kind,symbol,backfillKeys.has(kind+":"+symbol),qualityByMarket.get(kind+":"+symbol)||null);
+        await processMarket(s,kind,symbol,backfillKeys.has(kind + ":" + symbol),qualityByMarket.get(kind + ":" + symbol) || null);
         return {ok:true,kind,symbol};
       }catch(error){return {ok:false,kind,symbol,error};}
       finally{releaseMarketSlot();}
