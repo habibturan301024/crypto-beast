@@ -27,6 +27,7 @@ test("market data request retries HTTP 429 and 5xx with bounded exponential dela
   let calls = 0;
   const delays = [];
   const result = await Paper.getJson("https://example.test/market", {
+    maxAttempts: 3,
     fetchImpl: async () => {
       calls++;
       return calls === 1 ? response(429) : calls === 2 ? response(503) : response(200, { ok: true });
