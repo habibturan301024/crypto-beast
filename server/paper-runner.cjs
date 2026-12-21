@@ -143,14 +143,16 @@ function isRetryableMarketError(error) {
 async function getJson(url, retryOptions = {}) {
   const fetchImpl = retryOptions.fetchImpl || fetch;
   const sleep = retryOptions.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
-  const maxAttempts = Number.isInteger(retryOptions.maxAttempts) ? Math.max(1, Math.min(4, retryOptions.maxAttempts)) : 3;
-  const baseDelayMs = Number.isFinite(retryOptions.baseDelayMs) ? Math.max(0, retryOptions.baseDelayMs) : 250;
+  const maxAttempts = Number.isInteger(retryOptions.maxAttempts) ? Math.max(1, Math.min(4, retryOptions.maxAttempts)) : 2;
+  const baseDelayMs = Number.isFinite(retryOptions.baseDelayMs) ? Math.max(0, retryOptions.baseDelayMs) : 200;
+  const requestTimeoutMs = Number.isFinite(retryOptions.requestTimeoutMs)
+    ? Math.max(1000, Math.min(15000, retryOptions.requestTimeoutMs)) : 8000;
   let lastError;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const response = await fetchImpl(url, {
         headers: { "User-Agent": "CryptoBeast-Paper/1.0" },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(requestTimeoutMs)
       });
       if (!response.ok) {
         const error = new Error("Market data HTTP " + response.status);
