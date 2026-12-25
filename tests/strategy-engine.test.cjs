@@ -484,6 +484,29 @@ test("regime attribution reports net performance and requires two sufficiently s
   assert.equal(corrupted.passed,false);
   assert.match(corrupted.reason,/Geçersiz veya imkânsız getiri/);
 });
+
+test("unknown regime labels remain diagnostic but cannot satisfy walk-forward regime evidence", () => {
+  const onlyUnknown = engine.summarizeRegimePerformance([
+    ...Array.from({length:5},()=>({regime:"bull_trend",netReturn:0.02})),
+    ...Array.from({length:5},()=>({regime:"unmapped",netReturn:0.02}))
+  ],5);
+  assert.equal(onlyUnknown.ready,false);
+  assert.equal(onlyUnknown.passed,false);
+  assert.equal(onlyUnknown.representedRegimes,1);
+  assert.equal(onlyUnknown.unclassifiedTrades,5);
+  assert.match(onlyUnknown.reason,/sınıflandırılamayan/);
+
+  const mixed = engine.summarizeRegimePerformance([
+    ...Array.from({length:5},()=>({regime:"bull_trend",netReturn:0.02})),
+    ...Array.from({length:5},()=>({regime:"range",netReturn:0.02})),
+    {regime:"unmapped",netReturn:0.02}
+  ],5);
+  assert.equal(mixed.ready,true);
+  assert.equal(mixed.passed,false);
+  assert.equal(mixed.representedRegimes,2);
+  assert.equal(mixed.unclassifiedTrades,1);
+});
+
 test("browser paper history separates reference gross PnL, slippage, fees and funding", () => {
   const fs=require("node:fs");
   const app=fs.readFileSync(require("node:path").join(__dirname,"../app.js"),"utf8");
