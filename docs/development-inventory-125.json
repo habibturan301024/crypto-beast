@@ -256,7 +256,8 @@
       "phase": "Indicators and market regimes",
       "title": "EMA indicators are implemented",
       "status": "verified",
-      "notes": "Source inspection only; this status does not imply profitability or production readiness."
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz.",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs"
     },
     {
       "id": "CB-032",
