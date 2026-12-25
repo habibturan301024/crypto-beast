@@ -1843,6 +1843,34 @@ test("walk-forward exposes out-of-sample regime metrics and blocks regime claims
  assert.ok(result.folds.filter(fold=>fold.selectedStrategy).every(fold=>fold.regimePerformance));
 });
 
+test("walk-forward regime performance requires repeated evidence across independent folds",()=>{
+ const coverage=engine.summarizeWalkForwardRegimeCoverage([
+  {regimePerformance:{regimes:[
+   {regime:"bull_trend",trades:5},{regime:"bear_trend",trades:5}
+  ]}},
+  {regimePerformance:{regimes:[
+   {regime:"bull_trend",trades:6},{regime:"bear_trend",trades:5}
+  ]}},
+  {regimePerformance:{regimes:[
+   {regime:"bull_trend",trades:4}
+  ]}}
+ ],5,2);
+ assert.equal(coverage.ready,true);
+ assert.deepEqual(coverage.regimes,[
+  {regime:"bear_trend",trades:10,folds:2,qualifiedFolds:2},
+  {regime:"bull_trend",trades:15,folds:3,qualifiedFolds:2}
+ ]);
+ const concentrated=engine.summarizeWalkForwardRegimeCoverage([
+  {regimePerformance:{regimes:[
+   {regime:"bull_trend",trades:10},{regime:"bear_trend",trades:5}
+  ]}},
+  {regimePerformance:{regimes:[{regime:"bull_trend",trades:1}]}},
+  {regimePerformance:{regimes:[{regime:"bull_trend",trades:1}]}}
+ ],5,2);
+ assert.equal(concentrated.ready,false);
+ assert.equal(concentrated.regimes.find(x=>x.regime==="bear_trend").qualifiedFolds,1);
+});
+
 test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
  const Strategy=require("../strategy-engine.js");
  const bars=Array.from({length:1800},(_,i)=>({

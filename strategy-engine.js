@@ -1046,6 +1046,30 @@
         "Eğitim ve bağımsız doğrulama koşulları uygun" };
   }
 
+  function summarizeWalkForwardRegimeCoverage(folds, minimumTrades = 5, minimumFolds = 2) {
+    const groups = new Map();
+    for (const fold of Array.isArray(folds) ? folds : []) {
+      const seenInFold = new Set();
+      const regimes = fold && fold.regimePerformance && Array.isArray(fold.regimePerformance.regimes)
+        ? fold.regimePerformance.regimes : [];
+      for (const item of regimes) {
+        if (!item || typeof item.regime !== "string" || !Number.isFinite(item.trades) ||
+            item.trades <= 0 || seenInFold.has(item.regime)) continue;
+        seenInFold.add(item.regime);
+        if (!groups.has(item.regime)) groups.set(item.regime, {regime:item.regime,trades:0,folds:0,qualifiedFolds:0});
+        const summary = groups.get(item.regime);
+        summary.trades += item.trades;
+        summary.folds++;
+        if (item.trades >= minimumTrades) summary.qualifiedFolds++;
+      }
+    }
+    const regimes = [...groups.values()].sort((a,b)=>a.regime.localeCompare(b.regime));
+    const qualified = regimes.filter(item => item.trades >= minimumTrades);
+    const ready = qualified.length >= 2 &&
+      qualified.every(item => item.qualifiedFolds >= minimumFolds);
+    return {ready,minimumTrades,minimumFolds,representedRegimes:qualified.length,regimes};
+  }
+
   function aggregateWalkForwardMetrics(folds) {
     // An empty or malformed fold collection is missing validation evidence, not a zero-return result.
     if (!Array.isArray(folds) || folds.length === 0) {
@@ -1126,21 +1150,24 @@
     const totalTrades=validFolds.reduce((sum,f)=>sum+f.validationTrades,0);
     const aggregate=aggregateWalkForwardMetrics(validFolds);
     const regimePerformance=summarizeRegimePerformance(validationTradeDetails,5);
+    const regimeFoldCoverage=summarizeWalkForwardRegimeCoverage(validFolds,5,2);
+    regimePerformance.foldCoverage=regimeFoldCoverage;
     const compoundedReturn=aggregate.compoundedReturn;
     const wins=validFolds.filter(f=>f.passed).length;
     const maxDrawdown=aggregate.maxDrawdown;
     const passed=aggregate.valid&&validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
       compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04&&
-      regimePerformance.ready&&regimePerformance.passed;
+      regimePerformance.ready&&regimePerformance.passed&&regimeFoldCoverage.ready;
     const reason=!aggregate.valid?"Walk-forward dönem getirisi veya düşüş verisi geçersiz":
       (!regimePerformance.ready?"En az iki piyasa rejiminde yeterli ileri dönem işlem örneği yok":
-        (!regimePerformance.passed?"Walk-forward rejim bazlı net performans veya risk eşikleri geçilemedi":
-          (passed?"Ayrık ileri dönem pencereleri ve yeterli örnekli piyasa rejimleri tutarlı sonuç verdi":
-            "Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi")));
+        (!regimeFoldCoverage.ready?"Rejim performansı en az iki bağımsız ileri dönem penceresinde yeterli örnekle doğrulanmadı":
+          (!regimePerformance.passed?"Walk-forward rejim bazlı net performans veya risk eşikleri geçilemedi":
+            (passed?"Ayrık ileri dönem pencereleri ve birden çok rejimde tekrarlanan örnekler tutarlı sonuç verdi":
+              "Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi"))));
     return {ready:true,passed,reason,regimePerformance,
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, selectTrainingCandidate, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, scoreSignalConfidence, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, selectTrainingCandidate, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, summarizeWalkForwardRegimeCoverage, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, scoreSignalConfidence, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
