@@ -15,7 +15,7 @@ const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
 const MAX_STATE_FILE_BYTES = 32 * 1024 * 1024;
-const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MAX_MARKETS_PER_RUN = 8, MAX_MARKETS_PER_CHECKPOINT = 2, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MAX_MARKETS_PER_RUN = 2, MAX_MARKETS_PER_CHECKPOINT = 2, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -95,6 +95,7 @@ function saveState(state, filePath = STATE_PATH) {
     throw new Error("Paper state save blocked: mode must be paper-only");
   }
   const target = path.resolve(filePath), temporary = target + ".tmp";
+  state.updatedAt = new Date().toISOString();
   const snapshot = JSON.stringify(state, null, 2) + "\n";
   if (Buffer.byteLength(snapshot, "utf8") > MAX_STATE_FILE_BYTES) throw new Error("Paper state snapshot exceeds the 32 MiB safety limit");
   fs.mkdirSync(path.dirname(target), {recursive:true,mode:0o700});
@@ -1310,4 +1311,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,loadedStateEvidence,saveState,saveCheckpoint,marketRequestBudget,appendMarketDiagnostics,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
+module.exports={fresh,loadState,loadedStateEvidence,saveState,saveCheckpoint,MAX_MARKETS_PER_RUN,marketRequestBudget,appendMarketDiagnostics,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
