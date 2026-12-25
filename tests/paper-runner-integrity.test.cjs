@@ -1143,3 +1143,23 @@ test("paper state saver refuses non-paper mode without replacing the persisted s
     fs.rmSync(directory, {recursive:true,force:true});
   }
 });
+
+
+test("paper runner emits the persisted lastRunAt and checkpoint loaded from disk",()=>{
+  const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-load-evidence-"));
+  const file=path.join(directory,"bot-state.json");
+  try{
+    const persisted={...Paper.fresh(),lastRunAt:"2026-12-25T07:19:48.140Z",
+      updatedAt:"2026-12-25T07:19:48.140Z",marketScanCursor:4,
+      checkpoint:{at:"2026-12-25T07:19:48.140Z",phase:"market-processing",
+        completedMarkets:4,marketScanCursor:4}};
+    Paper.saveState(persisted,file);
+    const loaded=Paper.loadState(file);
+    assert.deepEqual(Paper.loadedStateEvidence(loaded),{
+      mode:"paper-only",lastRunAt:"2026-12-25T07:19:48.140Z",
+      checkpoint:{at:"2026-12-25T07:19:48.140Z",phase:"market-processing",
+        completedMarkets:4,marketScanCursor:4},marketScanCursor:4
+    });
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});

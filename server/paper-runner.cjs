@@ -1156,10 +1156,24 @@ function summarizeClosedHistory(history) {
   }
   return {closedTrades,winRate:closedTrades?wins/closedTrades:0};
 }
+function loadedStateEvidence(state) {
+  return {
+    mode:state.mode,
+    lastRunAt:state.lastRunAt||null,
+    checkpoint:state.checkpoint&&typeof state.checkpoint==="object"?{
+      at:state.checkpoint.at||null,
+      phase:state.checkpoint.phase||null,
+      completedMarkets:Number.isSafeInteger(state.checkpoint.completedMarkets)?state.checkpoint.completedMarkets:null,
+      marketScanCursor:Number.isSafeInteger(state.checkpoint.marketScanCursor)?state.checkpoint.marketScanCursor:null
+    }:null,
+    marketScanCursor:Number.isSafeInteger(state.marketScanCursor)?state.marketScanCursor:0
+  };
+}
 async function main() {
   const cycleStartedAt = Date.now();
   const phaseDurationsMs = { discovery:0, funding:0, marketProcessing:0 };
   const s = loadState();
+  console.log("PAPER_STATE_LOADED " + JSON.stringify(loadedStateEvidence(s)));
   rollDay(s);
   s.accountingReconciliation = reconcileAccounting(s);
   const errors = [];
@@ -1296,4 +1310,4 @@ async function main() {
   if (errors.length === 10) process.exitCode = 1;
 }
 if(require.main===module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports={fresh,loadState,saveState,saveCheckpoint,marketRequestBudget,appendMarketDiagnostics,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
+module.exports={fresh,loadState,loadedStateEvidence,saveState,saveCheckpoint,marketRequestBudget,appendMarketDiagnostics,assertPersistableState,equity,dailyLossFraction,tradeCount,riskReason,aggregateOpenRiskCash,openRiskCashPercent,correlatedRisk,estimateUnrealizedPosition,verifyAuditTrail,reconcileAccounting,recordClose,executePaperExit,updatePosition,forcedLiquidationFee,applyFundingSettlement,fetchOrderBook,getJson,isRetryableMarketError,acquireMarketSlot,releaseMarketSlot,summarizeEntryGateDiagnostics,summarizeClosedHistory,fetchReferencePrices,selectMarketBatch};
