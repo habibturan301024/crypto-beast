@@ -185,9 +185,9 @@ test("market scan batches rotate without dropping or duplicating symbols", () =>
   ];
   const seen = new Set();
   let cursor = 0;
-  for (let cycle = 0; cycle < 4; cycle++) {
-    const batch = Paper.selectMarketBatch(markets, [], cursor, Math.min(8, 30-seen.size));
-    assert.equal(batch.markets.length, Math.min(8, 30-seen.size));
+  for (let cycle = 0; cycle < 15; cycle++) {
+    const batch = Paper.selectMarketBatch(markets, [], cursor, Math.min(2, 30-seen.size));
+    assert.equal(batch.markets.length, Math.min(2, 30-seen.size));
     for (const market of batch.markets) {
       const key = market.kind + ":" + market.symbol;
       assert.equal(seen.has(key), false);
@@ -204,8 +204,8 @@ test("open positions are always included outside the rotating scan budget", () =
   const positions = [{kind:"futures",symbol:"BTCUSDT"},{kind:"spot",symbol:"S03USDT"}];
   const batch = Paper.selectMarketBatch(markets, positions, 0);
   assert.equal(batch.positionMarketCount, 2);
-  assert.equal(batch.selectedScanCount, 8);
-  assert.equal(batch.markets.length, 10);
+  assert.equal(batch.selectedScanCount, 2);
+  assert.equal(batch.markets.length, 4);
   assert.ok(batch.markets.some(x=>x.kind==="futures"&&x.symbol==="BTCUSDT"));
   assert.equal(batch.markets.filter(x=>x.kind==="spot"&&x.symbol==="S03USDT").length,1);
 });
@@ -213,9 +213,9 @@ test("open positions are always included outside the rotating scan budget", () =
 test("market scan cursor is normalized and scan batches never exceed the configured cap", () => {
   const markets = Array.from({length:20},(_,i)=>({kind:"spot",symbol:"S"+String(i).padStart(2,"0")+"USDT"}));
   const batch = Paper.selectMarketBatch(markets, [], 999, 1000);
-  assert.equal(batch.markets.length, 8);
+  assert.equal(batch.markets.length, 2);
   assert.equal(batch.cursorStart, 19);
-  assert.equal(batch.cursorEnd, 7);
+  assert.equal(batch.cursorEnd, 1);
   const invalid = Paper.selectMarketBatch(markets, [], -1, 0);
   assert.equal(invalid.markets.length, 0);
   assert.equal(invalid.cursorStart, 0);
