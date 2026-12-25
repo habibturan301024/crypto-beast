@@ -406,29 +406,33 @@
     }
     const regimes = [...groups.entries()].map(([regime,items]) => {
       const closeTime = trade => Number.isFinite(trade.closedAt) ? trade.closedAt : Date.parse(trade.closedAt || "");
-      const orderedItems = items.every(trade => Number.isFinite(closeTime(trade)))
+      const timingComplete = items.every(trade => Number.isFinite(closeTime(trade)));
+      const orderedItems = timingComplete
         ? [...items].sort((a,b) => closeTime(a)-closeTime(b))
         : items;
-      let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0,returnSum=0;
+      let equity=1,peak=1,maxDrawdown=timingComplete?0:null,grossWin=0,grossLoss=0,wins=0,returnSum=0;
       for (const trade of orderedItems) {
         equity *= 1+trade.netReturn;
-        peak=Math.max(peak,equity);
-        maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
+        if (timingComplete) {
+          peak=Math.max(peak,equity);
+          maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
+        }
         returnSum+=trade.netReturn;
         if(trade.netReturn>0){wins++;grossWin+=trade.netReturn;}else grossLoss+=Math.abs(trade.netReturn);
       }
       return {regime,trades:items.length,wins,winRate:items.length?wins/items.length:0,
         netReturn:equity-1,averageReturn:items.length?returnSum/items.length:0,
-        profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown};
+        profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown,timingComplete};
     }).sort((a,b)=>a.regime.localeCompare(b.regime));
     const qualified=regimes.filter(item=>item.trades>=minimumTrades);
     const ready=qualified.length>=2;
-    const passed=invalidTrades===0&&ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
+    const passed=invalidTrades===0&&ready&&qualified.every(item=>item.timingComplete&&item.netReturn>0&&item.profitFactor>=1.05&&Number.isFinite(item.maxDrawdown)&&item.maxDrawdown<=0.05);
     return {ready,passed,minimumTrades,representedRegimes:qualified.length,invalidTrades,
       reason:invalidTrades?"Geçersiz veya imkânsız getiri içeren rejim kayıtları var":
         (!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
-          (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
-            "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız")),
+          (qualified.some(item=>!item.timingComplete)?"Rejim düşüşü için bazı işlemlerde kapanış zamanı eksik":
+            (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
+              "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"))),
       regimes};
   }
   function summarizeStrategyOutcomes(history, minimumTrades = 10, minimumRegimeTrades = 5) {

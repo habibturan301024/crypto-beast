@@ -3264,6 +3264,25 @@ test("risk profile tracks the largest return without Math.max in its hot loop",(
 });
 
 
+test("regime drawdown fails closed when close timestamps are incomplete", () => {
+  const trades = [
+    {regime:"bull_trend",netReturn:0.04,closedAt:1000},
+    {regime:"bull_trend",netReturn:-0.03},
+    {regime:"range",netReturn:0.02,closedAt:2000},
+    {regime:"range",netReturn:0.01,closedAt:3000}
+  ];
+  const report = engine.summarizeRegimePerformance(trades, 2);
+  assert.equal(report.ready, true);
+  assert.equal(report.passed, false);
+  const bull = report.regimes.find(item => item.regime === "bull_trend");
+  const range = report.regimes.find(item => item.regime === "range");
+  assert.equal(bull.timingComplete, false);
+  assert.equal(bull.maxDrawdown, null);
+  assert.equal(range.timingComplete, true);
+  assert.equal(range.maxDrawdown, 0);
+  assert.match(report.reason, /kapanış zamanı eksik/);
+});
+
 test("regime risk summary accumulates average returns in its primary pass", () => {
   const trades = [
     {regime:"bull_trend",netReturn:0.02},
