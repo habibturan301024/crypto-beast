@@ -39,7 +39,20 @@ jobs:
           node-version: 20
       - name: Run paper trading cycle
         timeout-minutes: 3
-        run: node app/server/paper-runner.cjs state/bot-state.json
+        run: |
+          STATE_FILE="$GITHUB_WORKSPACE/state/bot-state.json"
+          test -f "$STATE_FILE"
+          BEFORE_SHA="$(sha256sum "$STATE_FILE" | cut -d' ' -f1)"
+          echo "Paper state path: $STATE_FILE"
+          echo "Paper state SHA before cycle: $BEFORE_SHA"
+          node "$GITHUB_WORKSPACE/app/server/paper-runner.cjs" "$STATE_FILE"
+          AFTER_SHA="$(sha256sum "$STATE_FILE" | cut -d' ' -f1)"
+          echo "Paper state SHA after cycle: $AFTER_SHA"
+          node -e 'const s=require(process.argv[1]); console.log(JSON.stringify({lastRunAt:s.lastRunAt,checkpoint:s.checkpoint,runDiagnostics:s.runDiagnostics&&{at:s.runDiagnostics.at,durationMs:s.runDiagnostics.durationMs,processedMarkets:s.runDiagnostics.processedMarkets}},null,2))' "$STATE_FILE"
+          if [ "$BEFORE_SHA" = "$AFTER_SHA" ]; then
+            echo "Paper runner completed without changing the persisted state file."
+            exit 1
+          fi
       # Persist the latest atomic market checkpoint even if the cycle step times out.
       - name: Save paper state
         if: always()
