@@ -185,7 +185,7 @@ test("market scan batches rotate without dropping or duplicating symbols", () =>
   ];
   const seen = new Set();
   let cursor = 0;
-  for (let cycle = 0; cycle < 4; cycle++) {
+  for (let cycle = 0; cycle < 15; cycle++) {
     const batch = Paper.selectMarketBatch(markets, [], cursor, Math.min(2, 30-seen.size));
     assert.equal(batch.markets.length, Math.min(2, 30-seen.size));
     for (const market of batch.markets) {
