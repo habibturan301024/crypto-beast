@@ -3449,3 +3449,22 @@ test("bar normalization skips Map and sorting for already ordered unique candles
   ]);
   assert.deepEqual(outOfOrder.map(bar=>bar.time), [300000,600000]);
 });
+
+
+test("training candidate selection excludes high-scoring candidates below the minimum sample", () => {
+  const underSampled = { cfg:{id:"overfit-small-sample",fast:9}, score:99,
+    trainingStats:{trades:4,netReturn:0.2,profitFactor:3,maxDrawdown:0.01} };
+  const qualified = { cfg:{id:"qualified-sample",fast:7}, score:4,
+    trainingStats:{trades:15,netReturn:0.03,profitFactor:1.4,maxDrawdown:0.02} };
+  const selected = engine.selectTrainingCandidate([underSampled,qualified]);
+  assert.strictEqual(selected.candidate,qualified);
+  assert.equal(selected.eligibleCount,1);
+});
+
+test("training candidate selection uses the safe baseline when no candidate meets the sample minimum", () => {
+  const baseline = { cfg:{id:"baseline",fast:9}, score:2, trainingStats:{trades:3} };
+  const alternative = { cfg:{id:"alternative",fast:7}, score:8, trainingStats:{trades:4} };
+  const selected = engine.selectTrainingCandidate([alternative,baseline]);
+  assert.strictEqual(selected.candidate,baseline);
+  assert.equal(selected.eligibleCount,0);
+});

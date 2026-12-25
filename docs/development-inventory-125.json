@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "title": "Crypto Beast V2/V3 development inventory",
-  "generatedFromCommit": "e38aed1b5d4fd3a9c8b4c487c5ff8d26409fe805",
-  "generatedAt": "2026-12-21",
+  "generatedFromCommit": "pending-merge-verification",
+  "generatedAt": "2026-12-25",
   "totalItems": 125,
   "counts": {
-    "verified": 32,
-    "planned": 93
+    "verified": 72,
+    "planned": 53
   },
-  "verifiedPercent": 25.6,
-  "note": "Verified means source-level evidence was located in the cited repository file. It does not mean profitability, production readiness, or completion of the full phase. Planned means not yet evidenced or independently validated.",
+  "verifiedPercent": 57.6,
+  "note": "Verified means implementation evidence and relevant automated tests were located in the cited repository files. It does not establish profitability or production readiness. Planned means not yet evidenced or independently validated.",
   "items": [
     {
       "id": "CB-001",
@@ -262,25 +262,25 @@
       "id": "CB-032",
       "phase": "Indicators and market regimes",
       "title": "RSI indicator is implemented",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-033",
       "phase": "Indicators and market regimes",
       "title": "Bollinger z-score mean-reversion indicator is implemented",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-034",
       "phase": "Indicators and market regimes",
       "title": "Volatility range breakout indicator is implemented",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-035",
@@ -294,17 +294,17 @@
       "id": "CB-036",
       "phase": "Indicators and market regimes",
       "title": "Trend regime is classified",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-037",
       "phase": "Indicators and market regimes",
       "title": "Range regime is classified",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-038",
@@ -318,145 +318,145 @@
       "id": "CB-039",
       "phase": "Indicators and market regimes",
       "title": "Invalid price windows fail closed",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-040",
       "phase": "Indicators and market regimes",
       "title": "Incomplete volatility samples fail closed",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-041",
       "phase": "Indicators and market regimes",
       "title": "Extreme single-candle moves are checked",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-042",
       "phase": "Indicators and market regimes",
       "title": "Strategy signals use closed historical candles",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-043",
       "phase": "Indicators and market regimes",
       "title": "Future candle look-ahead is avoided",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-044",
       "phase": "Indicators and market regimes",
       "title": "Spot and futures research are separated",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-045",
       "phase": "Indicators and market regimes",
       "title": "Long and short signal directions are represented",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-046",
       "phase": "Strategy research and candidates",
       "title": "Deterministic EMA/RSI parameter variants are evaluated",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-047",
       "phase": "Strategy research and candidates",
       "title": "Fifteen strategy candidates are configured",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-048",
       "phase": "Strategy research and candidates",
       "title": "Mean-reversion candidates are configured",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-049",
       "phase": "Strategy research and candidates",
       "title": "Range-breakout candidates are configured",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-050",
       "phase": "Strategy research and candidates",
       "title": "Spot long backtests are supported",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-051",
       "phase": "Strategy research and candidates",
       "title": "Futures long backtests are supported",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-052",
       "phase": "Strategy research and candidates",
       "title": "Futures short backtests are supported",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-053",
       "phase": "Strategy research and candidates",
       "title": "Strategy scoring includes net return",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-054",
       "phase": "Strategy research and candidates",
       "title": "Strategy scoring includes trade sample count",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-055",
       "phase": "Strategy research and candidates",
       "title": "Low-sample strategies fall back to default",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-056",
       "phase": "Strategy research and candidates",
       "title": "Candidate selection is deterministic",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-057",
@@ -478,137 +478,137 @@
       "id": "CB-059",
       "phase": "Strategy research and candidates",
       "title": "Strategy research candle count is bounded",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-060",
       "phase": "Strategy research and candidates",
       "title": "Strategy selection has an independent validation window",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-061",
       "phase": "Backtesting and independent validation",
       "title": "Backtests include commission assumptions",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-062",
       "phase": "Backtesting and independent validation",
       "title": "Backtests include slippage assumptions",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-063",
       "phase": "Backtesting and independent validation",
       "title": "Backtests include spread assumptions",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-064",
       "phase": "Backtesting and independent validation",
       "title": "Backtests include estimated market impact",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-065",
       "phase": "Backtesting and independent validation",
       "title": "Backtests include funding where available",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-066",
       "phase": "Backtesting and independent validation",
       "title": "Backtests simulate stop-loss exits",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-067",
       "phase": "Backtesting and independent validation",
       "title": "Backtests simulate take-profit exits",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-068",
       "phase": "Backtesting and independent validation",
       "title": "Training and validation windows are separated",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-069",
       "phase": "Backtesting and independent validation",
       "title": "Walk-forward folds are evaluated",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-070",
       "phase": "Backtesting and independent validation",
       "title": "Training trade minimum is enforced",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-071",
       "phase": "Backtesting and independent validation",
       "title": "Validation trade minimum is enforced",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-072",
       "phase": "Backtesting and independent validation",
       "title": "Cost-stress validation is required for promotion",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-073",
       "phase": "Backtesting and independent validation",
       "title": "Multiple market regimes are required for promotion",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-074",
       "phase": "Backtesting and independent validation",
       "title": "Forward evidence is tracked over time",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-075",
       "phase": "Backtesting and independent validation",
       "title": "Forward evidence checks sample thresholds",
-      "status": "planned",
-      "evidence": "Not yet evidenced or independently validated",
-      "notes": ""
+      "status": "verified",
+      "evidence": "strategy-engine.js; tests/strategy-engine.test.cjs",
+      "notes": "Kaynak kod ve otomatik testlerle doğrulandı. Bu durum gerçek piyasa kârlılığını veya üretim başarısını kanıtlamaz."
     },
     {
       "id": "CB-076",

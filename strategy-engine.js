@@ -918,6 +918,17 @@
     return indexed;
   }
 
+  function selectTrainingCandidate(ranked, fallbackFast = 9) {
+    const eligible = (Array.isArray(ranked) ? ranked : [])
+      .filter(candidate => candidate && candidate.cfg && candidate.trainingStats &&
+        candidate.trainingStats.trades >= MIN_TRAINING_TRADES && Number.isFinite(candidate.score))
+      .sort((a,b) => b.score - a.score || String(a.cfg.id).localeCompare(String(b.cfg.id)));
+    const candidates = Array.isArray(ranked) ? ranked : [];
+    const fallback = candidates.find(candidate => candidate && candidate.cfg && candidate.cfg.fast === fallbackFast) ||
+      candidates[0] || null;
+    return { candidate:eligible[0] || fallback, eligibleCount:eligible.length };
+  }
+
   function analyze(input, kind, tradeHistory = [], fundingEvents = [], costOptions = {}, targetSymbol = null) {
     const sample = normalizeBars(input).slice(-MAX_RESEARCH_CANDLES);
     if (sample.length < MIN_RESEARCH_CANDLES) return { ready:false, id:"Derin test için veri toplanıyor", side:null, trades:0, winRate:0, netReturn:0, maxDrawdown:0, sampleSize:sample.length, requiredSample:MIN_RESEARCH_CANDLES, researchCandidates:[] };
@@ -954,8 +965,9 @@
         learningAdjustment, recentLossStreak, learningStreakPenalty,
         lossPatternPenalty, score:trainingStats.score + learningAdjustment - learningStreakPenalty - lossPatternPenalty };
     }).sort((a,b)=>b.score-a.score || a.cfg.id.localeCompare(b.cfg.id));
-    const best = ranked[0];
-    const hasTrainingEvidence = Number.isFinite(best.score) && best.trainingStats.trades >= MIN_TRAINING_TRADES &&
+    const trainingSelection = selectTrainingCandidate(ranked);
+    const best = trainingSelection.candidate;
+    const hasTrainingEvidence = trainingSelection.eligibleCount > 0 && Number.isFinite(best.score) &&
       best.trainingStats.netReturn > 0.001 && best.trainingStats.profitFactor >= 1.15 && best.trainingStats.maxDrawdown <= 0.04;
     const fallback = ranked.find(x => x.cfg.fast === 9) || ranked[0];
     const chosen = hasTrainingEvidence ? best : fallback;
@@ -1115,6 +1127,6 @@
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }
-  root.CryptoBeastStrategy = { analyze, backtest, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, scoreSignalConfidence, configs: CONFIGS.map(x => ({...x})) };
+  root.CryptoBeastStrategy = { analyze, backtest, selectTrainingCandidate, signalAt, simulateBookFill, riskProfile, classifyMarketRegime, summarizeRegimePerformance, summarizeStrategyOutcomes, evaluateForwardEvidence, calculatePositionSize, liquidationTriggered, estimatedLiquidationPrice, fundingPayment, normalizeBars, buildLossPatterns, historicalLossResearch, walkForwardResearch, aggregateWalkForwardMetrics, costStressTest, isRegimeStable, scoreSignalConfidence, configs: CONFIGS.map(x => ({...x})) };
   if (typeof module !== "undefined" && module.exports) module.exports = root.CryptoBeastStrategy;
 })(typeof globalThis !== "undefined" ? globalThis : this);
