@@ -233,15 +233,20 @@ test("market diagnostics retain request counts and non-negative timings", () => 
   assert.deepEqual(state.marketDiagnostics[0].requestCounts,{candles:1,fundingHistory:1,orderBook:2,historyBackfill:1});
   assert.ok(state.marketDiagnostics[0].durationMs>=0&&state.marketDiagnostics[0].primaryFetchMs>=0&&state.marketDiagnostics[0].historyBackfillMs>=0);
 });
-test("safe paper checkpoint atomically persists reconciled state", () => {
+test("safe paper checkpoint round-trips completed market count and diagnostics", () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-checkpoint-")),file=path.join(dir,"bot-state.json");
   try{
-    const state=Paper.fresh();state.checkpoint={completedMarkets:2};
-    Paper.saveCheckpoint(state,file);
+    const state=Paper.fresh();
+    state.checkpoint={completedMarkets:1};
+    state.runDiagnostics={at:"2026-12-25T00:00:00.000Z",processedMarkets:3,requestCounts:{total:8}};
+    state.marketDiagnostics=[{kind:"spot",symbol:"BTCUSDT",durationMs:12,totalRequests:2}];
+    Paper.saveCheckpoint(state,file,3);
     const saved=Paper.loadState(file);
     assert.equal(saved.mode,"paper-only");
     assert.equal(saved.checkpoint.phase,"market-processing");
-    assert.equal(saved.checkpoint.completedMarkets,2);
+    assert.equal(saved.checkpoint.completedMarkets,3);
+    assert.deepEqual(saved.runDiagnostics,state.runDiagnostics);
+    assert.deepEqual(saved.marketDiagnostics,state.marketDiagnostics);
     assert.equal(saved.accountingReconciliation.valid,true);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

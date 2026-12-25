@@ -956,9 +956,10 @@ test("live ticks manage positions while entry signals wait for 15-minute candle 
 test("background paper market polling runs concurrently without changing risk limits", () => {
   const fs = require("node:fs");
   const runner = fs.readFileSync(require("node:path").join(__dirname, "../server/paper-runner.cjs"), "utf8");
-  assert.match(runner, /for\(let offset=0;offset<marketsToProcess\.length;offset\+=6\)/);
+  assert.match(runner, /MAX_MARKETS_PER_CHECKPOINT = 2/);
+  assert.match(runner, /for\(let offset=0;offset<marketsToProcess\.length;offset\+=MAX_MARKETS_PER_CHECKPOINT\)/);
   assert.match(runner, /await Promise\.all\(batch\.map/);
-  assert.match(runner, /saveCheckpoint\(s\)/);
+  assert.match(runner, /saveCheckpoint\(s,undefined,completedMarketCount\)/);
   assert.doesNotMatch(runner, /MAX_TRADES_PER_DAY/);
   assert.match(runner, /DAILY_STOP = 0\.015/);
   assert.doesNotMatch(runner, /MAX_POSITIONS/);

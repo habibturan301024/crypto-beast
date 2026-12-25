@@ -15,7 +15,7 @@ const CANDLE_MS = 5 * 60 * 1000, MAX_HOLD_MS = 12 * CANDLE_MS;
 const MAX_CLOSED_HISTORY = 100;
 const MAX_HISTORY_CANDLES = 1800;
 const MAX_STATE_FILE_BYTES = 32 * 1024 * 1024;
-const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MAX_MARKETS_PER_RUN = 8, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
+const MAX_HISTORY_BACKFILLS_PER_RUN = 4, MAX_SCAN_SYMBOLS = 15, MAX_MARKETS_PER_RUN = 8, MAX_MARKETS_PER_CHECKPOINT = 2, MIN_24H_TURNOVER_USD = 2000000, MAX_SPREAD_PCT = 0.002;
 const STATE_PATH = process.argv[2] || path.join(__dirname, "bot-state.json");
 
 function dayKey(ms = Date.now()) {
@@ -120,12 +120,12 @@ function appendMarketDiagnostics(state,kind,symbol,startedAt,primaryFetchMs,back
     requestCounts:budget.requests,totalRequests:budget.total});
   if(state.marketDiagnostics.length>30)state.marketDiagnostics.shift();
 }
-function saveCheckpoint(state,filePath=STATE_PATH) {
+function saveCheckpoint(state,filePath=STATE_PATH,completedMarkets=state.checkpoint&&state.checkpoint.completedMarkets) {
   const accounting=reconcileAccounting(state),audit=verifyAuditTrail(state.auditTrail);
   assertPersistableState(accounting,audit);
   state.accountingReconciliation=accounting;
   state.checkpoint={at:new Date().toISOString(),phase:"market-processing",
-    completedMarkets:Number.isSafeInteger(state.checkpoint&&state.checkpoint.completedMarkets)?state.checkpoint.completedMarkets:0,
+    completedMarkets:Number.isSafeInteger(completedMarkets)&&completedMarkets>=0?completedMarkets:0,
     marketScanCursor:Number.isInteger(state.marketScanCursor)?state.marketScanCursor:0};
   saveState(state,filePath);
   return {accounting,audit};
@@ -1221,8 +1221,8 @@ async function main() {
   const scanMarketKeys=marketsToProcess.slice(scanBatch.positionMarketCount).map(m=>m.kind+":"+m.symbol);
   const completedScanKeys=new Set();
   let completedScanPrefix=0,completedMarketCount=0;
-  for(let offset=0;offset<marketsToProcess.length;offset+=6){
-    const batch=marketsToProcess.slice(offset,offset+6);
+  for(let offset=0;offset<marketsToProcess.length;offset+=MAX_MARKETS_PER_CHECKPOINT){
+    const batch=marketsToProcess.slice(offset,offset+MAX_MARKETS_PER_CHECKPOINT);
     const outcomes=await Promise.all(batch.map(async({kind,symbol})=>{
       await acquireMarketSlot();
       try{
@@ -1254,7 +1254,7 @@ async function main() {
       requestCounts:{discovery:discoveryRequestCount,funding:fundingRequestCount,
         marketProcessing:s.marketDiagnostics.reduce((sum,row)=>sum+row.totalRequests,0)}};
     s.runDiagnostics.requestCounts.total=Object.values(s.runDiagnostics.requestCounts).reduce((sum,count)=>sum+count,0);
-    saveCheckpoint(s);
+    saveCheckpoint(s,undefined,completedMarketCount);
   }
   phaseDurationsMs.marketProcessing=Date.now()-marketProcessingStartedAt;
   if(completedScanPrefix===scanMarketKeys.length)s.marketScanCursor=scanBatch.cursorEnd;
