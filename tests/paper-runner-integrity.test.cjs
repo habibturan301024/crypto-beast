@@ -1163,3 +1163,19 @@ test("paper runner emits the persisted lastRunAt and checkpoint loaded from disk
     });
   }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
+
+
+test("paper runner limits each cycle to a timeout-safe market batch and refreshes state update time",()=>{
+  assert.equal(Paper.MAX_MARKETS_PER_RUN,2);
+  const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"crypto-beast-updated-at-"));
+  const file=path.join(directory,"bot-state.json");
+  try{
+    const state=Paper.fresh();
+    state.updatedAt="2000-01-01T00:00:00.000Z";
+    Paper.saveState(state,file);
+    const loaded=Paper.loadState(file);
+    assert.notEqual(loaded.updatedAt,"2000-01-01T00:00:00.000Z");
+    assert.ok(Number.isFinite(Date.parse(loaded.updatedAt)));
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});
