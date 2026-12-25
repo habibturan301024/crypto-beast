@@ -405,8 +405,9 @@
       groups.get(regime).push(trade);
     }
     const regimes = [...groups.entries()].map(([regime,items]) => {
-      const orderedItems = items.every(trade => Number.isFinite(Date.parse(trade.closedAt)))
-        ? [...items].sort((a,b) => Date.parse(a.closedAt)-Date.parse(b.closedAt))
+      const closeTime = trade => Number.isFinite(trade.closedAt) ? trade.closedAt : Date.parse(trade.closedAt || "");
+      const orderedItems = items.every(trade => Number.isFinite(closeTime(trade)))
+        ? [...items].sort((a,b) => closeTime(a)-closeTime(b))
         : items;
       let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0,returnSum=0;
       for (const trade of orderedItems) {
