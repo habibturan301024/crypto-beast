@@ -394,13 +394,15 @@
   }
   function summarizeRegimePerformance(trades, minimumTrades = 5) {
     const groups = new Map();
-    let invalidTrades = 0;
+    let invalidTrades = 0, unclassifiedTrades = 0;
     for (const trade of Array.isArray(trades)?trades:[]) {
       if (!trade || !Number.isFinite(trade.netReturn) || trade.netReturn < -1) {
         invalidTrades++;
         continue;
       }
-      const regime = ["bull_trend","bear_trend","range"].includes(trade.regime) ? trade.regime : "unknown";
+      const recognizedRegime = ["bull_trend","bear_trend","range"].includes(trade.regime);
+      if (!recognizedRegime) unclassifiedTrades++;
+      const regime = recognizedRegime ? trade.regime : "unknown";
       if (!groups.has(regime)) groups.set(regime,[]);
       groups.get(regime).push(trade);
     }
@@ -421,14 +423,16 @@
         netReturn:equity-1,averageReturn:items.length?returnSum/items.length:0,
         profitFactor:grossLoss?grossWin/grossLoss:(grossWin?3:0),maxDrawdown};
     }).sort((a,b)=>a.regime.localeCompare(b.regime));
-    const qualified=regimes.filter(item=>item.trades>=minimumTrades);
+    // Unknown labels remain visible for diagnosis but can never count as an eligible market regime.
+    const qualified=regimes.filter(item=>item.regime!=="unknown"&&item.trades>=minimumTrades);
     const ready=qualified.length>=2;
-    const passed=invalidTrades===0&&ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
-    return {ready,passed,minimumTrades,representedRegimes:qualified.length,invalidTrades,
+    const passed=invalidTrades===0&&unclassifiedTrades===0&&ready&&qualified.every(item=>item.netReturn>0&&item.profitFactor>=1.05&&item.maxDrawdown<=0.05);
+    return {ready,passed,minimumTrades,representedRegimes:qualified.length,invalidTrades,unclassifiedTrades,
       reason:invalidTrades?"Geçersiz veya imkânsız getiri içeren rejim kayıtları var":
-        (!ready?"En az iki piyasa rejiminde yeterli bağımsız işlem örneği yok":
-          (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
-            "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız")),
+        (unclassifiedTrades?"Piyasa rejimi sınıflandırılamayan işlemler var":
+          (!ready?"En az iki tanımlı piyasa rejiminde yeterli bağımsız işlem örneği yok":
+            (passed?"Yeterli örnek bulunan piyasa rejimlerinde net performans ve risk eşikleri geçti":
+              "En az bir piyasa rejiminde net getiri, kâr faktörü veya düşüş sınırı başarısız"))),
       regimes};
   }
   function summarizeStrategyOutcomes(history, minimumTrades = 10, minimumRegimeTrades = 5) {
