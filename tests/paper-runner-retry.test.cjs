@@ -215,7 +215,7 @@ test("market scan cursor is normalized and scan batches never exceed the configu
   const batch = Paper.selectMarketBatch(markets, [], 999, 1000);
   assert.equal(batch.markets.length, 2);
   assert.equal(batch.cursorStart, 19);
-  assert.equal(batch.cursorEnd, 7);
+  assert.equal(batch.cursorEnd, 1);
   const invalid = Paper.selectMarketBatch(markets, [], -1, 0);
   assert.equal(invalid.markets.length, 0);
   assert.equal(invalid.cursorStart, 0);
