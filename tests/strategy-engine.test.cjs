@@ -1816,6 +1816,33 @@ test("walk-forward becomes ready at the exact minimum sample boundary",()=>{
  assert.equal(result.passed,false);
 });
 
+
+
+test("regime performance computes drawdown in close-time order when trade inputs are shuffled",()=>{
+ const trades=[
+  {regime:"bull_trend",netReturn:-0.5,closedAt:"2026-01-01T00:00:00.000Z"},
+  {regime:"bull_trend",netReturn:1,closedAt:"2026-01-02T00:00:00.000Z"},
+  {regime:"bull_trend",netReturn:-0.5,closedAt:"2026-01-03T00:00:00.000Z"}
+ ];
+ const report=engine.summarizeRegimePerformance([...trades].reverse(),1);
+ const bull=report.regimes.find(item=>item.regime==="bull_trend");
+ assert.ok(Math.abs(bull.netReturn-(-0.25))<1e-12);
+ assert.ok(Math.abs(bull.maxDrawdown-0.5)<1e-12);
+});
+
+test("walk-forward exposes out-of-sample regime metrics and blocks regime claims with thin samples",()=>{
+ const bars=Array.from({length:1800},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const result=engine.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3});
+ assert.equal(result.ready,true);
+ assert.ok(result.regimePerformance);
+ assert.equal(result.regimePerformance.minimumTrades,5);
+ assert.equal(result.passed,false);
+ assert.ok(result.folds.filter(fold=>fold.selectedStrategy).every(fold=>fold.regimePerformance));
+});
+
 test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
  const Strategy=require("../strategy-engine.js");
  const bars=Array.from({length:1800},(_,i)=>({
