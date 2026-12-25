@@ -405,8 +405,12 @@
       groups.get(regime).push(trade);
     }
     const regimes = [...groups.entries()].map(([regime,items]) => {
+      const closeTime = trade => Number.isFinite(trade.closedAt) ? trade.closedAt : Date.parse(trade.closedAt || "");
+      const orderedItems = items.every(trade => Number.isFinite(closeTime(trade)))
+        ? [...items].sort((a,b) => closeTime(a)-closeTime(b))
+        : items;
       let equity=1,peak=1,maxDrawdown=0,grossWin=0,grossLoss=0,wins=0,returnSum=0;
-      for (const trade of items) {
+      for (const trade of orderedItems) {
         equity *= 1+trade.netReturn;
         peak=Math.max(peak,equity);
         maxDrawdown=Math.max(maxDrawdown,peak>0?(peak-equity)/peak:0);
@@ -1083,6 +1087,7 @@
         sampleSize:bars.length,requiredSample,folds:[]};
     }
     const folds = [];
+    const validationTradeDetails = [];
     for (let testStart=trainSize; testStart+testSize<=bars.length; testStart+=stepSize) {
       const training = bars.slice(testStart-trainSize,testStart);
       const trainStartTime=training.length?training[0].time:-Infinity;
@@ -1107,23 +1112,32 @@
       const testStartTime=bars[testStart].time,testEndTime=bars[testStart+testSize-1].time+CANDLE_MS_FOR_TEST;
       const testFunding=(Array.isArray(options.fundingEvents)?options.fundingEvents:[]).filter(event=>event&&Number.isFinite(event.time)&&event.time>=testStartTime&&event.time<testEndTime);
       const validation = backtest(validationInput,best.cfg,kind,testStart-Math.max(0,testStart-warmup),testFunding,options.costOptions||{});
+      const regimePerformance = summarizeRegimePerformance(validation.tradeDetails,5);
+      validationTradeDetails.push(...validation.tradeDetails);
       const passed = validation.trades>=5 && validation.netReturn>0 &&
         validation.profitFactor>=1.05 && validation.maxDrawdown<=0.05;
       folds.push({trainStart:testStart-trainSize,trainEnd:testStart,testStart,testEnd:testStart+testSize,
         selectedStrategy:best.cfg.id,trainingTrades:best.stats.trades,trainingReturn:best.stats.netReturn,
         validationTrades:validation.trades,validationReturn:validation.netReturn,
         validationProfitFactor:validation.profitFactor,validationDrawdown:validation.maxDrawdown,
-        passed,reason:passed?"Bağımsız ileri dönem penceresi geçti":"İleri dönem penceresi kalite eşiklerini geçmedi"});
+        regimePerformance,passed,reason:passed?"Bağımsız ileri dönem penceresi geçti":"İleri dönem penceresi kalite eşiklerini geçmedi"});
     }
     const validFolds=folds.filter(f=>f.selectedStrategy);
     const totalTrades=validFolds.reduce((sum,f)=>sum+f.validationTrades,0);
     const aggregate=aggregateWalkForwardMetrics(validFolds);
+    const regimePerformance=summarizeRegimePerformance(validationTradeDetails,5);
     const compoundedReturn=aggregate.compoundedReturn;
     const wins=validFolds.filter(f=>f.passed).length;
     const maxDrawdown=aggregate.maxDrawdown;
     const passed=aggregate.valid&&validFolds.length>=minFolds&&totalTrades>=MIN_VALIDATION_TRADES&&
-      compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04;
-    return {ready:true,passed,reason:!aggregate.valid?"Walk-forward dönem getirisi veya düşüş verisi geçersiz":(passed?"En az üç ayrık ileri dönem penceresinde tutarlı sonuç":"Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi"),
+      compoundedReturn>0.001&&wins/validFolds.length>=2/3&&maxDrawdown<=0.04&&
+      regimePerformance.ready&&regimePerformance.passed;
+    const reason=!aggregate.valid?"Walk-forward dönem getirisi veya düşüş verisi geçersiz":
+      (!regimePerformance.ready?"En az iki piyasa rejiminde yeterli ileri dönem işlem örneği yok":
+        (!regimePerformance.passed?"Walk-forward rejim bazlı net performans veya risk eşikleri geçilemedi":
+          (passed?"Ayrık ileri dönem pencereleri ve yeterli örnekli piyasa rejimleri tutarlı sonuç verdi":
+            "Walk-forward tutarlılık, işlem sayısı veya risk eşiği geçilemedi")));
+    return {ready:true,passed,reason,regimePerformance,
       sampleSize:bars.length,foldCount:folds.length,validFolds:validFolds.length,passedFolds:wins,
       validationTrades:totalTrades,compoundedReturn,maxDrawdown,trainSize,testSize,stepSize,folds};
   }

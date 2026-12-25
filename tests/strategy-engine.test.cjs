@@ -988,7 +988,7 @@ test("adaptive strategy diagnostics are exposed for the app to explain why entri
 
 
 test("forward profitability evidence refuses to certify until both markets pass a 90-day sample",()=>{
- const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
  const trades=[];
  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
   kind,positionClosed:true,net:kind==="spot"?1:0.8,returnPct:kind==="spot"?0.001:0.0008,
@@ -1027,7 +1027,7 @@ test("forward profitability evidence refuses to certify until both markets pass 
 });
 
 test("forward evidence rejects overflowed aggregate return and risk metrics",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++)trades.push({kind,positionId:kind+"-"+i,positionClosed:true,
@@ -1044,7 +1044,7 @@ test("forward evidence rejects overflowed aggregate return and risk metrics",()=
 });
 
 test("forward evidence sorts timestamps and rejects duplicate position records",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
     net:1,returnPct:0.001,closed:new Date(start+(99-i)*86400000/2).toISOString()}));
   const ordered=engine.evaluateForwardEvidence(trades,new Date(start).toISOString(),now);
@@ -1061,7 +1061,7 @@ test("forward evidence sorts timestamps and rejects duplicate position records",
 });
 
 test("forward evidence normalizes whitespace around position IDs before duplicate checks",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=Array.from({length:100},(_,i)=>({kind:"spot",positionId:"spot-"+i,positionClosed:true,
     net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.9).toISOString()}));
   const paddedDuplicate={...trades[0],positionId:"  spot-0  "};
@@ -1073,7 +1073,7 @@ test("forward evidence normalizes whitespace around position IDs before duplicat
   assert.equal(result.status,"insufficient_data");
 });
 test("forward evidence uses an inclusive observation window and rejects future timestamps",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const make=(closed)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(closed).toISOString()});
   const inWindow=[make(start),...Array.from({length:98},(_,i)=>make(start+Math.floor((i+1)*90/99*86400000))),make(now)];
   const trades=[...inWindow,make(start-1),make(now+1)];
@@ -1089,7 +1089,7 @@ test("forward evidence uses an inclusive observation window and rejects future t
 });
 
 test("Futures forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
   const futures=Array.from({length:100},(_,i)=>({kind:"futures",positionClosed:true,net:0.8,returnPct:0.0008,
     closed:new Date(start+i*86400000*0.92).toISOString()}));
   const complete=engine.evaluateForwardEvidence(futures,new Date(start).toISOString(),now);
@@ -1110,7 +1110,7 @@ test("Futures forward evidence requires 100 explicitly closed valid trades acros
 });
 
 test("Spot forward evidence requires 100 explicitly closed valid trades across 90 days",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
   const spot=Array.from({length:100},(_,i)=>({kind:"spot",positionClosed:true,net:1,returnPct:0.001,
     closed:new Date(start+i*86400000*0.92).toISOString()}));
   const complete=engine.evaluateForwardEvidence(spot,new Date(start).toISOString(),now);
@@ -1127,7 +1127,7 @@ test("Spot forward evidence requires 100 explicitly closed valid trades across 9
 });
 
 test("Spot and Futures forward evidence samples remain isolated by market kind",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+  const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
   const trades=[];
   for(let i=0;i<100;i++)trades.push({kind:"spot",positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
   for(let i=0;i<99;i++)trades.push({kind:"futures",positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
@@ -1143,7 +1143,7 @@ test("Spot and Futures forward evidence samples remain isolated by market kind",
 });
 
 test("forward evidence rejects position IDs reused across Spot and Futures",()=>{
- const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
  const trades=[];
  for(let i=0;i<100;i++)trades.push({kind:"spot",positionId:"spot-"+i,positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
  for(let i=0;i<100;i++)trades.push({kind:"futures",positionId:i===0?"spot-0":"futures-"+i,positionClosed:true,net:1,returnPct:0.001,closed:new Date(start+i*86400000*0.92).toISOString()});
@@ -1158,7 +1158,7 @@ test("forward evidence rejects position IDs reused across Spot and Futures",()=>
 });
 
 test("forward evidence excludes partial exit slices until the position is fully closed",()=>{
- const start=Date.parse("2026-01-01T00:00:00.000Z"),now=Date.parse("2026-04-05T00:00:00.000Z");
+ const start=Date.parse(1000),now=Date.parse("2026-04-05T00:00:00.000Z");
  const partials=[];
  for(const kind of ["spot","futures"])for(let i=0;i<100;i++)partials.push({
   kind,positionId:kind+"-"+i,positionClosed:false,net:1,returnPct:0.01,
@@ -1816,6 +1816,33 @@ test("walk-forward becomes ready at the exact minimum sample boundary",()=>{
  assert.equal(result.passed,false);
 });
 
+
+
+test("regime performance computes drawdown in close-time order when trade inputs are shuffled",()=>{
+ const trades=[
+  {regime:"bull_trend",netReturn:-0.5,closedAt:1000},
+  {regime:"bull_trend",netReturn:1,closedAt:2000},
+  {regime:"bull_trend",netReturn:-0.5,closedAt:3000}
+ ];
+ const report=engine.summarizeRegimePerformance([...trades].reverse(),1);
+ const bull=report.regimes.find(item=>item.regime==="bull_trend");
+ assert.ok(Math.abs(bull.netReturn-(-0.5))<1e-12);
+ assert.ok(Math.abs(bull.maxDrawdown-0.5)<1e-12);
+});
+
+test("walk-forward exposes out-of-sample regime metrics and blocks regime claims with thin samples",()=>{
+ const bars=Array.from({length:1800},(_,i)=>{
+  const close=100+Math.sin(i/11)*2+i*0.001;
+  return {time:i*300000,open:close,high:close+0.3,low:close-0.3,close};
+ });
+ const result=engine.walkForwardResearch(bars,"spot",{trainSize:600,testSize:200,stepSize:200,minFolds:3});
+ assert.equal(result.ready,true);
+ assert.ok(result.regimePerformance);
+ assert.equal(result.regimePerformance.minimumTrades,5);
+ assert.equal(result.passed,false);
+ assert.ok(result.folds.filter(fold=>fold.selectedStrategy).every(fold=>fold.regimePerformance));
+});
+
 test("walk-forward research uses non-overlapping forward test windows after each training window",()=>{
  const Strategy=require("../strategy-engine.js");
  const bars=Array.from({length:1800},(_,i)=>({
@@ -2303,7 +2330,7 @@ test("market quality agents fail closed on negative divergence and spread values
 });
 
 test("forward evidence drawdown is deterministic for trades sharing a close timestamp",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     trades.push({kind,positionId:kind+"-a-win",positionClosed:true,net:10,returnPct:0.5,closed:new Date(start).toISOString()});
@@ -2320,7 +2347,7 @@ test("forward evidence drawdown is deterministic for trades sharing a close time
   }
 });
 test("forward evidence reports consistent win rate and maximum consecutive losses per market",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++){
@@ -2345,7 +2372,7 @@ test("forward evidence reports consistent win rate and maximum consecutive losse
 
 
 test("forward evidence reports consistent average win-loss ratio and expectancy per market",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++){
@@ -2372,7 +2399,7 @@ test("forward evidence reports consistent average win-loss ratio and expectancy 
 });
 
 test("forward evidence handles average loss and win-loss ratio when there are no losing trades",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=["spot","futures"].flatMap(kind=>Array.from({length:100},(_,i)=>({
     kind,positionId:kind+"-no-loss-"+i,positionClosed:true,net:2,returnPct:0.01,
     closed:new Date(start+i*86400000*0.9).toISOString()
@@ -2390,7 +2417,7 @@ test("forward evidence handles average loss and win-loss ratio when there are no
 
 
 test("forward evidence risk-adjusted return metrics reconcile per market",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++){
@@ -2417,7 +2444,7 @@ test("forward evidence risk-adjusted return metrics reconcile per market",()=>{
 });
 
 test("forward evidence risk-adjusted ratios handle zero volatility and downside risk",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=["spot","futures"].flatMap(kind=>Array.from({length:100},(_,i)=>({
     kind,positionId:kind+"-constant-return-"+i,positionClosed:true,net:1,returnPct:0.01,
     closed:new Date(start+i*86400000*0.9).toISOString()
@@ -2436,7 +2463,7 @@ test("forward evidence risk-adjusted ratios handle zero volatility and downside 
 
 
 test("forward evidence keeps Spot and Futures samples isolated and rejects unsupported closed-market records",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++)trades.push({
@@ -2464,7 +2491,7 @@ test("forward evidence keeps Spot and Futures samples isolated and rejects unsup
 
 
 test("forward evidence reconciles net return with commissions execution costs and funding per market",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"]){
     for(let i=0;i<100;i++){
@@ -2493,7 +2520,7 @@ test("forward evidence reconciles net return with commissions execution costs an
 
 
 test("forward evidence rejects unrealized pnl inside explicitly closed Spot and Futures records",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
     kind,positionId:kind+"-settled-"+i,positionClosed:true,
@@ -2524,7 +2551,7 @@ test("forward evidence rejects unrealized pnl inside explicitly closed Spot and 
 
 
 test("forward evidence reconciles close prices and timestamps for Spot and Futures",()=>{
-  const start=Date.parse("2026-01-01T00:00:00.000Z"),now=start+90*86400000;
+  const start=Date.parse(1000),now=start+90*86400000;
   const trades=[];
   for(const kind of ["spot","futures"])for(let i=0;i<100;i++)trades.push({
     kind,positionId:kind+"-close-"+i,positionClosed:true,side:"LONG",
