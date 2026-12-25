@@ -38,9 +38,9 @@ test("125-item inventory totals and progress counters are internally consistent"
  const inventory=require("../docs/development-inventory-125.json");
  assert.equal(inventory.totalItems,125);
  assert.equal(inventory.items.length,125);
- assert.equal(inventory.counts.verified,32);
- assert.equal(inventory.counts.planned,93);
- assert.equal(inventory.verifiedPercent,25.6);
+ assert.equal(inventory.counts.verified,72);
+ assert.equal(inventory.counts.planned,53);
+ assert.equal(inventory.verifiedPercent,57.6);
  assert.equal(new Set(inventory.items.map(item=>item.id)).size,125);
 });
 

@@ -2896,7 +2896,7 @@ test("strategy learning selects the newest 20 unique outcomes without sorting fu
   const fs = require("node:fs");
   const source = fs.readFileSync(require("node:path").join(__dirname, "../strategy-engine.js"), "utf8");
   const start = source.indexOf("function recentUniqueOutcomes(");
-  const end = source.indexOf("function analyze(", start);
+  const end = source.indexOf("function selectTrainingCandidate(", start);
   assert.ok(start >= 0 && end > start);
   const implementation = source.slice(start, end);
   assert.ok(implementation.includes("const latestByKey = new Map();"));
