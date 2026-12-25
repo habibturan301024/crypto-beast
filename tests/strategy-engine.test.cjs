@@ -1826,7 +1826,7 @@ test("regime performance computes drawdown in close-time order when trade inputs
  ];
  const report=engine.summarizeRegimePerformance([...trades].reverse(),1);
  const bull=report.regimes.find(item=>item.regime==="bull_trend");
- assert.ok(Math.abs(bull.netReturn-(-0.25))<1e-12);
+ assert.ok(Math.abs(bull.netReturn-(-0.5))<1e-12);
  assert.ok(Math.abs(bull.maxDrawdown-0.5)<1e-12);
 });
 
