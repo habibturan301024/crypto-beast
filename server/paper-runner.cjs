@@ -226,34 +226,142 @@ async function fetchLiquidMarkets(kind) {
   return ranked.sort((a,b)=>b.liquidityScore-a.liquidityScore).slice(0,MAX_SCAN_SYMBOLS);
 }
 async function fetchReferencePrices(kind, symbols = SYMBOLS, fetchImpl = fetch) {
-  if (kind !== "spot" && kind !== "futures") throw new TypeError("Reference market kind must be spot or futures");
-  const targets=[...new Set(Array.isArray(symbols)?symbols:[])].filter(symbol=>SYMBOLS.includes(symbol));
-  const prices=new Map();
-  if (!targets.length) return prices;
-  // One public book-ticker request replaces up to 15 per-symbol aggregate-trade requests.
-  // Midpoint-to-midpoint comparison is more consistent than comparing two different trade prints.
-  const baseUrl=kind==="spot"?"https://api.binance.com/api/v3/ticker/bookTicker":"https://fapi.binance.com/fapi/v1/ticker/bookTicker";
-  const url=kind==="spot"?baseUrl+"?symbols="+encodeURIComponent(JSON.stringify(targets)):baseUrl;
-  const requestedAt=Date.now();
-  const payload=await getJson(url,{fetchImpl});
-  const receivedAt=Date.now();
-  if(!Array.isArray(payload)) throw new Error("Binance book ticker payload must be an array");
-  const allowed=new Set(targets);
-  for(const row of payload){
-    if(!row||!allowed.has(row.symbol))continue;
-    const bid=Number(row.bidPrice),ask=Number(row.askPrice);
-    const price=(bid+ask)/2;
-    // USD-M bookTicker supplies exchange time; Spot's all-symbol response does not.
-    // For Spot, record the bounded request observation time instead of inventing an exchange timestamp.
-    const exchangeTime=Number(row.time);
-    const timestamp=Number.isFinite(exchangeTime)&&exchangeTime>0?exchangeTime:receivedAt;
-    const ageMs=receivedAt-timestamp;
-    if(!Number.isFinite(bid)||bid<=0||!Number.isFinite(ask)||ask<bid||
-       !Number.isFinite(price)||price<=0||!Number.isFinite(ageMs)||ageMs<0||ageMs>90000)continue;
-    prices.set(row.symbol,{price,bid,ask,timestamp,ageMs,
-      source:"Binance best bid/ask midpoint",observedAt:receivedAt,requestLatencyMs:receivedAt-requestedAt});
+  if (kind !== "spot" && kind !== "futures") {
+    throw new TypeError("Reference market kind must be spot or futures");
   }
-  return prices;
+
+  const targets = [...new Set(Array.isArray(symbols) ? symbols : [])]
+    .filter(symbol => SYMBOLS.includes(symbol));
+  const prices = new Map();
+  if (!targets.length) return prices;
+
+  const requestedAt = Date.now();
+  let binanceError;
+
+  try {
+    const baseUrl = kind === "spot"
+      ? "https://api.binance.com/api/v3/ticker/bookTicker"
+      : "https://fapi.binance.com/fapi/v1/ticker/bookTicker";
+    const url = kind === "spot"
+      ? baseUrl + "?symbols=" + encodeURIComponent(JSON.stringify(targets))
+      : baseUrl;
+
+    const payload = await getJson(url, { fetchImpl });
+    const receivedAt = Date.now();
+
+    if (!Array.isArray(payload)) {
+      throw new Error("Binance book ticker payload must be an array");
+    }
+
+    const allowed = new Set(targets);
+
+    for (const row of payload) {
+      if (!row || !allowed.has(row.symbol)) continue;
+
+      const bid = Number(row.bidPrice);
+      const ask = Number(row.askPrice);
+      const price = (bid + ask) / 2;
+      const exchangeTime = Number(row.time);
+      const timestamp = Number.isFinite(exchangeTime) && exchangeTime > 0
+        ? exchangeTime : receivedAt;
+      const ageMs = receivedAt - timestamp;
+
+      if (!Number.isFinite(bid) || bid <= 0 ||
+          !Number.isFinite(ask) || ask < bid ||
+          !Number.isFinite(price) || price <= 0 ||
+          !Number.isFinite(ageMs) || ageMs < 0 || ageMs > 90000) {
+        continue;
+      }
+
+      prices.set(row.symbol, {
+        price, bid, ask, timestamp, ageMs,
+        source: "Binance best bid/ask midpoint",
+        observedAt: receivedAt,
+        requestLatencyMs: receivedAt - requestedAt
+      });
+    }
+
+    if (prices.size === targets.length) return prices;
+
+    binanceError = new Error(
+      "Binance returned " + prices.size + "/" + targets.length +
+      " valid reference prices"
+    );
+  } catch (error) {
+    binanceError = error;
+  }
+
+  const category = kind === "spot" ? "spot" : "linear";
+  const bybitUrl =
+    "https://api.bybit.com/v5/market/tickers?category=" + category;
+
+  try {
+    const payload = await getJson(bybitUrl, { fetchImpl });
+    const receivedAt = Date.now();
+
+    if (!payload || payload.retCode !== 0 ||
+        !payload.result || !Array.isArray(payload.result.list)) {
+      throw new Error("Bybit ticker payload invalid: " +
+        String(payload && payload.retMsg || "invalid response"));
+    }
+
+    const timestamp = Number(payload.time);
+    const ageMs = receivedAt - timestamp;
+
+    if (!Number.isFinite(timestamp) || timestamp <= 0 ||
+        !Number.isFinite(ageMs) || ageMs < 0 || ageMs > 90000) {
+      throw new Error("Bybit ticker timestamp invalid or stale");
+    }
+
+    const allowed = new Set(targets);
+
+    for (const row of payload.result.list) {
+      if (!row || !allowed.has(row.symbol) || prices.has(row.symbol)) {
+        continue;
+      }
+
+      const bid = Number(row.bid1Price);
+      const ask = Number(row.ask1Price);
+      const price = (bid + ask) / 2;
+
+      if (!Number.isFinite(bid) || bid <= 0 ||
+          !Number.isFinite(ask) || ask < bid ||
+          !Number.isFinite(price) || price <= 0) {
+        continue;
+      }
+
+      prices.set(row.symbol, {
+        price, bid, ask, timestamp, ageMs,
+        source: "Bybit V5 " + category + " best bid/ask midpoint",
+        observedAt: receivedAt,
+        requestLatencyMs: receivedAt - requestedAt
+      });
+    }
+
+    const missing = targets.filter(symbol => !prices.has(symbol));
+
+    if (missing.length) {
+      throw new Error(
+        "Missing valid reference prices for: " + missing.join(", ")
+      );
+    }
+
+    return prices;
+  } catch (bybitError) {
+    const diagnostic =
+      "Reference price fallback incomplete: Binance: " +
+      binanceError.message + "; Bybit: " + bybitError.message;
+
+    if (prices.size > 0) {
+      prices.fallbackError = diagnostic;
+      return prices;
+    }
+
+    throw new Error(
+      "Reference price providers failed: Binance: " +
+      binanceError.message + "; Bybit: " + bybitError.message
+    );
+  }
 }
 async function fetchCandles(kind, symbol) {
   const pair = symbol.replace(/USDT$/, "-USDT") + (kind === "futures" ? "-SWAP" : "");
@@ -1190,6 +1298,7 @@ async function main() {
       const referenceTargets=[...ranked.map(x=>x.symbol),...s.positions.filter(p=>p.kind===kind).map(p=>p.symbol)];
       if(referenceTargets.length)discoveryRequestCount++;
       referencePrices=await fetchReferencePrices(kind,referenceTargets);
+      if(referencePrices.fallbackError)errors.push("reference "+kind+": "+referencePrices.fallbackError);
     }catch(error){errors.push("reference "+kind+": "+error.message);}
     for (const quality of ranked) {
       const reference=referencePrices.get(quality.symbol);

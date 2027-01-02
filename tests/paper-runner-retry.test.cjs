@@ -155,18 +155,55 @@ test("reference prices use one bulk Binance Spot book-ticker request for request
   assert.ok(Number.isFinite(prices.get("BTCUSDT").timestamp));
 });
 
-test("reference prices use exchange timestamps and reject stale or invalid Futures quotes", async () => {
+test("reference prices reject stale Binance Futures quotes and fill missing symbols from Bybit", async () => {
   const now = Date.now();
-  const prices = await Paper.fetchReferencePrices("futures", ["BTCUSDT", "ETHUSDT", "SOLUSDT"], async url => {
-    assert.equal(url, "https://fapi.binance.com/fapi/v1/ticker/bookTicker");
-    return response(200, [
-      { symbol:"BTCUSDT", bidPrice:"99", askPrice:"101", time:now },
-      { symbol:"ETHUSDT", bidPrice:"99", askPrice:"101", time:now-120000 },
-      { symbol:"SOLUSDT", bidPrice:"0", askPrice:"101", time:now }
-    ]);
-  });
-  assert.equal(prices.size, 1);
+  const calls = [];
+
+  const prices = await Paper.fetchReferencePrices(
+    "futures",
+    ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    async url => {
+      calls.push(url);
+
+      if (url.includes("binance.com")) {
+        return response(200, [
+          { symbol:"BTCUSDT", bidPrice:"99", askPrice:"101", time:now },
+          { symbol:"ETHUSDT", bidPrice:"99", askPrice:"101", time:now-120000 },
+          { symbol:"SOLUSDT", bidPrice:"0", askPrice:"101", time:now }
+        ]);
+      }
+
+      assert.equal(
+        url,
+        "https://api.bybit.com/v5/market/tickers?category=linear"
+      );
+
+      return response(200, {
+        retCode: 0,
+        retMsg: "OK",
+        time: now,
+        result: {
+          list: [
+            { symbol:"ETHUSDT", bid1Price:"199", ask1Price:"201" },
+            { symbol:"SOLUSDT", bid1Price:"149", ask1Price:"151" }
+          ]
+        }
+      });
+    }
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(prices.size, 3);
+
   assert.equal(prices.get("BTCUSDT").price, 100);
+  assert.equal(prices.get("BTCUSDT").source, "Binance best bid/ask midpoint");
+
+  assert.equal(prices.get("ETHUSDT").price, 200);
+  assert.match(prices.get("ETHUSDT").source, /Bybit V5 linear/);
+
+  assert.equal(prices.get("SOLUSDT").price, 150);
+  assert.match(prices.get("SOLUSDT").source, /Bybit V5 linear/);
+
   assert.ok(prices.get("BTCUSDT").ageMs >= 0);
 });
 
@@ -249,4 +286,112 @@ test("safe paper checkpoint round-trips completed market count and diagnostics",
     assert.deepEqual(saved.marketDiagnostics,state.marketDiagnostics);
     assert.equal(saved.accountingReconciliation.valid,true);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test("Binance Spot HTTP 451 falls back to Bybit Spot ticker", async () => {
+  const calls = [];
+  const now = Date.now();
+
+  const prices = await Paper.fetchReferencePrices(
+    "spot",
+    ["BTCUSDT"],
+    async url => {
+      calls.push(url);
+
+      if (url.includes("binance.com")) return response(451);
+
+      return response(200, {
+        retCode: 0,
+        retMsg: "OK",
+        time: now,
+        result: {
+          list: [{
+            symbol: "BTCUSDT",
+            bid1Price: "99900",
+            ask1Price: "100100"
+          }]
+        }
+      });
+    }
+  );
+
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /binance\.com/);
+  assert.match(calls[1], /bybit\.com.*category=spot/);
+  assert.equal(prices.get("BTCUSDT").price, 100000);
+  assert.match(prices.get("BTCUSDT").source, /Bybit V5 spot/);
+});
+
+test("Binance Futures failure falls back to Bybit Linear Futures ticker", async () => {
+  const calls = [];
+  const now = Date.now();
+
+  const prices = await Paper.fetchReferencePrices(
+    "futures",
+    ["ETHUSDT"],
+    async url => {
+      calls.push(url);
+
+      if (url.includes("binance.com")) return response(451);
+
+      return response(200, {
+        retCode: 0,
+        retMsg: "OK",
+        time: now,
+        result: {
+          list: [{
+            symbol: "ETHUSDT",
+            bid1Price: "2999",
+            ask1Price: "3001"
+          }]
+        }
+      });
+    }
+  );
+
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /bybit\.com.*category=linear/);
+  assert.equal(prices.get("ETHUSDT").price, 3000);
+  assert.match(prices.get("ETHUSDT").source, /Bybit V5 linear/);
+});
+
+test("reference prices preserve valid Binance quotes when Bybit fallback fails", async () => {
+  const calls = [];
+
+  const prices = await Paper.fetchReferencePrices(
+    "spot",
+    ["BTCUSDT", "ETHUSDT"],
+    async url => {
+      calls.push(url);
+
+      if (url.includes("binance.com")) {
+        return response(200, [
+          { symbol:"BTCUSDT", bidPrice:"99", askPrice:"101" },
+          { symbol:"ETHUSDT", bidPrice:"0", askPrice:"101" }
+        ]);
+      }
+
+      return response(451);
+    }
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(prices.size, 1);
+  assert.equal(prices.get("BTCUSDT").price, 100);
+  assert.equal(prices.get("ETHUSDT"), undefined);
+  assert.match(prices.fallbackError, /Bybit.*451/);
+});
+
+test("reference prices fail closed when both Binance and Bybit are unavailable", async () => {
+  const calls = [];
+
+  await assert.rejects(
+    Paper.fetchReferencePrices("spot", ["BTCUSDT"], async url => {
+      calls.push(url);
+      return response(451);
+    }),
+    /Reference price providers failed.*Binance.*451.*Bybit.*451/
+  );
+
+  assert.equal(calls.length, 2);
 });
